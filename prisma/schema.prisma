@@ -1,0 +1,238 @@
+// DeboSkills Phase 1 schema. This file is the source of truth for TABLES.
+// Everything Prisma cannot express (the link to auth.users, Row Level Security, triggers, the atomic save/submit functions, storage)
+// lives in prisma/appendix.sql. `npm run schema:sql` joins the two into the one-off schema.sql you run in the Supabase SQL editor.
+// The app itself reads and writes through supabase-js; Prisma is used only to manage this schema.
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  super_admin
+  content_manager
+  program_manager
+  lead_manager
+
+  @@map("role")
+}
+
+enum ProgramStatus {
+  draft
+  published
+  archived
+
+  @@map("program_status")
+}
+
+enum DeliveryMode {
+  online
+  offline
+  hybrid
+
+  @@map("delivery_mode")
+}
+
+enum SkillLevel {
+  beginner
+  intermediate
+  advanced
+
+  @@map("skill_level")
+}
+
+enum BatchStatus {
+  upcoming
+  enrolling
+  closed
+  completed
+
+  @@map("batch_status")
+}
+
+enum EnquiryType {
+  learner
+  enquiry
+  institution
+
+  @@map("enquiry_type")
+}
+
+enum LeadStatus {
+  new
+  contacted
+  interested
+  counselling_scheduled
+  application_started
+  enrolled
+  not_interested
+  lost
+
+  @@map("lead_status")
+}
+
+/// One row per admin user. `id` equals auth.users.id (foreign key added in appendix.sql).
+/// A new auth user gets an INACTIVE profile automatically; a Super Admin activates it and sets the role.
+model Profile {
+  id        String   @id @db.Uuid
+  email     String   @default("")
+  fullName  String   @default("") @map("full_name")
+  role      Role     @default(lead_manager)
+  isActive  Boolean  @default(false) @map("is_active")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  assignedLeads Lead[]
+  notes         LeadNote[]
+
+  @@map("profiles")
+}
+
+model Program {
+  id             String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  slug           String        @unique
+  title          String
+  summary        String        @default("")
+  overview       String        @default("")
+  category       String        @default("")
+  duration       String        @default("")
+  mode           DeliveryMode?
+  level          SkillLevel?
+  targetAudience String        @default("") @map("target_audience")
+  prerequisites  String        @default("")
+  eligibility    String        @default("")
+  outcomes       String[]      @default([])
+  tools          String[]      @default([])
+  feeText        String        @default("") @map("fee_text")
+  feeInclusions  String        @default("") @map("fee_inclusions")
+  imagePath      String        @default("") @map("image_path")
+  status         ProgramStatus @default(draft)
+  seoTitle       String        @default("") @map("seo_title")
+  seoDescription String        @default("") @map("seo_description")
+  createdAt      DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime      @default(now()) @map("updated_at") @db.Timestamptz(6)
+
+  modules     ProgramModule[]
+  batches     Batch[]
+  faqs        Faq[]
+  leads       Lead[]
+  submissions LeadSubmission[]
+
+  @@index([status])
+  @@map("programs")
+}
+
+model ProgramModule {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  programId   String   @map("program_id") @db.Uuid
+  position    Int      @default(0)
+  title       String
+  topics      String[] @default([])
+  tools       String[] @default([])
+  deliverable String   @default("")
+
+  program Program @relation(fields: [programId], references: [id], onDelete: Cascade)
+
+  @@index([programId, position])
+  @@map("program_modules")
+}
+
+model Batch {
+  id        String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  programId String       @map("program_id") @db.Uuid
+  startDate DateTime?    @map("start_date") @db.Date
+  mode      DeliveryMode?
+  feeText   String       @default("") @map("fee_text")
+  status    BatchStatus  @default(upcoming)
+
+  program Program @relation(fields: [programId], references: [id], onDelete: Cascade)
+
+  @@index([programId])
+  @@map("batches")
+}
+
+/// program_id NULL = a site-wide FAQ.
+model Faq {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  programId   String?  @map("program_id") @db.Uuid
+  question    String
+  answer      String
+  position    Int      @default(0)
+  isPublished Boolean  @default(true) @map("is_published")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  program Program? @relation(fields: [programId], references: [id], onDelete: Cascade)
+
+  @@index([programId, position])
+  @@map("faqs")
+}
+
+/// One row per person. `phone_normalised` (last 10 digits) is the duplicate key; repeat enquiries add a lead_submissions row instead.
+/// source and utm_* are first-touch: set when the lead is created and never overwritten.
+model Lead {
+  id              String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name            String
+  phone           String
+  phoneNormalised String      @unique @map("phone_normalised")
+  email           String
+  programId       String?     @map("program_id") @db.Uuid
+  enquiryType     EnquiryType @map("enquiry_type")
+  status          LeadStatus  @default(new)
+  assignedTo      String?     @map("assigned_to") @db.Uuid
+  source          String      @default("")
+  utmSource       String      @default("") @map("utm_source")
+  utmMedium       String      @default("") @map("utm_medium")
+  utmCampaign     String      @default("") @map("utm_campaign")
+  utmTerm         String      @default("") @map("utm_term")
+  utmContent      String      @default("") @map("utm_content")
+  consent         Boolean     @default(false)
+  consentedAt     DateTime?   @map("consented_at") @db.Timestamptz(6)
+  createdAt       DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime    @default(now()) @map("updated_at") @db.Timestamptz(6)
+  lastSubmittedAt DateTime    @default(now()) @map("last_submitted_at") @db.Timestamptz(6)
+
+  program     Program?         @relation(fields: [programId], references: [id], onDelete: SetNull)
+  assignee    Profile?         @relation(fields: [assignedTo], references: [id], onDelete: SetNull)
+  submissions LeadSubmission[]
+  notes       LeadNote[]
+
+  @@index([status])
+  @@index([createdAt])
+  @@index([programId])
+  @@map("leads")
+}
+
+/// Every form submission, in full. This is the enquiry history.
+model LeadSubmission {
+  id           String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  leadId       String      @map("lead_id") @db.Uuid
+  enquiryType  EnquiryType @map("enquiry_type")
+  programId    String?     @map("program_id") @db.Uuid
+  organization String      @default("")
+  message      String      @default("")
+  source       String      @default("")
+  utmSource    String      @default("") @map("utm_source")
+  utmMedium    String      @default("") @map("utm_medium")
+  utmCampaign  String      @default("") @map("utm_campaign")
+  utmTerm      String      @default("") @map("utm_term")
+  utmContent   String      @default("") @map("utm_content")
+  createdAt    DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  lead    Lead     @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  program Program? @relation(fields: [programId], references: [id], onDelete: SetNull)
+
+  @@index([leadId, createdAt])
+  @@map("lead_submissions")
+}
+
+model LeadNote {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  leadId    String   @map("lead_id") @db.Uuid
+  authorId  String?  @map("author_id") @db.Uuid
+  body      String
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  lead   Lead     @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  author Profile? @relation(fields: [authorId], references: [id], onDelete: SetNull)
+
+  @@index([leadId, createdAt])
+  @@map("lead_notes")
+}

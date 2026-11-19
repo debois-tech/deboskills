@@ -1,0 +1,176 @@
+"use client";
+import Link from "next/link";
+import { useRef, useState, type ChangeEvent, type FormEvent } from "react";
+import { INTENTS, SITE, type Intent } from "@/content/site";
+import type { ProgramOption } from "@/lib/data/types";
+import { track } from "@/lib/analytics";
+import { emptyLead, LIMITS, validateLead, type FieldErrors, type LeadInput } from "@/lib/leads";
+
+type Phase = "idle" | "submitting" | "success" | "failure";
+const FAIL_COPY: Record<string, string> = {
+  not_configured: "The enquiry inbox is not switched on yet, so your message was not sent.",
+  rate_limited: "Too many attempts from your connection. Please wait a few minutes and try again.",
+  delivery_failed: "We could not save your details just now.",
+  invalid: "Some details need fixing. Check the highlighted fields.",
+};
+
+const field = "mt-1 block min-h-11 w-full rounded-[var(--radius-sm)] border border-line-strong bg-wash px-3 py-2 text-ink aria-[invalid=true]:border-2 aria-[invalid=true]:border-error";
+const lbl = "block text-sm font-semibold";
+
+/** The one enquiry/application form (Apply, Contact, program pages). Validation is shared with the server; typed input survives a failed send. */
+export function LeadForm({ programs, initialIntent = "enquiry", initialProgram = "" }: { programs: ProgramOption[]; initialIntent?: Intent; initialProgram?: string }) {
+  const [v, setV] = useState<LeadInput>(() => emptyLead(initialIntent, programs.some((p) => p.slug === initialProgram) ? initialProgram : ""));
+  const [errors, setErrors] = useState<FieldErrors>({});
+  const [phase, setPhase] = useState<Phase>("idle");
+  const [failCode, setFailCode] = useState("");
+  const started = useRef(false);
+  const summaryRef = useRef<HTMLDivElement>(null);
+  const resultRef = useRef<HTMLDivElement>(null);
+
+  const set = (k: "intent" | "name" | "email" | "phone" | "organization" | "program" | "message" | "website" | "consent") =>
+    (e: ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
+      const value = e.target instanceof HTMLInputElement && e.target.type === "checkbox" ? e.target.checked : e.target.value;
+      setV((p) => ({ ...p, [k]: value }));
+      if (k in errors) setErrors((p) => ({ ...p, [k]: undefined }));
+    };
+  const onStart = () => {
+    if (!started.current) { started.current = true; track("form_start", { cta_id: "lead", program_slug: v.program || undefined }); }
+  };
+
+  async function onSubmit(e: FormEvent) {
+    e.preventDefault();
+    if (phase === "submitting") return;
+    const errs = validateLead(v);
+    setErrors(errs);
+    if (Object.keys(errs).length) { requestAnimationFrame(() => summaryRef.current?.focus()); return; }
+    setPhase("submitting");
+    const q = new URLSearchParams(window.location.search);
+    const payload: LeadInput = {
+      ...v,
+      source: window.location.pathname,
+      utm: { source: q.get("utm_source") ?? "", medium: q.get("utm_medium") ?? "", campaign: q.get("utm_campaign") ?? "", term: q.get("utm_term") ?? "", content: q.get("utm_content") ?? "" },
+    };
+    try {
+      const res = await fetch("/api/leads", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
+      const body = (await res.json().catch(() => ({}))) as { ok?: boolean; code?: string; errors?: FieldErrors };
+      if (res.ok && body.ok === true) {
+        setPhase("success");
+        track("form_submit", { cta_id: "lead", program_slug: v.program || undefined });
+        requestAnimationFrame(() => resultRef.current?.focus());
+        return;
+      }
+      if (body.errors) setErrors(body.errors);
+      setFailCode(body.code ?? "delivery_failed");
+    } catch {
+      setFailCode("delivery_failed");
+    }
+    setPhase("failure");
+    requestAnimationFrame(() => resultRef.current?.focus());
+  }
+
+  if (phase === "success") {
+    return (
+      <div ref={resultRef} tabIndex={-1} role="status" className="rounded-[var(--radius-lg)] border-2 border-brand bg-wash p-8">
+        <h2 className="display text-3xl">Thanks. Your details were sent.</h2>
+        <p className="mt-3 max-w-xl text-muted">The DeboSkills team has received your enquiry and will contact you on the email address or phone number you gave.</p>
+        <div className="mt-6 flex flex-wrap gap-x-6 gap-y-2 text-sm font-semibold">
+          <Link href="/programs" className="inline-block py-2 text-brand-text underline underline-offset-4">Browse programs</Link>
+          <Link href="/faqs" className="inline-block py-2 text-brand-text underline underline-offset-4">Read the FAQs</Link>
+          <Link href="/" className="inline-block py-2 text-brand-text underline underline-offset-4">Back to home</Link>
+        </div>
+      </div>
+    );
+  }
+
+  const errList = (Object.entries(errors) as [keyof FieldErrors, string | undefined][]).filter(([, m]) => m);
+  const err = (k: keyof FieldErrors) => errors[k] ? <p id={`${k}-err`} className="mt-1 text-sm font-medium text-error">{errors[k]}</p> : null;
+  const a11y = (k: keyof FieldErrors) => ({ "aria-invalid": errors[k] ? true : undefined, "aria-describedby": errors[k] ? `${k}-err` : undefined } as const);
+
+  return (
+    <form onSubmit={onSubmit} noValidate onFocus={onStart} className="space-y-6" aria-describedby="form-note">
+      {errList.length > 0 && (
+        <div ref={summaryRef} tabIndex={-1} role="alert" className="rounded-[var(--radius)] border-2 border-error bg-[var(--error-bg)] p-4">
+          <h2 className="font-bold text-error">Please fix {errList.length} {errList.length === 1 ? "field" : "fields"}</h2>
+          <ul className="mt-2 list-disc pl-5 text-sm">
+            {errList.map(([k, m]) => <li key={k}><a className="underline" href={`#f-${k}`}>{m}</a></li>)}
+          </ul>
+        </div>
+      )}
+      {phase === "failure" && (
+        <div ref={resultRef} tabIndex={-1} role="alert" className="rounded-[var(--radius)] border-2 border-error bg-[var(--error-bg)] p-4">
+          <h2 className="font-bold text-error">Your details were not sent</h2>
+          <p className="mt-1 text-sm">
+            {FAIL_COPY[failCode] ?? FAIL_COPY.delivery_failed} What you entered is still here, so you can try again
+            {SITE.email ? <>, or write to <a className="font-semibold underline" href={`mailto:${SITE.email}`}>{SITE.email}</a></> : ""}.
+          </p>
+        </div>
+      )}
+      <p id="form-note" className="text-sm text-muted">Fields marked <span aria-hidden>*</span><span className="sr-only">with an asterisk</span> are required.</p>
+
+      <fieldset>
+        <legend className={lbl}>What is this about? *</legend>
+        <div className="mt-2 grid gap-3 sm:grid-cols-3">
+          {INTENTS.map((i) => (
+            <label key={i.value} className="flex min-h-11 cursor-pointer items-start gap-3 rounded-[var(--radius)] border border-line-strong p-4 text-[15px] font-semibold transition-colors has-[:checked]:border-2 has-[:checked]:border-brand-text has-[:checked]:bg-wash has-[:focus-visible]:outline has-[:focus-visible]:outline-[3px] has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-brand">
+              <input type="radio" name="intent" value={i.value} checked={v.intent === i.value} onChange={set("intent")} className="mt-1 size-4 accent-[var(--brand)]" />
+              {i.label}
+            </label>
+          ))}
+        </div>
+        {err("intent")}
+      </fieldset>
+
+      <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
+        <div>
+          <label htmlFor="f-name" className={lbl}>Full name *</label>
+          <input id="f-name" className={field} value={v.name} onChange={set("name")} autoComplete="name" maxLength={LIMITS.name + 20} {...a11y("name")} />{err("name")}
+        </div>
+        <div>
+          <label htmlFor="f-phone" className={lbl}>Phone number *</label>
+          <input id="f-phone" type="tel" inputMode="tel" className={field} value={v.phone} onChange={set("phone")} autoComplete="tel" {...a11y("phone")} />{err("phone")}
+        </div>
+        <div className="sm:col-span-2">
+          <label htmlFor="f-email" className={lbl}>Email address *</label>
+          <input id="f-email" type="email" inputMode="email" className={field} value={v.email} onChange={set("email")} autoComplete="email" {...a11y("email")} />{err("email")}
+        </div>
+        {v.intent === "institution" && (
+          <div className="sm:col-span-2">
+            <label htmlFor="f-organization" className={lbl}>Institution or company *</label>
+            <input id="f-organization" className={field} value={v.organization} onChange={set("organization")} autoComplete="organization" {...a11y("organization")} />{err("organization")}
+          </div>
+        )}
+        <div className="sm:col-span-2">
+          <label htmlFor="f-program" className={lbl}>Program you are interested in</label>
+          <select id="f-program" className={field} value={v.program} onChange={set("program")} {...a11y("program")}>
+            <option value="">No preference yet</option>
+            {programs.map((p) => <option key={p.slug} value={p.slug}>{p.title}</option>)}
+          </select>{err("program")}
+        </div>
+        <div className="sm:col-span-2">
+          <label htmlFor="f-message" className={lbl}>Message</label>
+          <textarea id="f-message" rows={4} className={field} value={v.message} onChange={set("message")} {...a11y("message")} />{err("message")}
+        </div>
+      </div>
+
+      {/* Honeypot: hidden from people and assistive tech. */}
+      <div aria-hidden className="absolute -left-[9999px] h-0 w-0 overflow-hidden">
+        <label>Website<input tabIndex={-1} autoComplete="off" value={v.website} onChange={set("website")} /></label>
+      </div>
+
+      <div>
+        <label className="flex items-start gap-3 text-sm">
+          <input id="f-consent" type="checkbox" checked={v.consent} onChange={set("consent")} className="mt-1 size-5 shrink-0 accent-[var(--brand)]" {...a11y("consent")} />
+          <span>I agree that DeboSkills may contact me about this enquiry, and I have read the <Link href="/privacy" className="font-semibold underline underline-offset-4">privacy notice</Link>. *</span>
+        </label>{err("consent")}
+      </div>
+
+      <div>
+        <button type="submit" disabled={phase === "submitting"}
+          className="inline-flex min-h-12 w-full items-center justify-center rounded-full bg-glow px-7 py-3 font-semibold text-forest transition-colors hover:bg-glow-hi disabled:opacity-60 sm:w-auto">
+          {phase === "submitting" ? "Sending…" : phase === "failure" ? "Try again" : "Send details"}
+        </button>
+        <p className="mt-3 max-w-md text-sm text-muted">We use these details only to reply about your enquiry. Read how in the <Link href="/privacy" className="underline underline-offset-4">privacy notice</Link>.</p>
+      </div>
+    </form>
+  );
+}

@@ -1,0 +1,49 @@
+import type { ReactNode } from "react";
+
+/** Small shared pieces for the admin screens (Operate mode: plain, dense, scannable). Colours are tokens, like the public site. */
+export const adminField = "mt-1 block min-h-11 w-full rounded-[var(--radius-sm)] border border-line-strong bg-wash px-3 py-2 text-ink aria-[invalid=true]:border-2 aria-[invalid=true]:border-error";
+export const adminLabel = "block text-sm font-semibold";
+export const adminButton = "inline-flex min-h-11 items-center justify-center rounded-full bg-glow px-5 py-2 text-[15px] font-semibold text-forest transition-colors hover:bg-glow-hi disabled:opacity-60";
+export const adminButtonQuiet = "inline-flex min-h-11 items-center justify-center rounded-full border border-line-strong px-5 py-2 text-[15px] font-semibold text-ink transition-colors hover:border-brand-text hover:text-brand-text";
+
+export function AdminTitle({ title, lead, actions }: { title: string; lead?: string; actions?: ReactNode }) {
+  return (
+    <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
+      <div>
+        <h1 className="display text-3xl sm:text-5xl">{title}</h1>
+        {lead && <p className="mt-2 max-w-2xl text-muted">{lead}</p>}
+      </div>
+      {actions && <div className="flex flex-wrap gap-3">{actions}</div>}
+    </div>
+  );
+}
+
+/** role="status" for good news, role="alert" for problems. */
+export function Notice({ kind, children }: { kind: "ok" | "error"; children: ReactNode }) {
+  return (
+    <p role={kind === "error" ? "alert" : "status"} className={`mb-6 rounded-[var(--radius)] border px-4 py-3 text-[15px] font-medium ${kind === "error" ? "border-error bg-[var(--error-bg)] text-error" : "border-brand-text text-brand-text"}`}>
+      {children}
+    </p>
+  );
+}
+
+/** Status shown as text plus a shape, never colour alone. */
+export function Pill({ children, tone = "plain" }: { children: ReactNode; tone?: "plain" | "good" | "warn" }) {
+  const cls = tone === "good" ? "border-brand-text text-brand-text" : tone === "warn" ? "border-line-strong text-ink" : "border-line text-muted";
+  return <span className={`inline-flex min-h-6 items-center rounded-full border px-2.5 font-mono text-xs font-semibold ${cls}`}>{children}</span>;
+}
+
+/** Wide tables scroll inside their own labelled region, so the page itself never scrolls sideways. */
+export function TableWrap({ label, children }: { label: string; children: ReactNode }) {
+  return <div role="region" aria-label={label} tabIndex={0} className="overflow-x-auto rounded-[var(--radius)] border border-line">{children}</div>;
+}
+export const th = "px-4 py-3 text-left font-mono text-xs font-semibold uppercase tracking-[0.06em] text-muted";
+export const td = "px-4 py-3 align-top";
+
+export const LEAD_STATUS_LABEL: Record<string, string> = {
+  new: "New", contacted: "Contacted", interested: "Interested", counselling_scheduled: "Counselling scheduled",
+  application_started: "Application started", enrolled: "Enrolled", not_interested: "Not interested", lost: "Lost",
+};
+export const ENQUIRY_LABEL: Record<string, string> = { learner: "Applying as learner", enquiry: "Program enquiry", institution: "Institution or team" };
+
+export const dateTime = (iso: string) => new Date(iso).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" });

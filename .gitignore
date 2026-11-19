@@ -1,0 +1,28 @@
+# docs (local planning notes, kept out of git on purpose)
+/docs/
+
+# dependencies
+/node_modules
+/.pnp
+.pnp.*
+
+# next.js
+/.next/
+/out/
+/build
+
+# env
+.env*
+!.env.example
+
+# misc
+.DS_Store
+*.pem
+*.tsbuildinfo
+next-env.d.ts
+npm-debug.log*
+
+# tests
+/coverage
+/test-results
+/playwright-report

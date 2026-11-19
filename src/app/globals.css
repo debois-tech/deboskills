@@ -1,0 +1,196 @@
+@import "tailwindcss";
+
+/*
+ * DeboSkills design tokens. The values are copied from the main DeboisTech site (debo-website/src/app/globals.css) so the two
+ * sites read as one family. Change a token here deliberately, on both token scopes, and update docs/THEME.md.
+ */
+:root {
+  /* Palette: black, white, and the turtle's green. Nothing else. */
+  --forest: #000000;     /* pure black */
+  --paper: #0a0a0a;      /* base page */
+  --wash: #141414;       /* raised dark surface: cards, panels */
+  --forest-2: #141414;
+  --forest-3: #1f1f1f;   /* highest dark step: active states */
+  --mint: #141414;       /* historical name, not green */
+  /* text */
+  --ink: #fafafa;
+  --ink-muted: #a3a3a3;
+  --on-dark: #fafafa;
+  --on-dark-muted: #a3a3a3;
+  /* the one accent */
+  --brand: #4aae5e;
+  --brand-text: #4aae5e;
+  --brand-glow: #4aae5e;
+  --brand-glow-hi: #8fd99c;
+  --brand-logo: #3c944c;    /* graphics only, never text */
+  --line: #262626;
+  --line-strong: #6b6b6b;   /* control borders, 3:1 or better */
+  --error: #ff8a80;
+  --error-bg: #2a1210;
+  /* shape + motion */
+  --radius-sm: 6px;
+  --radius: 12px;
+  --radius-lg: 20px;
+  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --container: 1200px;
+  --header-h: 68px;
+}
+
+@theme inline {
+  --color-forest: var(--forest);
+  --color-forest-2: var(--forest-2);
+  --color-forest-3: var(--forest-3);
+  --color-mint: var(--mint);
+  --color-wash: var(--wash);
+  --color-paper: var(--paper);
+  --color-ink: var(--ink);
+  --color-muted: var(--ink-muted);
+  --color-brand: var(--brand);
+  --color-brand-text: var(--brand-text);
+  --color-brand-logo: var(--brand-logo);
+  --color-glow: var(--brand-glow);
+  --color-line: var(--line);
+  --color-ondark: var(--on-dark);
+  --color-ondark-muted: var(--on-dark-muted);
+  --color-error: var(--error);
+  --color-line-strong: var(--line-strong);
+  --color-glow-hi: var(--brand-glow-hi);
+  --font-sans: var(--font-manrope), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-mono-jb), ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+html {
+  scroll-behavior: smooth;
+  scroll-padding-top: calc(var(--header-h) + 16px);
+  -webkit-text-size-adjust: 100%;
+}
+::selection { background: var(--brand-glow); color: var(--forest); }
+body {
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  line-height: 1.6;
+  overflow-x: clip;
+}
+
+/* ---------- Focus (WCAG 2.2: visible, 3:1 on both scopes) ---------- */
+:focus-visible { outline: 3px solid var(--brand); outline-offset: 3px; border-radius: 4px; }
+.on-dark :focus-visible, .on-dark:focus-visible { outline-color: var(--brand-glow); }
+
+.container-x { width: min(var(--container), 100% - 2rem); margin-inline: auto; }
+@media (min-width: 640px) { .container-x { width: min(var(--container), 100% - 3rem); } }
+
+.skip-link { position: absolute; left: 1rem; top: -4rem; z-index: 100; background: var(--forest); color: var(--on-dark); padding: 0.75rem 1rem; border-radius: var(--radius-sm); }
+.skip-link:focus { top: 0.75rem; }
+
+/* ---------- Display type ---------- */
+.display { font-weight: 700; letter-spacing: -0.04em; line-height: 1.02; text-wrap: balance; }
+
+/* ---------- In-view choreography (JS sets data-inview; no-JS and server HTML see everything) ---------- */
+.reveal { transition: opacity 0.8s var(--ease), transform 0.8s var(--ease); transition-delay: var(--d, 0s); }
+[data-inview="false"] .reveal, .reveal[data-inview="false"] { opacity: 0; transform: translateY(18px); }
+.grow { transform-origin: left; transition: transform 1.8s var(--ease); transition-delay: var(--d, 0s); }
+[data-inview="false"] .grow { transform: scaleX(0); }
+
+.mask { display: block; overflow: hidden; padding-bottom: 0.12em; margin-bottom: -0.12em; }
+.mask > span { display: block; transition: transform 1s var(--ease); }
+[data-inview="false"] .mask > span { transform: translateY(105%); }
+
+/* Section break: the pixel stairs assemble as they scroll into view. */
+.px { transition: opacity 0.9s var(--ease), transform 0.9s var(--ease); transform-box: fill-box; }
+[data-inview="false"] .px { opacity: 0; transform: translateY(18px); }
+
+/* ---------- Surfaces ---------- */
+/* White scope: the same token names with light values, so every nested component flips on its own. */
+.light-surface {
+  --ink: #0a0a0a; --ink-muted: #525252; --line: #d4d4d4; --line-strong: #8c8c8c;
+  --brand: #1f7a3a; --brand-text: #1f7a3a; --brand-logo: #1f7a3a;
+  --wash: #f5f5f5; --paper: #ffffff; --forest: #0a0a0a; --forest-2: #f5f5f5; --forest-3: #ebebeb; --mint: #f5f5f5;
+  --error: #b42318; --error-bg: #fdecea;
+  background: #ffffff; color: #0a0a0a;
+}
+
+/* Sections stack above the page background; pixel edges (z 2) overlap them by 2px so no hairline shows at fractional zoom. */
+main > section, main > .hero { position: relative; z-index: 1; }
+/* Long pages: skip layout and paint for sections until they are near the viewport. The hero is a div so it always renders. */
+main section { content-visibility: auto; contain-intrinsic-size: auto 900px; }
+
+.progress-line { transform-origin: left; transform: scaleX(var(--sp, 0)); }
+
+/* ---------- Hero ---------- */
+.hero-horizon {
+  position: absolute; left: 50%; bottom: -6%; width: 110%; height: 50%; transform: translateX(-50%); z-index: -15; pointer-events: none;
+  background: radial-gradient(closest-side, rgba(74, 174, 94, 0.2), transparent 70%);
+  -webkit-mask-image: linear-gradient(to bottom, black 55%, transparent); mask-image: linear-gradient(to bottom, black 55%, transparent);
+}
+/* Staged entrance: transform only (never opacity), so above-the-fold text paints immediately and LCP is not delayed. */
+@keyframes hero-rise-in { from { transform: translateY(14px); } to { transform: none; } }
+.hero-in { animation: hero-rise-in 0.7s var(--ease) backwards; animation-delay: calc(var(--d, 0s) + 0.15s); }
+
+/* ---------- Learning path: three steps of pixel blocks; one lit block climbs them, then slides back to the start ---------- */
+@keyframes lp-rise { from { transform: translateY(10px) scaleY(0.7); } to { transform: none; } }
+.lp-block { transform-box: fill-box; transform-origin: 50% 100%; animation: lp-rise 0.6s var(--ease) backwards; animation-delay: calc(var(--i, 0) * 40ms + 0.2s); }
+@keyframes lp-climb {
+  0%, 14% { transform: translate(var(--x0), var(--y0)); }
+  26%, 40% { transform: translate(var(--x1), var(--y1)); }
+  52%, 76% { transform: translate(var(--x2), var(--y2)); }
+  92%, 100% { transform: translate(var(--x0), var(--y0)); }
+}
+.lp-walker { transform: translate(var(--x2), var(--y2)); animation: lp-climb 10s var(--ease) 1.2s infinite; }
+
+/* ---------- Skeleton loaders: quiet shimmer; still with reduced motion ---------- */
+.skeleton { background: linear-gradient(100deg, var(--sk-a, #222) 30%, var(--sk-b, #303030) 50%, var(--sk-a, #222) 70%); background-size: 220% 100%; border-radius: 0.5rem; }
+.light-surface .skeleton { --sk-a: #ececec; --sk-b: #f7f7f7; }
+@media (prefers-reduced-motion: no-preference) { .skeleton { animation: skeleton-sweep 1.4s ease-in-out infinite; } }
+@keyframes skeleton-sweep { from { background-position: 120% 0; } to { background-position: -120% 0; } }
+
+/* ---------- Liquid-glass navigation (a web approximation; there is no official Apple Liquid Glass CSS) ---------- */
+.glass-host { --g-bg: rgba(14, 14, 14, 0.58); --g-edge: rgba(255, 255, 255, 0.16); --g-edge-hi: rgba(255, 255, 255, 0.34);
+  --g-shadow: 0 10px 40px -12px rgba(0, 0, 0, 0.55); --g-fg: #fafafa; --g-fg-dim: rgba(250, 250, 250, 0.78);
+  --g-hover: rgba(255, 255, 255, 0.1); --g-active: rgba(255, 255, 255, 0.16); --g-accent: #4aae5e; }
+.glass-host[data-tone="light"] { --g-bg: rgba(255, 255, 255, 0.66); --g-edge: rgba(10, 10, 10, 0.1); --g-edge-hi: rgba(255, 255, 255, 0.9);
+  --g-shadow: 0 10px 40px -14px rgba(10, 10, 10, 0.28); --g-fg: #0a0a0a; --g-fg-dim: rgba(10, 10, 10, 0.78);
+  --g-hover: rgba(10, 10, 10, 0.07); --g-active: rgba(10, 10, 10, 0.1); --g-accent: #1f7a3a; }
+.glass-pill, .glass-panel {
+  background: var(--g-bg); color: var(--g-fg);
+  -webkit-backdrop-filter: blur(22px) saturate(180%); backdrop-filter: blur(22px) saturate(180%);
+  border: 1px solid var(--g-edge);
+  box-shadow: inset 0 1px 0 var(--g-edge-hi), inset 0 -1px 0 rgba(0, 0, 0, 0.08), var(--g-shadow);
+  transition: background-color 0.35s ease, box-shadow 0.35s ease, border-color 0.35s ease, max-width 0.45s var(--ease), height 0.35s var(--ease);
+}
+.glass-pill { max-width: 1200px; height: 3.5rem; }
+.glass-host .glass-panel { --g-bg: rgba(14, 14, 14, 0.86); }
+.glass-host[data-tone="light"] .glass-panel { --g-bg: rgba(255, 255, 255, 0.9); }
+.glass-host[data-scrolled="true"] .glass-pill { max-width: 1020px; height: 3.25rem; -webkit-backdrop-filter: blur(28px) saturate(200%); backdrop-filter: blur(28px) saturate(200%); }
+.glass-link { color: var(--g-fg-dim); }
+.glass-link:hover { background: var(--g-hover); color: var(--g-fg); }
+.glass-active { background: var(--g-active); color: var(--g-fg); box-shadow: inset 0 1px 0 var(--g-edge-hi); }
+.glass-host :focus-visible { outline: 2px solid var(--g-accent); outline-offset: 2px; }
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .glass-host { --g-bg: rgba(14, 14, 14, 0.94); }
+  .glass-host[data-tone="light"] { --g-bg: rgba(255, 255, 255, 0.96); }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .glass-host { --g-bg: rgb(14, 14, 14); }
+  .glass-host[data-tone="light"] { --g-bg: rgb(255, 255, 255); }
+  .glass-pill, .glass-panel { -webkit-backdrop-filter: none; backdrop-filter: none; }
+}
+
+/* ---------- Reduced motion: everything lands in its final state ---------- */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+  .reveal, .grow, .px, .mask > span, .glass-pill, .glass-panel { transition: none !important; }
+  [data-inview="false"] .reveal { opacity: 1 !important; transform: none !important; }
+  [data-inview="false"] .grow { transform: none !important; }
+  [data-inview="false"] .px { opacity: 1 !important; transform: none !important; }
+  [data-inview="false"] .mask > span { transform: none !important; }
+  .hero-in, .lp-block { animation: none !important; }
+  .lp-walker { animation: none !important; transform: translate(var(--x2), var(--y2)) !important; }
+}
