@@ -1,12 +1,12 @@
 import Image from "next/image";
 import Link from "next/link";
 import { LEVEL_LABEL, MODE_LABEL, type Program } from "@/lib/data/types";
-import { programImageUrl } from "@/lib/data/map";
+import { mediaUrl } from "@/lib/admin/media";
 import { Badge, Tag } from "./ui";
 
 /** One program in the catalogue. The whole card is the link (stretched title link); nothing nests another interactive element. */
 export function ProgramCard({ program: p }: { program: Program }) {
-  const img = programImageUrl(p.imagePath);
+  const img = mediaUrl(p.imagePath);
   const next = p.batches.find((b) => b.status === "enrolling" || b.status === "upcoming");
   const meta = [p.duration, p.mode && MODE_LABEL[p.mode], p.level && LEVEL_LABEL[p.level]].filter(Boolean) as string[];
   return (

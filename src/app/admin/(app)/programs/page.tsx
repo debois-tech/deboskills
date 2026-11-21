@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { AdminTitle, Notice, Pill, TableWrap, adminButton, adminButtonQuiet, dateTime, td, th } from "@/components/admin/ui";
-import { ACCESS, requireRole, ROLES } from "@/lib/admin/auth";
+import { ACCESS, can, requireRole } from "@/lib/admin/auth";
 import { serverClient } from "@/lib/supabase/server";
 import { setProgramStatus } from "../actions";
 
@@ -8,10 +8,10 @@ export const metadata = { title: "Programs" };
 type Row = { id: string; slug: string; title: string; category: string; status: string; updated_at: string };
 
 export default async function ProgramsAdminPage({ searchParams }: { searchParams: Promise<{ saved?: string; deleted?: string }> }) {
-  const admin = await requireRole(ROLES);
+  const admin = await requireRole(ACCESS.programsView);
   const { saved, deleted } = await searchParams;
-  const canWrite = (ACCESS.programsWrite as readonly string[]).includes(admin.role);
-  const canPublish = (ACCESS.programsPublish as readonly string[]).includes(admin.role);
+  const canWrite = can(admin, "programsWrite");
+  const canPublish = can(admin, "programsPublish");
   const { data } = await (await serverClient()).from("programs").select("id, slug, title, category, status, updated_at").order("updated_at", { ascending: false });
   const rows = (data ?? []) as Row[];
 

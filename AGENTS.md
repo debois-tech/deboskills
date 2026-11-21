@@ -16,7 +16,8 @@ Non-negotiables:
 - No new dependency for something CSS or the standard library does.
 - Sample data (`SAMPLE_DATA=1`) is for local UI work only and must stay labelled "Sample".
 - Every admin page and server action calls `requireRole()`; the database enforces the same rules with Row Level Security. The service-role key is used only in `src/app/api/leads/route.ts`.
-- Schema changes: edit `prisma/schema.prisma` or `prisma/appendix.sql`, then `npm run schema:sql && npm run check:schema`.
+- Schema changes: edit `prisma/schema.prisma` or `prisma/appendix.sql` (the appendix must stay re-runnable, every migration replays it), then `npm run migrate:new -- <name>`, `npm run schema:sql && npm run check:schema`, and apply with `npm run migrate:deploy`. Never use `prisma migrate dev` (its shadow database has no Supabase `auth` schema) and never edit a migration that has been applied.
+- The database becomes production. Test rows are labelled `Sample:` (test sign-ins `sample-*@example.test`); `npm run db:test-rows -- check` must report none before launch, `-- clean` removes them. Add each new table's label column to `scripts/test-rows.mjs`.
 - Git is read-only for agents: do not stage, commit or push.
 
 Verify before calling work done: `npm run lint && npm run typecheck && npm test`, `npm run check:schema`, then build, start with `SAMPLE_DATA=1 npm start -- -p 3100` and run `npx playwright test`.

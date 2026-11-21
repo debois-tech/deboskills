@@ -10,8 +10,9 @@ datasource db {
 enum Role {
   super_admin
   content_manager
-  program_manager
-  lead_manager
+  admissions_manager
+  counsellor
+  event_manager
 
   @@map("role")
 }
@@ -76,14 +77,59 @@ model Profile {
   id        String   @id @db.Uuid
   email     String   @default("")
   fullName  String   @default("") @map("full_name")
-  role      Role     @default(lead_manager)
+  role      Role     @default(counsellor)
   isActive  Boolean  @default(false) @map("is_active")
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
 
   assignedLeads Lead[]
   notes         LeadNote[]
+  uploads       MediaAsset[]
+  activity      ActivityLog[]
 
   @@map("profiles")
+}
+
+/// Admin-managed program categories (Final PRD: /admin/categories). Stage 1 links programs to these.
+model ProgramCategory {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  slug      String   @unique
+  name      String
+  position  Int      @default(0)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@map("program_categories")
+}
+
+/// One row per file in the public `media` bucket. `path` is the object name inside that bucket.
+model MediaAsset {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  path       String   @unique
+  alt        String   @default("")
+  mime       String
+  sizeBytes  Int      @map("size_bytes")
+  uploadedBy String?  @map("uploaded_by") @db.Uuid
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  uploader Profile? @relation(fields: [uploadedBy], references: [id], onDelete: SetNull)
+
+  @@index([createdAt])
+  @@map("media_assets")
+}
+
+/// Who did what. Written by the admin app after each important action; only Super Admin can read it.
+model ActivityLog {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  actorId   String?  @map("actor_id") @db.Uuid
+  action    String
+  entity    String
+  entityId  String   @default("") @map("entity_id")
+  summary   String   @default("")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  actor Profile? @relation(fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([createdAt])
+  @@map("activity_logs")
 }
 
 model Program {

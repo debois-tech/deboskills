@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AdminTitle, ENQUIRY_LABEL, LEAD_STATUS_LABEL, Notice, adminButton, adminField, adminLabel, dateTime } from "@/components/admin/ui";
-import { ACCESS, requireRole, ROLE_LABEL } from "@/lib/admin/auth";
+import { ACCESS, can, LEAD_OWNER_ROLES, requireRole, ROLE_LABEL } from "@/lib/admin/auth";
 import { isUuid } from "@/lib/ids";
 import { serverClient } from "@/lib/supabase/server";
 import { addNote, updateLead } from "../../actions";
@@ -16,7 +16,8 @@ type Sub = { id: string; enquiry_type: string; organization: string; message: st
 type Note = { id: string; body: string; created_at: string; author: { full_name: string } | null };
 
 export default async function LeadPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ saved?: string; error?: string }> }) {
-  await requireRole(ACCESS.leads);
+  const admin = await requireRole(ACCESS.leads);
+  const canAssign = can(admin, "leadsAssign");
   const [{ id }, { saved, error }] = await Promise.all([params, searchParams]);
   if (!isUuid(id)) notFound();
   const supabase = await serverClient();
@@ -24,7 +25,7 @@ export default async function LeadPage({ params, searchParams }: { params: Promi
     supabase.from("leads").select("*, programs(title)").eq("id", id).maybeSingle(),
     supabase.from("lead_submissions").select("id, enquiry_type, organization, message, source, created_at, programs(title)").eq("lead_id", id).order("created_at", { ascending: false }),
     supabase.from("lead_notes").select("id, body, created_at, author:profiles!author_id(full_name)").eq("lead_id", id).order("created_at", { ascending: false }),
-    supabase.from("profiles").select("id, full_name, email, role").eq("is_active", true).in("role", ["super_admin", "lead_manager"]).order("full_name"),
+    canAssign ? supabase.from("profiles").select("id, full_name, email, role").eq("is_active", true).in("role", [...LEAD_OWNER_ROLES]).order("full_name") : Promise.resolve({ data: [] }),
   ]);
   if (!lead.data) notFound();
   const l = lead.data as unknown as Lead;
@@ -58,11 +59,13 @@ export default async function LeadPage({ params, searchParams }: { params: Promi
               <input type="hidden" name="id" value={l.id} />
               <div><label htmlFor="status" className={adminLabel}>Status</label>
                 <select id="status" name="status" defaultValue={l.status} className={adminField}>{Object.entries(LEAD_STATUS_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></div>
-              <div><label htmlFor="assignedTo" className={adminLabel}>Assigned to</label>
-                <select id="assignedTo" name="assignedTo" defaultValue={l.assigned_to ?? ""} className={adminField}>
-                  <option value="">Unassigned</option>
-                  {(team.data ?? []).map((p) => <option key={p.id} value={p.id}>{p.full_name || p.email} ({ROLE_LABEL[p.role as keyof typeof ROLE_LABEL]})</option>)}
-                </select></div>
+              {canAssign && (
+                <div><label htmlFor="assignedTo" className={adminLabel}>Assigned to</label>
+                  <select id="assignedTo" name="assignedTo" defaultValue={l.assigned_to ?? ""} className={adminField}>
+                    <option value="">Unassigned</option>
+                    {(team.data ?? []).map((p) => <option key={p.id} value={p.id}>{p.full_name || p.email} ({ROLE_LABEL[p.role as keyof typeof ROLE_LABEL]})</option>)}
+                  </select></div>
+              )}
               <div className="sm:col-span-2"><button type="submit" className={adminButton}>Save</button></div>
             </form>
           </section>

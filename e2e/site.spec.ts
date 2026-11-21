@@ -5,7 +5,7 @@ import { expect, test, type Page } from "@playwright/test";
  * The enforced contract (see docs/THEME.md section 13). Run against a production server with sample data:
  *   npm run build && SAMPLE_DATA=1 npm start -- -p 3100   (then)   npx playwright test
  */
-const ROUTES = ["/", "/programs", "/programs/sample-ai-ml", "/programs/sample-multi-cloud", "/about", "/apply", "/contact", "/faqs", "/privacy", "/terms", "/no-such-page", "/admin/login"];
+const ROUTES = ["/", "/programs", "/programs/sample-ai-ml", "/programs/sample-multi-cloud", "/about", "/apply", "/contact", "/faqs", "/privacy-policy", "/terms", "/no-such-page", "/admin/login"];
 
 for (const route of ROUTES) {
   test(`a11y + no horizontal scroll at 320px: ${route}`, async ({ page }) => {
@@ -37,7 +37,7 @@ test("home section rhythm: black hero, alternating black/white, last section whi
 });
 
 test("inner pages end white so the footer shares the surface", async ({ page }) => {
-  for (const route of ["/programs", "/programs/sample-ai-ml", "/about", "/apply", "/contact", "/faqs", "/privacy"]) {
+  for (const route of ["/programs", "/programs/sample-ai-ml", "/about", "/apply", "/contact", "/faqs", "/privacy-policy"]) {
     await page.goto(route);
     const t = await tone(page, "main > .hero, main > section");
     for (const x of t) expect(x.white || x.black, `${route}: grey section`).toBe(true);
@@ -193,5 +193,11 @@ test("security headers are present", async ({ request }) => {
 
 test("sitemap lists programs and the legal pages", async ({ request }) => {
   const xml = await (await request.get("/sitemap.xml")).text();
-  for (const p of ["/programs/sample-ai-ml", "/privacy", "/terms", "/apply"]) expect(xml).toContain(p);
+  for (const p of ["/programs/sample-ai-ml", "/privacy-policy", "/terms", "/apply"]) expect(xml).toContain(p);
+});
+
+test("the old /privacy address permanently redirects to /privacy-policy", async ({ request }) => {
+  const res = await request.get("/privacy", { maxRedirects: 0 });
+  expect([301, 308]).toContain(res.status());
+  expect(res.headers().location).toContain("/privacy-policy");
 });

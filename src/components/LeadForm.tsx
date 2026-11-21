@@ -160,7 +160,7 @@ export function LeadForm({ programs, initialIntent = "enquiry", initialProgram =
       <div>
         <label className="flex items-start gap-3 text-sm">
           <input id="f-consent" type="checkbox" checked={v.consent} onChange={set("consent")} className="mt-1 size-5 shrink-0 accent-[var(--brand)]" {...a11y("consent")} />
-          <span>I agree that DeboSkills may contact me about this enquiry, and I have read the <Link href="/privacy" className="font-semibold underline underline-offset-4">privacy notice</Link>. *</span>
+          <span>I agree that DeboSkills may contact me about this enquiry, and I have read the <Link href="/privacy-policy" className="font-semibold underline underline-offset-4">privacy notice</Link>. *</span>
         </label>{err("consent")}
       </div>
 
@@ -169,7 +169,7 @@ export function LeadForm({ programs, initialIntent = "enquiry", initialProgram =
           className="inline-flex min-h-12 w-full items-center justify-center rounded-full bg-glow px-7 py-3 font-semibold text-forest transition-colors hover:bg-glow-hi disabled:opacity-60 sm:w-auto">
           {phase === "submitting" ? "Sending…" : phase === "failure" ? "Try again" : "Send details"}
         </button>
-        <p className="mt-3 max-w-md text-sm text-muted">We use these details only to reply about your enquiry. Read how in the <Link href="/privacy" className="underline underline-offset-4">privacy notice</Link>.</p>
+        <p className="mt-3 max-w-md text-sm text-muted">We use these details only to reply about your enquiry. Read how in the <Link href="/privacy-policy" className="underline underline-offset-4">privacy notice</Link>.</p>
       </div>
     </form>
   );

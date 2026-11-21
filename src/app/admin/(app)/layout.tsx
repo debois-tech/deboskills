@@ -2,7 +2,7 @@ import Link from "next/link";
 import { AdminNav } from "@/components/admin/AdminNav";
 import { adminButtonQuiet } from "@/components/admin/ui";
 import { Logo } from "@/components/Logo";
-import { ACCESS, requireRole, ROLE_LABEL, ROLES } from "@/lib/admin/auth";
+import { can, requireRole, ROLE_LABEL, ROLES } from "@/lib/admin/auth";
 import { supabaseConfigured } from "@/lib/data/mode";
 import { signOut } from "../login/actions";
 
@@ -21,10 +21,12 @@ export default async function AdminAppLayout({ children }: { children: React.Rea
   const admin = await requireRole(ROLES);
   const items = [
     { href: "/admin", label: "Overview", ok: true },
-    { href: "/admin/programs", label: "Programs", ok: (ACCESS.programsView as readonly string[]).includes(admin.role) },
-    { href: "/admin/faqs", label: "FAQs", ok: (ACCESS.faqs as readonly string[]).includes(admin.role) },
-    { href: "/admin/leads", label: "Leads", ok: (ACCESS.leads as readonly string[]).includes(admin.role) },
-    { href: "/admin/team", label: "Team", ok: (ACCESS.team as readonly string[]).includes(admin.role) },
+    { href: "/admin/programs", label: "Programs", ok: can(admin, "programsView") },
+    { href: "/admin/categories", label: "Categories", ok: can(admin, "categories") },
+    { href: "/admin/faqs", label: "FAQs", ok: can(admin, "faqs") },
+    { href: "/admin/media", label: "Media", ok: can(admin, "media") },
+    { href: "/admin/leads", label: "Leads", ok: can(admin, "leads") },
+    { href: "/admin/users", label: "Users", ok: can(admin, "users") },
   ].filter((i) => i.ok);
 
   return (

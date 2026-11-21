@@ -1,0 +1,50 @@
+// Test rows live in the same database that becomes production, so they must be easy to find and remove.
+//   node scripts/test-rows.mjs check   -> lists any test rows; exits 1 if there are some (the launch checklist runs this)
+//   node scripts/test-rows.mjs clean   -> deletes them (rows, their Storage files, test auth users)
+// Convention: every test row's label starts with "Sample:" (a program title, a lead name, an image's alt text ...), and test sign-ins use
+// sample-*@example.test. Add one line to TARGETS per new table that gets labelled test rows. Needs the service-role key, so run it via
+// `npm run db:test-rows -- check|clean` (loads .env.local).
+import { createClient } from "@supabase/supabase-js";
+
+const PREFIX = "Sample:";
+// Foreign keys cascade or SET NULL, so the order does not matter. Each media row's Storage file is removed just before its row.
+const TARGETS = [
+  { table: "leads", column: "name" },
+  { table: "programs", column: "title" },
+  { table: "program_categories", column: "name" },
+  { table: "media_assets", column: "alt", storage: { bucket: "media", pathColumn: "path" } },
+  { table: "activity_logs", column: "summary" },
+];
+
+const url = process.env.NEXT_PUBLIC_SUPABASE_URL, key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+if (!url || !key) { console.error("NEXT_PUBLIC_SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY must be set in .env.local"); process.exit(2); }
+const db = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
+const mode = process.argv[2];
+if (mode !== "check" && mode !== "clean") { console.error("Usage: db:test-rows -- check|clean"); process.exit(2); }
+
+const isTestUser = (u) => /^sample-.*@example\.test$/i.test(u.email ?? "");
+let found = 0;
+
+for (const t of TARGETS) {
+  const sel = t.storage ? `id, ${t.column}, ${t.storage.pathColumn}` : `id, ${t.column}`;
+  const { data, error } = await db.from(t.table).select(sel).ilike(t.column, `${PREFIX}%`);
+  if (error) { console.error(`${t.table}: ${error.message}`); process.exit(2); }
+  found += data.length;
+  console.log(`${t.table}: ${data.length} test row(s)`);
+  if (mode === "clean" && data.length) {
+    if (t.storage) await db.storage.from(t.storage.bucket).remove(data.map((r) => r[t.storage.pathColumn]));
+    const del = await db.from(t.table).delete().in("id", data.map((r) => r.id));
+    if (del.error) { console.error(`${t.table}: delete failed: ${del.error.message}`); process.exit(2); }
+  }
+}
+
+const { data: users, error: uerr } = await db.auth.admin.listUsers({ perPage: 1000 });
+if (uerr) { console.error(`auth users: ${uerr.message}`); process.exit(2); }
+const testUsers = users.users.filter(isTestUser);
+found += testUsers.length;
+console.log(`auth users: ${testUsers.length} test user(s)`);
+if (mode === "clean") for (const u of testUsers) await db.auth.admin.deleteUser(u.id);
+
+if (mode === "clean") console.log("cleaned.");
+else console.log(found ? `${found} test row(s) remain. Run clean before launch.` : "No test rows.");
+process.exit(mode === "check" && found ? 1 : 0);

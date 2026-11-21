@@ -2,17 +2,16 @@
 import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { ACCESS, requireRole, ROLES } from "@/lib/admin/auth";
-import { parseProgramForm, readRows, sniffImage, type ProgramErrors } from "@/lib/admin/program-form";
+import { logActivity } from "@/lib/admin/activity";
+import { ACCESS, can, requireRole, ROLES } from "@/lib/admin/auth";
+import { parseProgramForm, readRows, type ProgramErrors } from "@/lib/admin/program-form";
 import { isUuid } from "@/lib/ids";
 import { LEAD_STATUS_VALUES } from "@/lib/admin/leads-query";
+import { MEDIA_PATH } from "@/lib/admin/media";
 import { PROGRAM_STATUSES } from "@/lib/data/types";
 import { serverClient } from "@/lib/supabase/server";
 
 export type FormState = { error?: string; errors?: ProgramErrors } | undefined;
-
-const IMAGE_PATH = /^[0-9a-f-]{36}\/[0-9a-f-]{36}\.(png|jpg|webp)$/i;
-const MAX_IMAGE = 2 * 1024 * 1024;
 
 const str = (fd: FormData, k: string, max = 200) => { const v = fd.get(k); return typeof v === "string" ? v.trim().slice(0, max) : ""; };
 /** Public pages are cached; after any content change, refresh them all straight away. */
@@ -21,7 +20,7 @@ const refreshPublic = () => revalidatePath("/", "layout");
 // ---------- programs ----------
 
 export async function saveProgram(_prev: FormState, fd: FormData): Promise<FormState> {
-  await requireRole(ACCESS.programsWrite);
+  const admin = await requireRole(ACCESS.programsWrite);
   const supabase = await serverClient();
 
   const rawId = str(fd, "id");
@@ -30,19 +29,13 @@ export async function saveProgram(_prev: FormState, fd: FormData): Promise<FormS
   const { value: v, errors } = parseProgramForm(fd);
   if (Object.keys(errors).length) return { error: "Fix the highlighted fields and save again.", errors };
 
-  // Image: keep the current one, replace it, or remove it. The type is read from the file's own bytes, never from its name.
-  const current = str(fd, "currentImage");
-  const oldPath = IMAGE_PATH.test(current) ? current : "";
-  let imagePath = fd.get("removeImage") === "on" ? "" : oldPath;
-  const file = fd.get("image");
-  if (file instanceof File && file.size > 0) {
-    if (file.size > MAX_IMAGE) return { error: "The image is over 2 MB. Choose a smaller one.", errors: { image: "Image must be under 2 MB." } };
-    const kind = sniffImage(new Uint8Array(await file.arrayBuffer()));
-    if (!kind) return { error: "The image must be a PNG, JPEG or WebP file.", errors: { image: "Use a PNG, JPEG or WebP image." } };
-    const path = `${programId}/${randomUUID()}.${kind.ext}`;
-    const up = await supabase.storage.from("program-images").upload(path, await file.arrayBuffer(), { contentType: kind.type });
-    if (up.error) return { error: `The image could not be uploaded: ${up.error.message}` };
-    imagePath = path;
+  // Image: chosen from the media library (empty = none). Only a path that exists in the library is accepted.
+  const picked = str(fd, "image", 80);
+  let imagePath = "";
+  if (picked) {
+    const { data: asset } = MEDIA_PATH.test(picked) ? await supabase.from("media_assets").select("path").eq("path", picked).maybeSingle() : { data: null };
+    if (!asset) return { error: "That image is no longer in the media library. Choose another.", errors: { image: "Choose an image from the library." } };
+    imagePath = picked;
   }
 
   const row = {
@@ -71,30 +64,31 @@ export async function saveProgram(_prev: FormState, fd: FormData): Promise<FormS
     return { error: `The program details were saved, but its modules, batches and FAQs were not changed (${kids.error.message}). Nothing was lost; try saving again.` };
   }
 
-  if (oldPath && oldPath !== imagePath) await supabase.storage.from("program-images").remove([oldPath]); // best effort
+  await logActivity(admin, rawId ? "program.update" : "program.create", "program", programId, `${v.title} (${v.status})`);
   refreshPublic();
   redirect(`/admin/programs/${programId}?saved=1`);
 }
 
 export async function deleteProgram(fd: FormData) {
-  await requireRole(ACCESS.programsWrite);
+  const admin = await requireRole(ACCESS.programsWrite);
   const id = str(fd, "id");
   if (!isUuid(id)) redirect("/admin/programs");
   const supabase = await serverClient();
-  const { data } = await supabase.from("programs").select("image_path").eq("id", id).maybeSingle();
+  const { data } = await supabase.from("programs").select("title").eq("id", id).maybeSingle();
   const { error } = await supabase.from("programs").delete().eq("id", id);
   if (error) redirect(`/admin/programs/${id}?error=${encodeURIComponent("The program could not be deleted.")}`);
-  if (data?.image_path && IMAGE_PATH.test(data.image_path)) await supabase.storage.from("program-images").remove([data.image_path]);
+  await logActivity(admin, "program.delete", "program", id, data?.title ?? "");
   refreshPublic();
   redirect("/admin/programs?deleted=1");
 }
 
 export async function setProgramStatus(fd: FormData) {
-  await requireRole(ACCESS.programsPublish);
+  const admin = await requireRole(ACCESS.programsPublish);
   const id = str(fd, "id"), status = str(fd, "status", 20);
   if (!isUuid(id) || !(PROGRAM_STATUSES as readonly string[]).includes(status)) redirect("/admin/programs");
   const supabase = await serverClient();
-  await supabase.from("programs").update({ status }).eq("id", id);
+  const { error } = await supabase.from("programs").update({ status }).eq("id", id);
+  if (!error) await logActivity(admin, `program.${status}`, "program", id);
   refreshPublic();
   redirect("/admin/programs?saved=1");
 }
@@ -102,13 +96,14 @@ export async function setProgramStatus(fd: FormData) {
 // ---------- site-wide FAQs ----------
 
 export async function saveGlobalFaqs(_prev: FormState, fd: FormData): Promise<FormState> {
-  await requireRole(ACCESS.faqs);
+  const admin = await requireRole(ACCESS.faqs);
   const faqs = readRows(fd, "faqs")
     .map((r) => ({ question: (r.question ?? "").trim().slice(0, 300), answer: (r.answer ?? "").trim().slice(0, 3000), is_published: r.isPublished === "on" }))
     .filter((f) => f.question || f.answer);
   if (faqs.some((f) => !f.question || !f.answer)) return { error: "Every FAQ needs both a question and an answer.", errors: { faqs: "Every FAQ needs both a question and an answer." } };
   const { error } = await (await serverClient()).rpc("replace_global_faqs", { p_faqs: faqs });
   if (error) return { error: `The FAQs could not be saved: ${error.message}` };
+  await logActivity(admin, "faq.update", "faq", "", `${faqs.length} site-wide FAQs`);
   refreshPublic();
   redirect("/admin/faqs?saved=1");
 }
@@ -116,10 +111,13 @@ export async function saveGlobalFaqs(_prev: FormState, fd: FormData): Promise<Fo
 // ---------- leads ----------
 
 export async function updateLead(fd: FormData) {
-  await requireRole(ACCESS.leads);
+  const admin = await requireRole(ACCESS.leads);
   const id = str(fd, "id"), status = str(fd, "status", 40), assignee = str(fd, "assignedTo", 40);
   if (!isUuid(id) || !(LEAD_STATUS_VALUES as readonly string[]).includes(status) || (assignee && !isUuid(assignee))) redirect("/admin/leads");
-  const { error } = await (await serverClient()).from("leads").update({ status, assigned_to: assignee || null }).eq("id", id);
+  // Only Super Admin and Admissions Manager may reassign; a Counsellor changes status only (the database also refuses a hand-off).
+  const canAssign = can(admin, "leadsAssign");
+  const { error } = await (await serverClient()).from("leads").update(canAssign ? { status, assigned_to: assignee || null } : { status }).eq("id", id);
+  if (!error) await logActivity(admin, canAssign ? "lead.update" : "lead.status", "lead", id, canAssign && assignee ? `${status}, assigned` : status);
   redirect(`/admin/leads/${id}?${error ? `error=${encodeURIComponent("The lead could not be updated.")}` : "saved=1"}`);
 }
 
@@ -132,14 +130,15 @@ export async function addNote(fd: FormData) {
   redirect(`/admin/leads/${id}?${error ? `error=${encodeURIComponent("The note could not be added.")}` : "saved=1"}#notes`);
 }
 
-// ---------- team ----------
+// ---------- users ----------
 
 export async function updateMember(fd: FormData) {
-  const admin = await requireRole(ACCESS.team);
+  const admin = await requireRole(ACCESS.users);
   const id = str(fd, "id"), role = str(fd, "role", 30), active = fd.get("isActive") === "on";
-  if (!isUuid(id) || !(ROLES as readonly string[]).includes(role)) redirect("/admin/team");
+  if (!isUuid(id) || !(ROLES as readonly string[]).includes(role)) redirect("/admin/users");
   // A Super Admin cannot lock themselves out.
-  if (id === admin.userId && (role !== "super_admin" || !active)) redirect(`/admin/team?error=${encodeURIComponent("You cannot remove your own Super Admin access.")}`);
-  const { error } = await (await serverClient()).from("profiles").update({ role, is_active: active }).eq("id", id);
-  redirect(`/admin/team?${error ? `error=${encodeURIComponent("The change could not be saved.")}` : "saved=1"}`);
+  if (id === admin.userId && (role !== "super_admin" || !active)) redirect(`/admin/users?error=${encodeURIComponent("You cannot remove your own Super Admin access.")}`);
+  const { data: changed, error } = await (await serverClient()).from("profiles").update({ role, is_active: active }).eq("id", id).select("id");
+  if (!error && changed?.length) await logActivity(admin, "user.permission", "user", id, `${role}, ${active ? "active" : "inactive"}`);
+  redirect(`/admin/users?${error || !changed?.length ? `error=${encodeURIComponent("The change could not be saved.")}` : "saved=1"}`);
 }

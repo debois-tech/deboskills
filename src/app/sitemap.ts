@@ -4,7 +4,7 @@ import { getPublishedPrograms } from "@/lib/data/public";
 
 export const revalidate = 3600;
 
-const PATHS = ["/", "/programs", "/about", "/faqs", "/contact", "/apply", "/privacy", "/terms"];
+const PATHS = ["/", "/programs", "/about", "/faqs", "/contact", "/apply", "/privacy-policy", "/terms"];
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const programs = await getPublishedPrograms();

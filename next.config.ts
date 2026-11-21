@@ -42,8 +42,14 @@ const securityHeaders = [
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  // Server Action bodies are capped at 1 MB by default. The media library accepts 2 MB images, plus multipart overhead.
+  experimental: { serverActions: { bodySizeLimit: "3mb" } },
   trailingSlash: false,
   images: { remotePatterns: supabaseHost ? [{ protocol: "https", hostname: supabaseHost, pathname: "/storage/v1/object/public/**" }] : [] },
+  // The Final PRD names the legal page /privacy-policy; keep the old address working for anyone who bookmarked it.
+  async redirects() {
+    return [{ source: "/privacy", destination: "/privacy-policy", permanent: true }];
+  },
   async headers() {
     return [
       { source: "/:path*", headers: securityHeaders },

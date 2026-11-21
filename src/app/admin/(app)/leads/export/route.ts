@@ -1,4 +1,4 @@
-import { ACCESS, getAdmin } from "@/lib/admin/auth";
+import { can, getAdmin } from "@/lib/admin/auth";
 import { parseLeadFilters, searchClause } from "@/lib/admin/leads-query";
 import { csvCell } from "@/lib/admin/program-form";
 import { serverClient } from "@/lib/supabase/server";
@@ -12,10 +12,10 @@ type Row = {
   programs: { title: string } | null; assignee: { full_name: string } | null;
 };
 
-/** CSV of the leads matching the same filters as the list. Only Super Admin and Lead Manager may export; cells are formula-safe. */
+/** CSV of the leads matching the same filters as the list. Only Super Admin and Admissions Manager may export; cells are formula-safe. */
 export async function GET(req: Request) {
   const admin = await getAdmin();
-  if (!admin?.isActive || !(ACCESS.leads as readonly string[]).includes(admin.role)) return new Response("Forbidden", { status: 403 });
+  if (!admin?.isActive || !can(admin, "leadsExport")) return new Response("Forbidden", { status: 403 });
 
   const url = new URL(req.url);
   const f = parseLeadFilters(Object.fromEntries(url.searchParams));

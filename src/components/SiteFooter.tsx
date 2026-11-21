@@ -31,7 +31,7 @@ export async function SiteFooter() {
           <nav aria-label="Legal">
             <p className={heading}>Legal</p>
             <ul>
-              <li><Link href="/privacy" className={linkClass}>Privacy</Link></li>
+              <li><Link href="/privacy-policy" className={linkClass}>Privacy</Link></li>
               <li><Link href="/terms" className={linkClass}>Terms</Link></li>
             </ul>
           </nav>

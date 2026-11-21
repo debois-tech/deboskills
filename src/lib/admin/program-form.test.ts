@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { csvCell, lines, parseProgramForm, readRows, slugify, sniffImage } from "./program-form";
+import { csvCell, lines, parseProgramForm, readRows, slugify } from "./program-form";
+import { sniffImage } from "./media";
 
 const form = (entries: Record<string, string>) => { const fd = new FormData(); for (const [k, v] of Object.entries(entries)) fd.append(k, v); return fd; };
 

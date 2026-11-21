@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { AdminTitle, ENQUIRY_LABEL, LEAD_STATUS_LABEL, Pill, TableWrap, adminButton, adminButtonQuiet, adminField, adminLabel, dateTime, td, th } from "@/components/admin/ui";
-import { ACCESS, requireRole } from "@/lib/admin/auth";
+import { ACCESS, can, requireRole } from "@/lib/admin/auth";
 import { filterQuery, parseLeadFilters, searchClause } from "@/lib/admin/leads-query";
 import { serverClient } from "@/lib/supabase/server";
 
@@ -9,7 +9,8 @@ const PAGE = 25;
 type Row = { id: string; name: string; phone: string; email: string; enquiry_type: string; status: string; created_at: string; last_submitted_at: string; programs: { title: string } | null; assignee: { full_name: string } | null };
 
 export default async function LeadsPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
-  await requireRole(ACCESS.leads);
+  const admin = await requireRole(ACCESS.leads);
+  const canExport = can(admin, "leadsExport");
   const sp = await searchParams;
   const f = parseLeadFilters(sp);
   const page = Math.max(1, Number(Array.isArray(sp.page) ? sp.page[0] : sp.page) || 1);
@@ -29,7 +30,7 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
   return (
     <>
       <AdminTitle title="Leads" lead={`${(count ?? 0).toLocaleString("en-IN")} ${count === 1 ? "lead" : "leads"} match.`}
-        actions={<a href={`/admin/leads/export?${filterQuery(f)}`} className={adminButtonQuiet}>Export to CSV</a>} />
+        actions={canExport ? <a href={`/admin/leads/export?${filterQuery(f)}`} className={adminButtonQuiet}>Export to CSV</a> : undefined} />
 
       <form method="get" className="mb-8 grid gap-4 border-t-2 border-ink pt-6 sm:grid-cols-2 lg:grid-cols-[1.4fr_1fr_1fr_auto] lg:items-end">
         <div><label htmlFor="q" className={adminLabel}>Search name, email or phone</label><input id="q" name="q" defaultValue={f.q} className={adminField} /></div>

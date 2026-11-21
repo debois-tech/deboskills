@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { AdminTitle, ENQUIRY_LABEL, LEAD_STATUS_LABEL, Notice, Pill, TableWrap, dateTime, td, th } from "@/components/admin/ui";
-import { ACCESS, requireRole, ROLES } from "@/lib/admin/auth";
+import { can, requireRole, ROLES } from "@/lib/admin/auth";
 import { serverClient } from "@/lib/supabase/server";
 
 const sevenDaysAgo = () => new Date(Date.now() - 7 * 864e5).toISOString();
@@ -11,7 +11,7 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
   const admin = await requireRole(ROLES);
   const { denied } = await searchParams;
   const supabase = await serverClient();
-  const canLeads = (ACCESS.leads as readonly string[]).includes(admin.role);
+  const canLeads = can(admin, "leads");
 
   const week = sevenDaysAgo();
   const count = async (q: PromiseLike<{ count: number | null }>) => (await q).count ?? 0;

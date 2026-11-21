@@ -10,7 +10,10 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "schema:sql": "node scripts/build-schema-sql.mjs",
-    "check:schema": "node scripts/check-schema.mjs"
+    "check:schema": "node scripts/check-schema.mjs",
+    "migrate:new": "node scripts/migrate-new.mjs",
+    "migrate:deploy": "node --env-file=.env.local node_modules/prisma/build/index.js migrate deploy",
+    "db:test-rows": "node --env-file=.env.local scripts/test-rows.mjs"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",

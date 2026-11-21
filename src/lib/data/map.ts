@@ -29,8 +29,3 @@ export function rowToProgram(r: Row): Program {
   };
 }
 
-/** Public URL of an uploaded program image, or "" when none is set or Supabase is not configured. */
-export function programImageUrl(path: string): string {
-  const base = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  return path && base ? `${base.replace(/\/$/, "")}/storage/v1/object/public/program-images/${path}` : "";
-}

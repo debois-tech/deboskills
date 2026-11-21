@@ -1,7 +1,9 @@
 "use client";
 import Image from "next/image";
+import Link from "next/link";
 import { useActionState } from "react";
 import { saveProgram, type FormState } from "@/app/admin/(app)/actions";
+import { mediaUrl } from "@/lib/admin/media";
 import { BATCH_LABEL, BATCH_STATUSES, DELIVERY_MODES, LEVEL_LABEL, MODE_LABEL, PROGRAM_STATUSES, SKILL_LEVELS, type Program } from "@/lib/data/types";
 import { RowsEditor } from "./RowsEditor";
 import { adminButton, adminField, adminLabel } from "./ui";
@@ -18,7 +20,9 @@ const Group = ({ title, hint, children }: { title: string; hint?: string; childr
 );
 
 /** Create or edit a program. Everything saves together; modules, batches and FAQs are replaced atomically on the server. */
-export function ProgramForm({ program, imageUrl }: { program?: Program; imageUrl: string }) {
+export function ProgramForm({ program, media: library }: { program?: Program; media: { path: string; alt: string }[] }) {
+  // The picker lists the newest library images; always include the one already chosen, or saving would silently clear it.
+  const media = program?.imagePath && !library.some((m) => m.path === program.imagePath) ? [{ path: program.imagePath, alt: "Current image" }, ...library] : library;
   const [state, action, pending] = useActionState<FormState, FormData>(saveProgram, undefined);
   const e = state?.errors ?? {};
   const f = (k: string) => ({ "aria-invalid": e[k] ? true : undefined, "aria-describedby": e[k] ? `${k}-err` : undefined } as const);
@@ -26,10 +30,9 @@ export function ProgramForm({ program, imageUrl }: { program?: Program; imageUrl
   const p = program;
 
   return (
-    <form action={action} encType="multipart/form-data" className="max-w-4xl space-y-10">
+    <form action={action} className="max-w-4xl space-y-10">
       {state?.error && <p role="alert" className="rounded-[var(--radius)] border-2 border-error bg-[var(--error-bg)] p-4 font-medium text-error">{state.error}</p>}
       <input type="hidden" name="id" value={p?.id ?? ""} />
-      <input type="hidden" name="currentImage" value={p?.imagePath ?? ""} />
 
       <Group title="Basics">
         <div className="grid gap-5 sm:grid-cols-2">
@@ -118,18 +121,23 @@ export function ProgramForm({ program, imageUrl }: { program?: Program; imageUrl
           ]} />
       </Group>
 
-      <Group title="Image">
-        {imageUrl && (
-          <div className="flex items-start gap-4">
-            <Image src={imageUrl} alt="" width={160} height={90} className="rounded-[var(--radius-sm)] object-cover" />
-            <label className="flex min-h-11 items-center gap-3 text-sm font-semibold"><input type="checkbox" name="removeImage" className="size-5 accent-[var(--brand)]" />Remove this image</label>
+      <Group title="Image" hint="Pick from the media library. Wide images (16:9) look best on cards.">
+        <fieldset {...f("image")}>
+          <legend className="sr-only">Program image</legend>
+          <div className="grid gap-4 sm:grid-cols-3">
+            <label className="flex min-h-11 items-center gap-3 rounded-[var(--radius)] border border-line p-3 font-semibold has-[:checked]:border-2 has-[:checked]:border-brand-text">
+              <input type="radio" name="image" value="" defaultChecked={!p?.imagePath} className="size-5 accent-[var(--brand)]" />No image
+            </label>
+            {media.map((m) => (
+              <label key={m.path} className="block rounded-[var(--radius)] border border-line p-3 has-[:checked]:border-2 has-[:checked]:border-brand-text">
+                <span className="flex items-center gap-3 font-semibold"><input type="radio" name="image" value={m.path} defaultChecked={p?.imagePath === m.path} className="size-5 shrink-0 accent-[var(--brand)]" /><span className="line-clamp-2 text-sm">{m.alt}</span></span>
+                <Image src={mediaUrl(m.path)} alt="" width={240} height={135} className="mt-3 aspect-video w-full rounded-[var(--radius-sm)] object-cover" />
+              </label>
+            ))}
           </div>
-        )}
-        <div>
-          <label htmlFor="image" className={adminLabel}>{imageUrl ? "Replace image" : "Upload image"}</label>
-          <input id="image" name="image" type="file" accept="image/png,image/jpeg,image/webp" className={`${adminField} file:mr-4 file:rounded-full file:border-0 file:bg-forest-3 file:px-4 file:py-1.5 file:font-semibold file:text-ink`} {...f("image")} />
-          <p className="mt-1 text-sm text-muted">PNG, JPEG or WebP, up to 2 MB. Wide images (16:9) look best on cards.</p>{err("image")}
-        </div>
+        </fieldset>
+        {err("image")}
+        <p className="text-sm text-muted">{media.length === 0 ? "The library is empty. " : ""}<Link href="/admin/media" className="font-semibold underline underline-offset-4">Open the media library</Link> to upload images (save this program first so you do not lose changes).</p>
       </Group>
 
       <Group title="Search engines" hint="Optional. Leave empty to use the title and short description.">
