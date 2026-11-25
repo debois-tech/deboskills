@@ -19,6 +19,9 @@ const TARGETS = [
   { table: "internships", column: "title" },
   { table: "events", column: "title" },
   { table: "mentors", column: "name" },
+  { table: "nav_items", column: "label" },
+  { table: "pages", column: "title", id: "slug" },
+  { table: "seo_overrides", column: "title", id: "path" },
   { table: "testimonials", column: "student_name" },
   { table: "student_projects", column: "title" },
   { table: "event_registrations", column: "name" },
@@ -38,14 +41,15 @@ const isTestUser = (u) => /^sample-.*@example\.test$/i.test(u.email ?? "");
 let found = 0;
 
 for (const t of TARGETS) {
-  const sel = t.storage ? `id, ${t.column}, ${t.storage.pathColumn}` : `id, ${t.column}`;
+  const idCol = t.id ?? "id"; // pages and seo_overrides are keyed by slug and path, not an id column
+  const sel = t.storage ? `${idCol}, ${t.column}, ${t.storage.pathColumn}` : `${idCol}, ${t.column}`;
   const { data, error } = await db.from(t.table).select(sel).ilike(t.column, `${PREFIX}%`);
   if (error) { console.error(`${t.table}: ${error.message}`); process.exit(2); }
   found += data.length;
   console.log(`${t.table}: ${data.length} test row(s)`);
   if (mode === "clean" && data.length) {
     if (t.storage) await db.storage.from(t.storage.bucket).remove(data.map((r) => r[t.storage.pathColumn]));
-    const del = await db.from(t.table).delete().in("id", data.map((r) => r.id));
+    const del = await db.from(t.table).delete().in(idCol, data.map((r) => r[idCol]));
     if (del.error) { console.error(`${t.table}: delete failed: ${del.error.message}`); process.exit(2); }
   }
 }

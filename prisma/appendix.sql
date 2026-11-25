@@ -52,6 +52,18 @@ drop trigger if exists testimonials_updated_at on public.testimonials;
 create trigger testimonials_updated_at before update on public.testimonials for each row execute function public.set_updated_at();
 drop trigger if exists student_projects_updated_at on public.student_projects;
 create trigger student_projects_updated_at before update on public.student_projects for each row execute function public.set_updated_at();
+drop trigger if exists site_settings_updated_at on public.site_settings;
+create trigger site_settings_updated_at before update on public.site_settings for each row execute function public.set_updated_at();
+drop trigger if exists pages_updated_at on public.pages;
+create trigger pages_updated_at before update on public.pages for each row execute function public.set_updated_at();
+drop trigger if exists seo_overrides_updated_at on public.seo_overrides;
+create trigger seo_overrides_updated_at before update on public.seo_overrides for each row execute function public.set_updated_at();
+drop trigger if exists form_settings_updated_at on public.form_settings;
+create trigger form_settings_updated_at before update on public.form_settings for each row execute function public.set_updated_at();
+drop trigger if exists homepage_sections_updated_at on public.homepage_sections;
+create trigger homepage_sections_updated_at before update on public.homepage_sections for each row execute function public.set_updated_at();
+drop trigger if exists homepage_drafts_updated_at on public.homepage_drafts;
+create trigger homepage_drafts_updated_at before update on public.homepage_drafts for each row execute function public.set_updated_at();
 
 -- ---------- 3. Current admin role (SECURITY DEFINER so policies on profiles cannot recurse) ----------
 -- Roles: super_admin, content_manager, admissions_manager, counsellor, event_manager. NULL = not an active admin.
@@ -80,7 +92,8 @@ revoke all on all tables in schema public from anon;
 alter default privileges in schema public revoke all on tables from anon;
 grant select on public.programs, public.program_modules, public.batches, public.faqs, public.program_categories,
   public.certification_providers, public.certifications, public.program_certifications, public.internships, public.events, public.event_speakers, public.event_resources,
-  public.mentors, public.program_mentors, public.testimonials, public.student_projects to anon;
+  public.mentors, public.program_mentors, public.testimonials, public.student_projects,
+  public.site_settings, public.nav_items, public.pages, public.seo_overrides, public.homepage_sections to anon;
 grant select, insert, update, delete on all tables in schema public to authenticated;
 grant all on all tables in schema public to service_role;
 -- Prisma's migration history is not app data. Supabase's default grants would let any signed-in user read and rewrite it; take them back
@@ -567,6 +580,129 @@ begin
 end $$;
 revoke all on function public.save_student_project(uuid, jsonb) from public, anon;
 grant execute on function public.save_student_project(uuid, jsonb) to authenticated, service_role;
+
+-- ---------- 5g. Site settings, navigation, pages, SEO, form settings, homepage (Stage 4) ----------
+-- Everything the public site renders from here is readable by anyone, so none of it may hold a secret. Writers differ by table:
+--   site_settings (contact, social, logo, integrations ids) and form_settings (who is emailed): Super Admin only.
+--   nav_items, pages, seo_overrides, homepage_*: content staff (Super Admin and Content Manager).
+-- homepage_drafts and form_settings have no anon grant and no anon policy at all.
+drop policy if exists site_settings_read on public.site_settings;
+create policy site_settings_read on public.site_settings for select to anon, authenticated using (true);
+drop policy if exists site_settings_write on public.site_settings;
+create policy site_settings_write on public.site_settings for all to authenticated using (public.is_super_admin()) with check (public.is_super_admin());
+
+drop policy if exists nav_items_read on public.nav_items;
+create policy nav_items_read on public.nav_items for select to anon, authenticated using (is_enabled or public.is_staff());
+drop policy if exists nav_items_write on public.nav_items;
+create policy nav_items_write on public.nav_items for all to authenticated using (public.can_edit_content()) with check (public.can_edit_content());
+
+drop policy if exists pages_read on public.pages;
+create policy pages_read on public.pages for select to anon, authenticated using (true);
+drop policy if exists pages_write on public.pages;
+create policy pages_write on public.pages for all to authenticated using (public.can_edit_content()) with check (public.can_edit_content());
+
+drop policy if exists seo_overrides_read on public.seo_overrides;
+create policy seo_overrides_read on public.seo_overrides for select to anon, authenticated using (true);
+drop policy if exists seo_overrides_write on public.seo_overrides;
+create policy seo_overrides_write on public.seo_overrides for all to authenticated using (public.can_edit_content()) with check (public.can_edit_content());
+
+drop policy if exists form_settings_all on public.form_settings;
+create policy form_settings_all on public.form_settings for all to authenticated using (public.is_super_admin()) with check (public.is_super_admin());
+
+drop policy if exists homepage_sections_read on public.homepage_sections;
+create policy homepage_sections_read on public.homepage_sections for select to anon, authenticated using (true);
+drop policy if exists homepage_sections_write on public.homepage_sections;
+create policy homepage_sections_write on public.homepage_sections for all to authenticated using (public.can_edit_content()) with check (public.can_edit_content());
+drop policy if exists homepage_drafts_all on public.homepage_drafts;
+create policy homepage_drafts_all on public.homepage_drafts for all to authenticated using (public.can_edit_content()) with check (public.can_edit_content());
+
+-- Fixed key lists and safe links, validated from the start (all of these tables are new and empty).
+do $$ begin
+  if not exists (select 1 from pg_constraint where conname = 'site_settings_key_known') then
+    alter table public.site_settings add constraint site_settings_key_known check (key in ('contact', 'social', 'branding', 'integrations') and jsonb_typeof(value) = 'object');
+  end if;
+  if not exists (select 1 from pg_constraint where conname = 'nav_items_href_safe') then
+    alter table public.nav_items add constraint nav_items_href_safe check (label <> '' and href ~ '^(/($|[^/])|https?://)');
+  end if;
+  if not exists (select 1 from pg_constraint where conname = 'pages_slug_known') then
+    alter table public.pages add constraint pages_slug_known check (slug in ('about', 'privacy-policy', 'terms'));
+  end if;
+  if not exists (select 1 from pg_constraint where conname = 'seo_overrides_path_shape') then
+    alter table public.seo_overrides add constraint seo_overrides_path_shape check (path ~ '^/[a-z0-9/_-]*$');
+  end if;
+  if not exists (select 1 from pg_constraint where conname = 'form_settings_key_known') then
+    alter table public.form_settings add constraint form_settings_key_known check (form_key in ('lead', 'application', 'internship', 'event'));
+  end if;
+  if not exists (select 1 from pg_constraint where conname = 'homepage_sections_key_known') then
+    alter table public.homepage_sections add constraint homepage_sections_key_known
+      check (key in ('hero', 'trust', 'about', 'programs', 'certifications', 'why', 'internships', 'projects', 'stories', 'mentors', 'events', 'faqs', 'cta') and jsonb_typeof(content) = 'object');
+  end if;
+  if not exists (select 1 from pg_constraint where conname = 'homepage_drafts_key_known') then
+    alter table public.homepage_drafts add constraint homepage_drafts_key_known
+      check (key in ('hero', 'trust', 'about', 'programs', 'certifications', 'why', 'internships', 'projects', 'stories', 'mentors', 'events', 'faqs', 'cta') and jsonb_typeof(content) = 'object');
+  end if;
+end $$;
+
+-- The whole draft replaced in one call. p = { sections: [{ key, position, is_enabled, content, image_path }] }. Runs as the caller (Row Level Security decides).
+create or replace function public.save_homepage_draft(p jsonb) returns void language plpgsql as $$
+begin
+  delete from public.homepage_drafts where true;
+  insert into public.homepage_drafts (key, position, is_enabled, content, image_path)
+  select t.s ->> 'key', coalesce((t.s ->> 'position')::int, 0), coalesce((t.s ->> 'is_enabled')::boolean, true), coalesce(t.s -> 'content', '{}'::jsonb), coalesce(t.s ->> 'image_path', '')
+  from jsonb_array_elements(coalesce(p -> 'sections', '[]'::jsonb)) as t(s);
+end $$;
+revoke all on function public.save_homepage_draft(jsonb) from public, anon;
+grant execute on function public.save_homepage_draft(jsonb) to authenticated, service_role;
+
+-- Publish: the live homepage becomes a copy of the draft, all or nothing. The draft stays, so the editor still shows what is live.
+create or replace function public.publish_homepage() returns void language plpgsql as $$
+begin
+  if not exists (select 1 from public.homepage_drafts) then raise exception 'there is no draft to publish' using errcode = 'P0002'; end if;
+  delete from public.homepage_sections where true;
+  insert into public.homepage_sections (key, position, is_enabled, content, image_path)
+  select key, position, is_enabled, content, image_path from public.homepage_drafts;
+end $$;
+revoke all on function public.publish_homepage() from public, anon;
+grant execute on function public.publish_homepage() to authenticated, service_role;
+
+-- Throw the draft away; the editor then starts again from what is live.
+create or replace function public.discard_homepage_draft() returns void language plpgsql as $$
+begin
+  delete from public.homepage_drafts where true;
+end $$;
+revoke all on function public.discard_homepage_draft() from public, anon;
+grant execute on function public.discard_homepage_draft() to authenticated, service_role;
+
+-- One menu area (the header, or the footer) replaced in one call. p = { area, items: [{ group_label, label, href, is_enabled }] }; the order of the list is the order shown.
+create or replace function public.save_nav_items(p jsonb) returns void language plpgsql as $$
+declare a public.nav_area := (p ->> 'area')::public.nav_area;
+begin
+  delete from public.nav_items where area = a;
+  insert into public.nav_items (area, group_label, label, href, position, is_enabled)
+  select a, coalesce(t.i ->> 'group_label', ''), t.i ->> 'label', t.i ->> 'href', (t.ord - 1)::int, coalesce((t.i ->> 'is_enabled')::boolean, true)
+  from jsonb_array_elements(coalesce(p -> 'items', '[]'::jsonb)) with ordinality as t(i, ord);
+end $$;
+revoke all on function public.save_nav_items(jsonb) from public, anon;
+grant execute on function public.save_nav_items(jsonb) to authenticated, service_role;
+
+-- ---------- 5h. Shared rate limit (hardening) ----------
+-- A counter per key and window, kept in the database so every server instance sees the same count (an in-memory limiter resets per instance).
+-- Only the service role may call it; nobody can read the table (Row Level Security is on and there is no policy, and the grants are taken back).
+revoke all on public.rate_limits from anon, authenticated;
+create or replace function public.rate_limit_hit(p_key text, p_max int, p_window_seconds int) returns boolean language plpgsql security definer set search_path = public as $$
+declare n int;
+begin
+  insert into public.rate_limits as r (key, window_start, hits) values (p_key, now(), 1)
+  on conflict (key) do update set
+    hits = case when r.window_start < now() - make_interval(secs => p_window_seconds) then 1 else r.hits + 1 end,
+    window_start = case when r.window_start < now() - make_interval(secs => p_window_seconds) then now() else r.window_start end
+  returning hits into n;
+  -- Sweep stale counters now and then so the table stays small.
+  if random() < 0.02 then delete from public.rate_limits where window_start < now() - interval '1 day'; end if;
+  return n <= p_max;
+end $$;
+revoke all on function public.rate_limit_hit(text, int, int) from public, anon, authenticated;
+grant execute on function public.rate_limit_hit(text, int, int) to service_role;
 
 -- ---------- 6. submit_lead(): the one door for public enquiries ----------
 -- Takes ONE jsonb payload so adding a field never changes the function signature (no overloads left behind).

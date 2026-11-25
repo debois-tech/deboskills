@@ -10,6 +10,7 @@ export const dynamic = "force-dynamic";
 export const POST = (req: Request) =>
   handleSubmission(req, {
     key: "internship",
+    formKey: "internship",
     maxPerWindow: Number(process.env.LEAD_RATE_LIMIT) || 8,
     maxBytes: 20_000,
     parse: parseInternshipApplication,
@@ -25,6 +26,6 @@ export const POST = (req: Request) =>
       },
     }),
     mapError: (e) => (e.message === "closed" ? { status: 409, code: "closed" } : e.code === "23505" ? { status: 409, code: "already_applied" } : null),
-    after: (a, r) => notifyNewInternshipApplication(a, { applicationId: String(r.application_id), internshipTitle: String(r.internship_title ?? "") }),
+    after: (a, r, form) => notifyNewInternshipApplication(a, { applicationId: String(r.application_id), internshipTitle: String(r.internship_title ?? "") }, form.emails),
     respond: (r) => ({ applicationId: String(r.application_id) }),
   });

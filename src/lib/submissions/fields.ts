@@ -6,6 +6,9 @@
 const EMAIL_RE = /^[^\s@<>()",;:]+@[^\s@<>()",;:]+\.[^\s@<>()",;:]{2,}$/;
 const PHONE_RE = /^[+\d][\d\s\-()]{6,19}$/;
 
+/** True for an address the forms would accept (also used to check the notification recipients in /admin/forms). */
+export const isEmail = (v: string) => EMAIL_RE.test(v.trim());
+
 export type Utm = { source: string; medium: string; campaign: string; term: string; content: string };
 export const emptyUtm = (): Utm => ({ source: "", medium: "", campaign: "", term: "", content: "" });
 const UTM_MAX = 120;

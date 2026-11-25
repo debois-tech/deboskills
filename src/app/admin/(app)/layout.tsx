@@ -31,6 +31,11 @@ export default async function AdminAppLayout({ children }: { children: React.Rea
     { href: "/admin/mentors", label: "Mentors", ok: can(admin, "mentors") },
     { href: "/admin/testimonials", label: "Student stories", ok: can(admin, "stories") },
     { href: "/admin/projects", label: "Student projects", ok: can(admin, "studentProjects") },
+    { href: "/admin/homepage", label: "Homepage", ok: can(admin, "homepage") },
+    { href: "/admin/navigation", label: "Navigation", ok: can(admin, "navigation") },
+    { href: "/admin/pages", label: "Pages", ok: can(admin, "pages") },
+    { href: "/admin/seo", label: "SEO", ok: can(admin, "seo") },
+    { href: "/admin/forms", label: "Forms", ok: can(admin, "forms") },
     { href: "/admin/categories", label: "Categories", ok: can(admin, "categories") },
     { href: "/admin/faqs", label: "FAQs", ok: can(admin, "faqs") },
     { href: "/admin/media", label: "Media", ok: can(admin, "media") },
@@ -38,6 +43,9 @@ export default async function AdminAppLayout({ children }: { children: React.Rea
     { href: "/admin/internship-applications", label: "Internship applications", ok: can(admin, "internshipApplications") },
     { href: "/admin/leads", label: "Leads", ok: can(admin, "leads") },
     { href: "/admin/certification-enquiries", label: "Certification enquiries", ok: can(admin, "certEnquiries") },
+    { href: "/admin/settings", label: "Settings", ok: can(admin, "settings") },
+    { href: "/admin/integrations", label: "Integrations", ok: can(admin, "integrations") },
+    { href: "/admin/activity-logs", label: "Activity log", ok: can(admin, "activityLogs") },
     { href: "/admin/users", label: "Users", ok: can(admin, "users") },
   ].filter((i) => i.ok);
 

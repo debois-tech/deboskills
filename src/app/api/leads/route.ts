@@ -11,6 +11,7 @@ export const dynamic = "force-dynamic";
 export const POST = (req: Request) =>
   handleSubmission(req, {
     key: "lead",
+    formKey: "lead",
     maxPerWindow: Number(process.env.LEAD_RATE_LIMIT) || 8,
     maxBytes: 20_000, // a real submission is well under 5 KB
     parse: parseLead,
@@ -29,7 +30,7 @@ export const POST = (req: Request) =>
         },
       };
     },
-    after: (lead, r) => notifyNewLead(lead, {
+    after: (lead, r, form) => notifyNewLead(lead, {
       leadId: String(r.lead_id), isNew: r.is_new === true, programTitle: String(r.program_title ?? ""), certificationName: String(r.certification_name ?? ""),
-    }),
+    }, form.emails),
   });

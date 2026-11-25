@@ -10,6 +10,7 @@ type Phase = "idle" | "submitting" | "success" | "failure";
 const FAIL_COPY: Record<string, string> = {
   not_configured: "The enquiry inbox is not switched on yet, so your message was not sent.",
   rate_limited: "Too many attempts from your connection. Please wait a few minutes and try again.",
+  form_closed: "This form is not taking submissions right now. Please try again later or contact us another way.",
   delivery_failed: "We could not save your details just now.",
   invalid: "Some details need fixing. Check the highlighted fields.",
 };
@@ -18,7 +19,9 @@ const field = "mt-1 block min-h-11 w-full rounded-[var(--radius-sm)] border bord
 const lbl = "block text-sm font-semibold";
 
 /** The one enquiry/application form (Apply, Contact, program pages). Validation is shared with the server; typed input survives a failed send. */
-export function LeadForm({ programs, certifications = [], initialIntent = "enquiry", initialProgram = "", initialCertification = "" }: {
+export function LeadForm({ programs, certifications = [], initialIntent = "enquiry", initialProgram = "", initialCertification = "", contactEmail = SITE.email }: {
+  /** shown in the failure message; the page passes the address from Settings */
+  contactEmail?: string;
   programs: ProgramOption[]; certifications?: { slug: string; name: string }[]; initialIntent?: Intent; initialProgram?: string; initialCertification?: string;
 }) {
   const [v, setV] = useState<LeadInput>(() => emptyLead(initialIntent, programs.some((p) => p.slug === initialProgram) ? initialProgram : "", certifications.some((c) => c.slug === initialCertification) ? initialCertification : ""));
@@ -26,6 +29,7 @@ export function LeadForm({ programs, certifications = [], initialIntent = "enqui
   const [phase, setPhase] = useState<Phase>("idle");
   const [failCode, setFailCode] = useState("");
   const [reference, setReference] = useState("");
+  const [confirmation, setConfirmation] = useState("");
   const [batchDropped, setBatchDropped] = useState(false);
   const started = useRef(false);
   const summaryRef = useRef<HTMLDivElement>(null);
@@ -57,9 +61,10 @@ export function LeadForm({ programs, certifications = [], initialIntent = "enqui
     try {
       // Applying as a learner makes an application (with a reference number); the other two intents are plain enquiries.
       const res = await fetch(v.intent === "learner" ? "/api/applications" : "/api/leads", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
-      const body = (await res.json().catch(() => ({}))) as { ok?: boolean; code?: string; errors?: FieldErrors; applicationId?: string; batchDropped?: boolean };
+      const body = (await res.json().catch(() => ({}))) as { ok?: boolean; code?: string; errors?: FieldErrors; applicationId?: string; batchDropped?: boolean; confirmation?: string };
       if (res.ok && body.ok === true) {
         setReference(body.applicationId ?? "");
+        setConfirmation(body.confirmation ?? "");
         setBatchDropped(body.batchDropped === true);
         setPhase("success");
         track("form_submit", { cta_id: "lead", program_slug: v.program || undefined });
@@ -80,6 +85,7 @@ export function LeadForm({ programs, certifications = [], initialIntent = "enqui
       <div ref={resultRef} tabIndex={-1} role="status" className="rounded-[var(--radius-lg)] border-2 border-brand bg-wash p-8">
         <h2 className="display text-3xl">{reference ? "Thanks. Your application was sent." : "Thanks. Your details were sent."}</h2>
         <p className="mt-3 max-w-xl text-muted">DeboSkills has received your {reference ? "application" : "enquiry"}. Any follow-up uses the email address or phone number you gave.</p>
+        {confirmation && <p className="mt-3 max-w-xl whitespace-pre-line">{confirmation}</p>}
         {batchDropped && <p className="mt-3 max-w-xl">The batch you chose is no longer open, so your application was saved without one.</p>}
         {reference && <p className="mt-4 max-w-xl">Your application reference: <span className="break-all font-mono font-semibold">{reference}</span><span className="block text-sm text-muted">Keep it for your records. A confirmation email is sent if the address is valid.</span></p>}
         <div className="mt-6 flex flex-wrap gap-x-6 gap-y-2 text-sm font-semibold">
@@ -111,7 +117,7 @@ export function LeadForm({ programs, certifications = [], initialIntent = "enqui
           <h2 className="font-bold text-error">Your details were not sent</h2>
           <p className="mt-1 text-sm">
             {FAIL_COPY[failCode] ?? FAIL_COPY.delivery_failed} What you entered is still here, so you can try again
-            {SITE.email ? <>, or write to <a className="font-semibold underline" href={`mailto:${SITE.email}`}>{SITE.email}</a></> : ""}.
+            {contactEmail ? <>, or write to <a className="font-semibold underline" href={`mailto:${contactEmail}`}>{contactEmail}</a></> : ""}.
           </p>
         </div>
       )}

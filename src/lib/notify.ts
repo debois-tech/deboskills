@@ -1,10 +1,12 @@
 import "server-only";
 import { Resend } from "resend";
 import { INTENTS, SITE } from "@/content/site";
+import { getSiteSettings } from "@/lib/data/site";
 import type { LeadInput } from "./leads";
 
 const oneLine = (s: string) => s.replace(/[\r\n]+/g, " ").trim().slice(0, 120);
-const teamInbox = () => (process.env.LEAD_EMAIL_TO ?? "").split(",").map((s) => s.trim()).filter(Boolean);
+/** Who gets the team mail: the addresses set in /admin/forms for that form, else LEAD_EMAIL_TO. */
+const teamInbox = (configured: string[] = []) => (configured.length ? configured : (process.env.LEAD_EMAIL_TO ?? "").split(",").map((s) => s.trim()).filter(Boolean));
 
 /** One plain-text email (nothing the visitor typed is ever rendered as HTML). Never throws: false when mail is not configured or sending failed. */
 async function sendMail(opts: { to: string[]; subject: string; text: string; replyTo?: string }): Promise<boolean> {
@@ -35,15 +37,18 @@ async function notifySubmission(m: {
   title: string; subject: string; replyTo: string; details: Row[];
   /** where the team opens it: a dashboard path */
   open: { path: string; note?: string };
+  /** recipients configured for this form; empty means the env default */
+  team: string[];
   confirmation?: { to: string; subject: string; body: Row[] };
 }): Promise<boolean> {
+  const replyTo = (await getSiteSettings()).email; // the contact address from Settings (environment value as the fallback)
   const [team] = await Promise.all([
     sendMail({
-      to: teamInbox(), replyTo: m.replyTo, subject: m.subject,
+      to: teamInbox(m.team), replyTo: m.replyTo, subject: m.subject,
       text: compose([`${m.title} on ${SITE.name}`, "", ...m.details, "", `Open in the dashboard${m.open.note ?? ""}: ${SITE.url}${m.open.path}`]),
     }),
     m.confirmation && sendMail({
-      to: [m.confirmation.to], replyTo: SITE.email || undefined, subject: m.confirmation.subject,
+      to: [m.confirmation.to], replyTo: replyTo || undefined, subject: m.confirmation.subject,
       text: compose(["Hello,", "", ...m.confirmation.body, "", SITE.name]),
     }),
   ]);
@@ -55,10 +60,10 @@ const message = (text: string) => (text ? `\nMessage:\n${text}` : false);
 const opt = (label: string, v: string) => (v ? `${label}: ${oneLine(v)}` : false);
 
 /** A new or repeat enquiry. Team only (an enquiry gets no automatic receipt). */
-export function notifyNewLead(lead: LeadInput, info: { leadId: string; isNew: boolean; programTitle: string; certificationName: string }): Promise<boolean> {
+export function notifyNewLead(lead: LeadInput, info: { leadId: string; isNew: boolean; programTitle: string; certificationName: string }, team: string[] = []): Promise<boolean> {
   const label = info.isNew ? "New lead" : "Repeat enquiry";
   return notifySubmission({
-    title: label, subject: `${label}: ${oneLine(lead.name)}`, replyTo: lead.email, open: { path: `/admin/leads/${info.leadId}` },
+    title: label, subject: `${label}: ${oneLine(lead.name)}`, replyTo: lead.email, open: { path: `/admin/leads/${info.leadId}` }, team,
     details: [
       `Name: ${oneLine(lead.name)}`, `Phone: ${oneLine(lead.phone)}`, `Email: ${oneLine(lead.email)}`,
       `Type: ${INTENTS.find((i) => i.value === lead.intent)?.label ?? lead.intent}`,
@@ -70,9 +75,9 @@ export function notifyNewLead(lead: LeadInput, info: { leadId: string; isNew: bo
   });
 }
 
-export function notifyNewApplication(a: LeadInput, info: { applicationId: string; programTitle: string; batchCode: string; batchDropped?: boolean }) {
+export function notifyNewApplication(a: LeadInput, info: { applicationId: string; programTitle: string; batchCode: string; batchDropped?: boolean }, team: string[] = []) {
   return notifySubmission({
-    title: "New application", subject: `New application: ${oneLine(a.name)}`, replyTo: a.email, open: { path: `/admin/applications/${info.applicationId}` },
+    title: "New application", subject: `New application: ${oneLine(a.name)}`, replyTo: a.email, open: { path: `/admin/applications/${info.applicationId}` }, team,
     details: [
       `Name: ${oneLine(a.name)}`, `Phone: ${oneLine(a.phone)}`, `Email: ${oneLine(a.email)}`,
       `Program: ${info.programTitle || "No preference"}`,
@@ -93,10 +98,11 @@ export function notifyNewApplication(a: LeadInput, info: { applicationId: string
 export function notifyNewInternshipApplication(
   a: { name: string; email: string; phone: string; college: string; education: string; skills: string; linkedin: string; github: string; message: string },
   info: { applicationId: string; internshipTitle: string },
+  team: string[] = [],
 ) {
   return notifySubmission({
     title: "New internship application", subject: `New internship application: ${oneLine(a.name)}`, replyTo: a.email,
-    open: { path: `/admin/internship-applications/${info.applicationId}`, note: " (the resume is there)" },
+    open: { path: `/admin/internship-applications/${info.applicationId}`, note: " (the resume is there)" }, team,
     details: [
       `Internship: ${info.internshipTitle}`, `Name: ${oneLine(a.name)}`, `Phone: ${oneLine(a.phone)}`, `Email: ${oneLine(a.email)}`, `College: ${oneLine(a.college)}`,
       opt("Education", a.education), opt("Skills", a.skills),
@@ -116,10 +122,11 @@ export function notifyNewInternshipApplication(
 export function notifyNewEventRegistration(
   r: { name: string; email: string; phone: string; organization: string },
   info: { registrationId: string; eventTitle: string; startsAt: string | null; venue: string },
+  team: string[] = [],
 ) {
   const when = info.startsAt ? new Date(info.startsAt).toLocaleString("en-IN", { dateStyle: "long", timeStyle: "short", timeZone: "Asia/Kolkata" }) + " (India time)" : "";
   return notifySubmission({
-    title: "New registration", subject: `New event registration: ${oneLine(r.name)}`, replyTo: r.email, open: { path: "/admin/event-registrations" },
+    title: "New registration", subject: `New event registration: ${oneLine(r.name)}`, replyTo: r.email, open: { path: "/admin/event-registrations" }, team,
     details: [
       `Event: ${info.eventTitle}`, `Name: ${oneLine(r.name)}`, `Phone: ${oneLine(r.phone)}`, `Email: ${oneLine(r.email)}`,
       opt("College or organisation", r.organization),

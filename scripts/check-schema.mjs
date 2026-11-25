@@ -49,7 +49,7 @@ ok(true, "the appendix is re-runnable (every migration replays it)");
 const noRls = (await db.query(`select c.relname from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public' and c.relkind = 'r' and not c.relrowsecurity and c.relname <> '_prisma_migrations'`)).rows;
 ok(noRls.length === 0, `every public table (except Prisma's own, whose grants are revoked) has Row Level Security on${noRls.length ? ": " + noRls.map((r) => r.relname).join(", ") : ""}`);
 const anonGrants = (await db.query(`select distinct table_name from information_schema.role_table_grants where grantee = 'anon' and table_schema = 'public' order by 1`)).rows.map((r) => r.table_name).join();
-ok(anonGrants === "batches,certification_providers,certifications,event_resources,event_speakers,events,faqs,internships,mentors,program_categories,program_certifications,program_mentors,program_modules,programs,student_projects,testimonials", `anon can only touch the public catalogue tables (${anonGrants})`);
+ok(anonGrants === "batches,certification_providers,certifications,event_resources,event_speakers,events,faqs,homepage_sections,internships,mentors,nav_items,pages,program_categories,program_certifications,program_mentors,program_modules,programs,seo_overrides,site_settings,student_projects,testimonials", `anon can only touch the public catalogue tables (${anonGrants})`);
 
 const as = async (role, sub = "") => { await db.exec(`reset role; select set_config('request.jwt.claim.sub', '${sub}', false); set role ${role};`); };
 const mk = async (email) => (await db.query(`insert into auth.users (email) values ('${email}') returning id`)).rows[0].id;
@@ -568,6 +568,128 @@ ok((await touches("delete from activity_logs")) === 0, "nobody can delete activi
   ok(await n("select count(*)::int n from testimonials where id = $1 and program_id is null", [tt]) === 1 && await n("select count(*)::int n from student_projects where id = $1 and program_id is null", [tp]) === 1, "deleting a program keeps its stories and projects (the link is cleared)");
   await db.query("delete from mentors where id = $1", [m1]);
   ok(await n("select count(*)::int n from program_mentors where mentor_id = $1", [m1]) === 0 && await n("select count(*)::int n from programs where id = $1", [pubId]) === 1, "deleting a mentor removes its links and nothing else");
+}
+
+// ---- site settings, navigation, pages, SEO, form settings, homepage (Stage 4) ----
+{
+  const n = async (q, params = []) => (await db.query(q, params)).rows[0].n;
+  const sections = (keys, extra = {}) => ({ sections: keys.map((key, i) => ({ key, position: i, is_enabled: true, content: { title: `T ${key}` }, image_path: "", ...extra })) });
+  const draft = (p) => db.query("select save_homepage_draft($1::jsonb)", [JSON.stringify(p)]);
+  const nav = (area, items) => db.query("select save_nav_items($1::jsonb)", [JSON.stringify({ area, items })]);
+
+  // navigation: content staff write, anyone reads enabled items, links must be safe
+  await as("authenticated", cm);
+  await nav("header", [{ label: "Home", href: "/" }, { label: "Hidden", href: "/x", is_enabled: false }, { label: "Partner", href: "https://example.org" }]);
+  await nav("footer", [{ group_label: "Learn", label: "Programs", href: "/programs" }]);
+  ok(await n("select count(*)::int n from nav_items") === 4, "save_nav_items saves the header and the footer menus");
+  await nav("header", [{ label: "Home", href: "/" }, { label: "Hidden", href: "/x", is_enabled: false }]);
+  ok(await n("select count(*)::int n from nav_items where area = 'header'") === 2 && await n("select count(*)::int n from nav_items where area = 'footer'") === 1, "saving one menu replaces only that menu");
+  await rejects(() => nav("header", [{ label: "Fine", href: "/ok" }, { label: "Bad", href: "javascript:alert(1)" }]), "a menu link must be a site path or a web address", "23514");
+  ok(await n("select count(*)::int n from nav_items where area = 'header' and label = 'Fine'") === 0, "and the failed menu save changed nothing");
+  await rejects(() => nav("header", [{ label: "", href: "/blank" }]), "a menu item needs a label", "23514");
+  await rejects(() => nav("header", [{ label: "Slash", href: "//evil.example" }]), "a menu link cannot be protocol-relative", "23514");
+  await as("anon");
+  ok(await n("select count(*)::int n from nav_items") === 2, "anon sees enabled menu items only");
+  await rejects(() => nav("header", []), "anon cannot save a menu", /permission denied for function save_nav_items\b/);
+  for (const [who, name] of [[am, "admissions_manager"], [co, "counsellor"], [ev, "event_manager"]]) {
+    await as("authenticated", who);
+    await rejects(() => nav("header", [{ label: "Nope", href: "/n" }]), `${name} cannot edit the menus`, "42501");
+  }
+
+  // pages and SEO: content staff write, anyone reads
+  await as("authenticated", cm);
+  await db.query("insert into pages (slug, title, body) values ('about', 'About', 'Text')");
+  await db.query("update pages set reviewed = true where slug = 'about'");
+  await rejects(() => db.query("insert into pages (slug, title) values ('other', 'Other')"), "only About, Privacy Policy and Terms can be pages", "23514");
+  await db.query("insert into seo_overrides (path, title, noindex) values ('/programs', 'Programs title', false)");
+  await rejects(() => db.query("insert into seo_overrides (path) values ('Programs')"), "an SEO path must start with a slash and use plain characters", "23514");
+  await as("anon");
+  ok(await n("select count(*)::int n from pages") === 1 && await n("select count(*)::int n from seo_overrides") === 1, "anon can read pages and SEO overrides");
+  await rejects(() => db.query("insert into pages (slug, title) values ('terms', 'T')"), "anon cannot write pages", "42501");
+  await rejects(() => db.query("insert into seo_overrides (path) values ('/x')"), "anon cannot write SEO overrides", "42501");
+  await as("authenticated", am);
+  await rejects(() => db.query("insert into pages (slug, title) values ('terms', 'T')"), "admissions_manager cannot write pages", "42501");
+
+  // site settings: Super Admin writes, anyone reads
+  await as("authenticated", admin);
+  await db.query("insert into site_settings (key, value) values ('contact', '{\"email\":\"a@b.co\"}')");
+  await rejects(() => db.query("insert into site_settings (key, value) values ('bogus', '{}')"), "an unknown settings key is refused", "23514");
+  await rejects(() => db.query("insert into site_settings (key, value) values ('social', '[]')"), "a settings value must be an object", "23514");
+  await as("authenticated", cm);
+  await rejects(() => db.query("insert into site_settings (key, value) values ('social', '{}')"), "content_manager cannot change site settings", "42501");
+  await as("anon");
+  ok(await n("select count(*)::int n from site_settings") === 1, "anon can read site settings (they hold nothing secret)");
+  await rejects(() => db.query("update site_settings set value = '{}'"), "anon cannot change site settings", "42501");
+
+  // form settings: Super Admin only, invisible to everyone else
+  await as("authenticated", admin);
+  await db.query("insert into form_settings (form_key, notify_emails) values ('lead', array['team@x.com'])");
+  await rejects(() => db.query("insert into form_settings (form_key) values ('contact')"), "an unknown form key is refused", "23514");
+  for (const [who, name] of [[cm, "content_manager"], [am, "admissions_manager"], [ev, "event_manager"]]) {
+    await as("authenticated", who);
+    ok(await n("select count(*)::int n from form_settings") === 0, `${name} cannot see who is emailed`);
+    await rejects(() => db.query("insert into form_settings (form_key) values ('event')"), `${name} cannot change form settings`, "42501");
+  }
+  await as("anon");
+  await rejects(() => db.query("select * from form_settings"), "anon cannot read form settings", "42501");
+
+  // homepage: drafts are staff only, publish copies the draft to live in one step
+  await as("authenticated", cm);
+  await draft(sections(["hero", "programs", "cta"]));
+  ok(await n("select count(*)::int n from homepage_drafts") === 3, "save_homepage_draft stores the draft");
+  await as("anon");
+  ok(await n("select count(*)::int n from homepage_sections") === 0, "nothing is live before the first publish");
+  await rejects(() => db.query("select * from homepage_drafts"), "anon cannot read the draft", "42501");
+  await rejects(() => db.query("select publish_homepage()"), "anon cannot publish", /permission denied for function publish_homepage\b/);
+  await as("authenticated", cm);
+  await db.query("select publish_homepage()");
+  await as("anon");
+  ok(await n("select count(*)::int n from homepage_sections") === 3, "publish copies the draft to the live homepage");
+  await as("authenticated", cm);
+  await draft(sections(["hero", "cta"], { is_enabled: false }));
+  await as("anon");
+  ok(await n("select count(*)::int n from homepage_sections") === 3 && await n("select count(*)::int n from homepage_sections where is_enabled") === 3, "a new draft does not change the live homepage");
+  await as("authenticated", cm);
+  await rejects(() => draft(sections(["hero", "not-a-section"])), "an unknown section key is refused", "23514");
+  ok(await n("select count(*)::int n from homepage_drafts") === 2, "and a failed draft save leaves the old draft in place");
+  await db.query("select publish_homepage()");
+  await as("anon");
+  ok(await n("select count(*)::int n from homepage_sections") === 2, "publishing again replaces the live homepage");
+  await as("authenticated", cm);
+  await db.query("select discard_homepage_draft()");
+  ok(await n("select count(*)::int n from homepage_drafts") === 0, "discard clears the draft");
+  await rejects(() => db.query("select publish_homepage()"), "publishing with no draft is refused", "P0002");
+  await as("anon");
+  ok(await n("select count(*)::int n from homepage_sections") === 2, "and the live homepage is untouched");
+  for (const [who, name] of [[am, "admissions_manager"], [co, "counsellor"], [ev, "event_manager"]]) {
+    await as("authenticated", who);
+    ok(await n("select count(*)::int n from homepage_drafts") === 0, `${name} sees no draft rows`);
+    await rejects(() => draft(sections(["hero"])), `${name} cannot save a homepage draft`, "42501");
+  }
+
+  // the activity log: Super Admin reads it, nobody else
+  await as("authenticated", cm);
+  await db.query("insert into activity_logs (actor_id, action, entity) values ($1, 'page.update', 'page')", [cm]);
+  ok(await n("select count(*)::int n from activity_logs") === 0, "content_manager can write to the activity log but not read it");
+  await as("authenticated", admin);
+  ok(await n("select count(*)::int n from activity_logs") >= 1, "super_admin reads the activity log");
+}
+
+// ---- shared rate limit (hardening) ----
+{
+  const hit = async (key, max, secs = 600) => (await db.query("select rate_limit_hit($1, $2, $3) r", [key, max, secs])).rows[0].r;
+  await as("service_role");
+  const seen = [await hit("k1", 2), await hit("k1", 2), await hit("k1", 2), await hit("k1", 2)];
+  ok(seen.join() === "true,true,false,false", "rate_limit_hit allows the allowance, then refuses");
+  ok(await hit("k2", 2) === true, "each key counts on its own");
+  await db.query("update rate_limits set window_start = now() - interval '11 minutes' where key = 'k1'");
+  ok(await hit("k1", 2) === true, "a new window starts after the old one expires");
+  await as("authenticated", admin);
+  await rejects(() => db.query("select rate_limit_hit('x', 1, 60)"), "a signed-in admin cannot call rate_limit_hit", /permission denied for function rate_limit_hit\b/);
+  await rejects(() => db.query("select * from rate_limits"), "a signed-in admin cannot read the counters", "42501");
+  await as("anon");
+  await rejects(() => db.query("select rate_limit_hit('x', 1, 60)"), "anon cannot call rate_limit_hit", /permission denied for function rate_limit_hit\b/);
+  await rejects(() => db.query("select * from rate_limits"), "anon cannot read the counters", "42501");
 }
 
 // ---- parity: the SQL gates and the TypeScript predicates must agree (Stage 2 follow-up) ----

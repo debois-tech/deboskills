@@ -5,9 +5,9 @@ import { ButtonLink, PageHero, Section, SectionHeader } from "@/components/ui";
 import { EVENTS_PAGE } from "@/content/pages";
 import { getPublishedEvents } from "@/lib/data/public";
 import { eventHasEnded } from "@/lib/data/types";
-import { pageMeta } from "@/lib/seo";
+import { seoMeta } from "@/lib/seo";
 
-export const metadata = pageMeta("Workshops and events", "Workshops, webinars and technical talks from DeboSkills. See the date, the speakers and how to register.", "/events");
+export function generateMetadata() { return seoMeta("Workshops and events", "Workshops, webinars and technical talks from DeboSkills. See the date, the speakers and how to register.", "/events"); }
 
 export default async function EventsPage() {
   const events = await getPublishedEvents();

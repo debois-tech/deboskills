@@ -2,9 +2,9 @@ import { ListingPage } from "@/components/ListingPage";
 import { MentorCard } from "@/components/PeopleCards";
 import { MENTORS_PAGE } from "@/content/pages";
 import { getPublishedMentors } from "@/lib/data/public";
-import { pageMeta } from "@/lib/seo";
+import { seoMeta } from "@/lib/seo";
 
-export const metadata = pageMeta("Mentors", "The mentors and instructors behind DeboSkills programs: their expertise, experience and the programs they teach.", "/mentors");
+export function generateMetadata() { return seoMeta("Mentors", "The mentors and instructors behind DeboSkills programs: their expertise, experience and the programs they teach.", "/mentors"); }
 
 export default async function MentorsPage() {
   const mentors = await getPublishedMentors();

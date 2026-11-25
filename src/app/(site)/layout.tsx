@@ -4,21 +4,23 @@ import { ScrollProgress } from "@/components/ScrollProgress";
 import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
 import { WhatsAppButton } from "@/components/WhatsAppButton";
-import { SITE, whatsappHref } from "@/content/site";
+import { mediaUrl } from "@/lib/admin/media";
+import { getHeaderNav, getSiteSettings, waLink } from "@/lib/data/site";
 
 // Public pages are cached and refreshed every minute; saving a program in the admin also revalidates them straight away.
 export const revalidate = 60;
 
-export default function SiteLayout({ children }: { children: React.ReactNode }) {
+export default async function SiteLayout({ children }: { children: React.ReactNode }) {
+  const [settings, nav] = await Promise.all([getSiteSettings(), getHeaderNav()]);
   return (
     <>
       <SampleBanner />
       <ScrollProgress />
-      <SiteHeader />
+      <SiteHeader items={nav.items} cta={nav.cta} logoSrc={mediaUrl(settings.logoPath)} />
       <main id="main">{children}</main>
       <SiteFooter />
-      <WhatsAppButton href={whatsappHref(`Hi, I'd like to know more about the programs at ${SITE.name}.`)} />
-      <AnalyticsBridge gaId={SITE.gaId} />
+      <WhatsAppButton href={settings.whatsappEnabled ? waLink(settings.whatsappNumber, settings.whatsappMessage) : ""} />
+      <AnalyticsBridge gaId={settings.gaId} />
     </>
   );
 }

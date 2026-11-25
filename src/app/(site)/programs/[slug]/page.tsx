@@ -11,7 +11,8 @@ import { StickySubnav } from "@/components/StickySubnav";
 import { TrackOnMount } from "@/components/TrackOnMount";
 import { Badge, Breadcrumb, ButtonLink, PageHero, Section, SectionHeader, Tag } from "@/components/ui";
 import { CERT_ISSUER_NOTE } from "@/content/pages";
-import { SITE, whatsappHref } from "@/content/site";
+import { SITE } from "@/content/site";
+import { getSiteSettings, waLink } from "@/lib/data/site";
 import { mediaUrl } from "@/lib/admin/media";
 import { getProgramPeople, getPublishedProgram } from "@/lib/data/public";
 import { CERT_RELATIONSHIP_LABEL } from "@/lib/data/types";
@@ -31,11 +32,11 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
 
 export default async function ProgramPage({ params }: Params) {
   const { slug } = await params;
-  const [p, { mentors, stories }] = await Promise.all([getPublishedProgram(slug), getProgramPeople(slug)]);
+  const [p, { mentors, stories }, site] = await Promise.all([getPublishedProgram(slug), getProgramPeople(slug), getSiteSettings()]);
   if (!p) notFound();
 
   const applyHref = `/apply?program=${encodeURIComponent(p.slug)}`;
-  const wa = whatsappHref(`Hi, I'd like to know more about the ${p.title} program at ${SITE.name}.`);
+  const wa = site.whatsappEnabled ? waLink(site.whatsappNumber, `Hi, I'd like to know more about the ${p.title} program at ${SITE.name}.`) : "";
   const overview = paragraphs(p.overview);
   const facts = ([["Who should join", p.targetAudience], ["Prerequisites", p.prerequisites], ["Eligibility", p.eligibility]] as const).filter(([, v]) => v);
   const faqs = p.faqs.filter((f) => f.isPublished).map((f) => ({ question: f.question, answer: f.answer }));

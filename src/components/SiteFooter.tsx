@@ -1,59 +1,55 @@
 import Link from "next/link";
 import { SITE } from "@/content/site";
 import { getPublishedPrograms } from "@/lib/data/public";
+import { FALLBACK_FOOTER, getFooterColumns, getSiteSettings, type FooterColumn, type NavLink } from "@/lib/data/site";
 
 const linkClass = "inline-block py-2 text-[15px] text-muted transition-colors hover:text-ink";
 const heading = "mb-2 text-base font-bold text-ink";
 
-/** Closing footer. A white surface that ends the black/white rhythm; the last section above it is white too, so no edge sits between them. */
+const FooterLink = ({ l }: { l: NavLink }) => l.external
+  ? <a href={l.href} target="_blank" rel="noopener noreferrer" className={linkClass}>{l.label}<span className="sr-only"> (opens in a new tab)</span></a>
+  : <Link href={l.href} className={linkClass}>{l.label}</Link>;
+
+/**
+ * Closing footer. A white surface that ends the black/white rhythm; the last section above it is white too, so no edge sits between them.
+ * The link columns come from Navigation in the admin; until the footer has rows it shows the typed columns, with the first published programs.
+ */
 export async function SiteFooter() {
-  const programs = (await getPublishedPrograms()).slice(0, 5);
+  const [settings, saved] = await Promise.all([getSiteSettings(), getFooterColumns()]);
+  let columns: FooterColumn[] | null = saved;
+  if (!columns) {
+    const programs = (await getPublishedPrograms()).slice(0, 5);
+    columns = [{ heading: "Programs", links: [{ label: "All programs", href: "/programs", external: false }, ...programs.map((p) => ({ label: p.title, href: `/programs/${p.slug}`, external: false }))] }, ...FALLBACK_FOOTER];
+  }
   return (
     <footer className="light-surface border-t border-line">
       <div className="container-x pt-14 sm:pt-20">
         <div className="grid grid-cols-2 gap-x-6 gap-y-10 md:grid-cols-4">
-          <nav aria-label="Programs">
-            <p className={heading}>Programs</p>
-            <ul>
-              <li><Link href="/programs" className={linkClass}>All programs</Link></li>
-              {programs.map((p) => <li key={p.slug}><Link href={`/programs/${p.slug}`} className={linkClass}>{p.title}</Link></li>)}
-            </ul>
-          </nav>
-          <nav aria-label="DeboSkills">
-            <p className={heading}>DeboSkills</p>
-            <ul>
-              <li><Link href="/certifications" className={linkClass}>Certifications</Link></li>
-              <li><Link href="/internships" className={linkClass}>Internships</Link></li>
-              <li><Link href="/events" className={linkClass}>Workshops and events</Link></li>
-              <li><Link href="/stories" className={linkClass}>Student stories</Link></li>
-              <li><Link href="/projects" className={linkClass}>Student projects</Link></li>
-              <li><Link href="/mentors" className={linkClass}>Mentors</Link></li>
-              <li><Link href="/apply" className={linkClass}>Apply</Link></li>
-              <li><Link href="/about" className={linkClass}>About</Link></li>
-              <li><Link href="/faqs" className={linkClass}>FAQs</Link></li>
-              <li><Link href="/contact" className={linkClass}>Contact</Link></li>
-            </ul>
-          </nav>
-          <nav aria-label="Legal">
-            <p className={heading}>Legal</p>
-            <ul>
-              <li><Link href="/privacy-policy" className={linkClass}>Privacy</Link></li>
-              <li><Link href="/terms" className={linkClass}>Terms</Link></li>
-            </ul>
-          </nav>
+          {columns.map((c) => (
+            <nav key={c.heading} aria-label={c.heading}>
+              <p className={heading}>{c.heading}</p>
+              <ul>{c.links.map((l) => <li key={l.href + l.label}><FooterLink l={l} /></li>)}</ul>
+            </nav>
+          ))}
           <div>
             <p className={heading}>Part of DeboisTech</p>
             <address className="not-italic">
               <ul>
                 <li><a href={SITE.parent.url} target="_blank" rel="noopener noreferrer" className={linkClass}>deboistech.in<span className="sr-only"> (opens in a new tab)</span></a></li>
-                {SITE.email && <li><a href={`mailto:${SITE.email}`} className={linkClass}>{SITE.email}</a></li>}
-                {SITE.phone && <li><a href={SITE.phoneHref} className={linkClass}>{SITE.phone}</a></li>}
+                {settings.email && <li><a href={`mailto:${settings.email}`} className={linkClass}>{settings.email}</a></li>}
+                {settings.phone && <li><a href={settings.phoneHref} className={linkClass}>{settings.phone}</a></li>}
+                {settings.address && <li className="whitespace-pre-line py-2 text-[15px] text-muted">{settings.address}</li>}
               </ul>
             </address>
+            {settings.social.length > 0 && (
+              <nav aria-label="Social media" className="mt-4">
+                <ul>{settings.social.map((s) => <li key={s.url}><FooterLink l={{ label: s.label, href: s.url, external: true }} /></li>)}</ul>
+              </nav>
+            )}
           </div>
         </div>
-        {/* Decorative watermark drawn with a pseudo-element: it is not text, so it is not read aloud and is not a contrast target. */}
-        <div aria-hidden className="display mt-14 select-none text-[clamp(3rem,13vw,11rem)] text-ink/[0.07] before:content-['Learn._Build._Become.'] sm:mt-20" />
+        {/* Decorative watermark drawn with a pseudo-element: it is not text, so it is not read aloud and is not a contrast target. The text is the tagline from Settings. */}
+        <div aria-hidden style={{ ["--wm" as string]: JSON.stringify(settings.tagline.replace(/[^\P{C}]/gu, "")) }} className="display mt-14 select-none text-[clamp(3rem,13vw,11rem)] text-ink/[0.07] before:content-[var(--wm)] sm:mt-20" />
 
       </div>
 

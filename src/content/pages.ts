@@ -194,3 +194,45 @@ export const MENTORS_PAGE = {
   empty: { title: "No mentors are published yet.", body: "Ask us who teaches the program you are considering." },
   cta: { title: "Learn with them.", lead: "Pick a program and send your details.", primary: { label: "Explore programs", href: "/programs" }, secondary: { label: "Ask a question", href: "/contact" } },
 } as const;
+
+/**
+ * Typed default copy for the homepage sections (the fallback when the homepage CMS has stored nothing for a section). Marketing headings follow
+ * the Final PRD's suggested copy; facts never appear here. Steps describe the method in general terms and make no claim about results.
+ */
+export const HOME_DEFAULTS = {
+  hero: {
+    title: "Build Skills That Go Beyond the Classroom.",
+    lead: "Learn through practical training, real-world projects, expert mentorship and industry-focused programs.",
+    primary: { label: "Explore programs", href: "/programs" },
+    secondary: { label: "Explore internships", href: "/internships" },
+  },
+  trust: { title: "DeboSkills in numbers." },
+  about: { title: "Built on Engineering. Driven by Learning.", cta: { label: "About DeboSkills", href: "/about" } },
+  programs: { title: "Choose your program.", lead: "Every program page lists the curriculum, tools and schedule, so you can decide before you apply." },
+  certifications: {
+    title: "Prepare for Globally Recognised Certifications.",
+    lead: "Build industry-relevant knowledge and prepare for recognised technology certifications through structured learning, practical sessions and certification-focused guidance.",
+  },
+  why: {
+    title: "Why DeboSkills.",
+    steps: [
+      { name: "Learn", body: "Work through each program's curriculum with the tools it lists." },
+      { name: "Practise", body: "Use what you learn in guided exercises before you build on your own." },
+      { name: "Build", body: "Apply each topic in a hands-on project instead of watching from the side." },
+      { name: "Showcase", body: "Finish with work you can explain, demonstrate and add to your portfolio." },
+      { name: "Grow", body: "Keep building on those skills toward the roles you are working for." },
+    ],
+  },
+  internships: { title: "Internship opportunities.", lead: "Practical internships with real tasks. Open one to see who can apply and how the process runs." },
+  projects: { title: "Student projects.", lead: "Projects built by DeboSkills students." },
+  stories: { title: "Student stories.", lead: "What students say about learning at DeboSkills." },
+  mentors: { title: "Learn from our mentors.", lead: "The people who teach and guide the programs." },
+  events: { title: "Workshops and events.", lead: "Workshops, webinars and technical talks. Open one to see the date and how to register." },
+  faqs: { title: "Common questions." },
+  cta: {
+    title: "Ready to start?",
+    lead: "Tell us which program interests you and leave your details.",
+    primary: { label: "Apply now", href: "/apply" },
+    secondary: { label: "Ask a question", href: "/contact" },
+  },
+} as const;

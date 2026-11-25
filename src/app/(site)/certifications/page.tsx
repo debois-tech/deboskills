@@ -8,9 +8,9 @@ import { StepRail } from "@/components/StepRail";
 import { ButtonLink, PageHero, Section, SectionHeader } from "@/components/ui";
 import { CERTIFICATIONS_PAGE, DEFAULT_FAQS } from "@/content/pages";
 import { getGlobalFaqs, getPublishedCertifications, getPublishedPrograms } from "@/lib/data/public";
-import { pageMeta } from "@/lib/seo";
+import { seoMeta } from "@/lib/seo";
 
-export const metadata = pageMeta("Certifications", "Prepare for globally recognised technology certifications with DeboSkills. Each certification is issued by its provider.", "/certifications");
+export function generateMetadata() { return seoMeta("Certifications", "Prepare for globally recognised technology certifications with DeboSkills. Each certification is issued by its provider.", "/certifications"); }
 
 const field = "mt-1 block min-h-11 w-full rounded-[var(--radius-sm)] border border-line-strong bg-wash px-3 py-2 text-ink";
 const lbl = "block text-sm font-semibold";

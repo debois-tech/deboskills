@@ -11,6 +11,7 @@ const FAIL_COPY: Record<string, string> = {
   closed: "Applications for this internship are closed, so your application was not sent.",
   already_applied: "This email address has already applied for this internship, so nothing new was sent.",
   upload_failed: "We could not upload your resume just now.",
+  form_closed: "This form is not taking applications right now. Please try again later or contact us another way.",
   delivery_failed: "We could not save your application just now.",
   invalid: "Some details need fixing. Check the highlighted fields.",
 };
@@ -28,6 +29,7 @@ export function InternshipApplyForm({ internship }: { internship: { slug: string
   const [phase, setPhase] = useState<Phase>("idle");
   const [failCode, setFailCode] = useState("");
   const [reference, setReference] = useState("");
+  const [confirmation, setConfirmation] = useState("");
   const uploaded = useRef<{ file: File; path: string } | null>(null);
   const started = useRef(false);
   const summaryRef = useRef<HTMLDivElement>(null);
@@ -77,9 +79,10 @@ export function InternshipApplyForm({ internship }: { internship: { slug: string
         utm: { source: q.get("utm_source") ?? "", medium: q.get("utm_medium") ?? "", campaign: q.get("utm_campaign") ?? "", term: q.get("utm_term") ?? "", content: q.get("utm_content") ?? "" },
       };
       const res = await fetch("/api/internship-applications", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
-      const body = (await res.json().catch(() => ({}))) as { ok?: boolean; code?: string; errors?: InternshipFieldErrors; applicationId?: string };
+      const body = (await res.json().catch(() => ({}))) as { ok?: boolean; code?: string; errors?: InternshipFieldErrors; applicationId?: string; confirmation?: string };
       if (res.ok && body.ok === true) {
         setReference(body.applicationId ?? "");
+        setConfirmation(body.confirmation ?? "");
         setPhase("success");
         track("form_submit", { cta_id: "internship" });
         requestAnimationFrame(() => resultRef.current?.focus());
@@ -99,6 +102,7 @@ export function InternshipApplyForm({ internship }: { internship: { slug: string
       <div ref={resultRef} tabIndex={-1} role="status" className="rounded-[var(--radius-lg)] border-2 border-brand bg-wash p-8">
         <h2 className="display text-3xl">Thanks. Your application was sent.</h2>
         <p className="mt-3 max-w-xl text-muted">DeboSkills has received your application and resume for {internship.title}. Any follow-up uses the email address or phone number you gave.</p>
+        {confirmation && <p className="mt-3 max-w-xl whitespace-pre-line">{confirmation}</p>}
         {reference && <p className="mt-4 max-w-xl">Your application reference: <span className="break-all font-mono font-semibold">{reference}</span><span className="block text-sm text-muted">Keep it for your records. A confirmation email is sent if the address is valid.</span></p>}
         <div className="mt-6 flex flex-wrap gap-x-6 gap-y-2 text-sm font-semibold">
           <Link href="/internships" className="inline-block py-2 text-brand-text underline underline-offset-4">More internships</Link>
@@ -125,7 +129,7 @@ export function InternshipApplyForm({ internship }: { internship: { slug: string
       {phase === "failure" && (
         <div ref={resultRef} tabIndex={-1} role="alert" className="rounded-[var(--radius)] border-2 border-error bg-[var(--error-bg)] p-4">
           <h2 className="font-bold text-error">Your application was not sent</h2>
-          <p className="mt-1 text-sm">{FAIL_COPY[failCode] ?? FAIL_COPY.delivery_failed} {failCode === "closed" || failCode === "already_applied" ? "" : "What you entered is still here, so you can try again."}</p>
+          <p className="mt-1 text-sm">{FAIL_COPY[failCode] ?? FAIL_COPY.delivery_failed} {failCode === "closed" || failCode === "form_closed" || failCode === "already_applied" ? "" : "What you entered is still here, so you can try again."}</p>
         </div>
       )}
       <p role="status" aria-live="polite" className="sr-only">{phase === "uploading" ? "Uploading your resume." : phase === "submitting" ? "Sending your application." : ""}</p>

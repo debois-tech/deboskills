@@ -2,16 +2,16 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
-import { APPLY_CTA, NAV } from "@/content/site";
 import { track } from "@/lib/analytics";
 import { Logo } from "./Logo";
+import type { NavLink } from "@/lib/site-settings";
 import { buttonClass } from "./ui";
 
 /**
  * Liquid-glass navigation (a web approximation of the material; there is no official Apple CSS for it). The pill reads what is
  * underneath it and switches between dark and light glass so text always sits on the right surface, and it condenses once you scroll.
  */
-export function SiteHeader() {
+export function SiteHeader({ items, cta, logoSrc = "" }: { items: NavLink[]; cta: NavLink; logoSrc?: string }) {
   const pathname = usePathname();
   const [openAt, setOpenAt] = useState<string | null>(null);
   const open = openAt === pathname; // closes automatically on navigation
@@ -54,34 +54,32 @@ export function SiteHeader() {
   }, [open]);
 
   const isActive = (href: string) => (href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(href + "/"));
-  const link = (href: string, label: string, mobile = false) => (
-    <Link
-      key={href} href={href}
-      aria-current={isActive(href) ? "page" : undefined}
-      className={`${mobile ? "block px-4 py-3 text-base" : "px-3.5 py-2 text-[13.5px]"} rounded-full font-semibold tracking-[-0.01em] transition-[background-color,color] duration-200
-        ${isActive(href) ? "glass-active" : "glass-link"}`}
-    >
-      {label}
-    </Link>
-  );
+  const link = (n: NavLink, mobile = false) => {
+    const active = !n.external && isActive(n.href);
+    const cls = `${mobile ? "block px-4 py-3 text-base" : "px-3.5 py-2 text-[13.5px]"} rounded-full font-semibold tracking-[-0.01em] transition-[background-color,color] duration-200 ${active ? "glass-active" : "glass-link"}`;
+    // A menu item can point off the site; those open in a new tab and say so.
+    return n.external
+      ? <a key={n.href + n.label} href={n.href} target="_blank" rel="noopener noreferrer" className={cls}>{n.label}<span className="sr-only"> (opens in a new tab)</span></a>
+      : <Link key={n.href + n.label} href={n.href} aria-current={active ? "page" : undefined} className={cls}>{n.label}</Link>;
+  };
 
   return (
     <header data-tone="dark" data-scrolled="false" className="glass-host pointer-events-none sticky top-0 z-50 px-3 pt-[max(0.75rem,env(safe-area-inset-top))] sm:px-5">
       <div ref={pillRef} className="glass-pill pointer-events-auto relative mx-auto flex items-center justify-between gap-4 rounded-full pl-5 pr-2">
         <Link href="/" className="inline-flex min-h-11 shrink-0 items-center text-[var(--g-fg)]">
-          <Logo />
+          <Logo src={logoSrc} />
           <span className="sr-only">, home</span>
         </Link>
 
         <nav aria-label="Primary" className="hidden items-center gap-0.5 lg:flex">
-          {NAV.map((n) => link(n.href, n.label))}
+          {items.map((n) => link(n))}
         </nav>
 
         <div className="flex items-center gap-2">
           <span className="hidden sm:block">
-            <Link href={APPLY_CTA.href} onClick={() => track("click_apply_now", { cta_id: "header", destination: APPLY_CTA.href })}
+            <Link href={cta.href} onClick={() => track("click_apply_now", { cta_id: "header", destination: cta.href })}
                   className={`${buttonClass("primary")} !min-h-9 !px-4 !py-1.5 !text-[13.5px]`}>
-              {APPLY_CTA.label}
+              {cta.label}
             </Link>
           </span>
           <button
@@ -98,8 +96,8 @@ export function SiteHeader() {
       </div>
       <div id={panelId} hidden={!open} className="glass-panel pointer-events-auto absolute inset-x-3 top-[4.25rem] rounded-3xl p-3 sm:inset-x-5 lg:hidden">
         <nav aria-label="Mobile primary" className="flex flex-col">
-          {NAV.map((n) => link(n.href, n.label, true))}
-          <Link href={APPLY_CTA.href} onClick={() => track("click_apply_now", { cta_id: "mobile_menu", destination: APPLY_CTA.href })} className={`${buttonClass("primary")} mt-3`}>{APPLY_CTA.label}</Link>
+          {items.map((n) => link(n, true))}
+          <Link href={cta.href} onClick={() => track("click_apply_now", { cta_id: "mobile_menu", destination: cta.href })} className={`${buttonClass("primary")} mt-3`}>{cta.label}</Link>
         </nav>
       </div>
     </header>

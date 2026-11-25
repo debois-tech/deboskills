@@ -9,6 +9,7 @@ export const dynamic = "force-dynamic";
 export const POST = (req: Request) =>
   handleSubmission(req, {
     key: "event",
+    formKey: "event",
     maxPerWindow: Number(process.env.LEAD_RATE_LIMIT) || 8,
     maxBytes: 20_000,
     parse: parseEventRegistration,
@@ -22,6 +23,6 @@ export const POST = (req: Request) =>
       },
     }),
     mapError: (e) => (e.message === "closed" ? { status: 409, code: "closed" } : e.message === "full" ? { status: 409, code: "full" } : e.code === "23505" ? { status: 409, code: "already_registered" } : null),
-    after: (r, d) => notifyNewEventRegistration(r, { registrationId: String(d.registration_id), eventTitle: String(d.event_title ?? ""), startsAt: d.starts_at ? String(d.starts_at) : null, venue: String(d.venue ?? "") }),
+    after: (r, d, form) => notifyNewEventRegistration(r, { registrationId: String(d.registration_id), eventTitle: String(d.event_title ?? ""), startsAt: d.starts_at ? String(d.starts_at) : null, venue: String(d.venue ?? "") }, form.emails),
     respond: (d) => ({ registrationId: String(d.registration_id) }),
   });

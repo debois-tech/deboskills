@@ -3,9 +3,9 @@ import { rhythm } from "@/components/rhythm";
 import { PageHero, Section } from "@/components/ui";
 import { DEFAULT_FAQS } from "@/content/pages";
 import { getGlobalFaqs, getPublishedPrograms } from "@/lib/data/public";
-import { pageMeta } from "@/lib/seo";
+import { seoMeta } from "@/lib/seo";
 
-export const metadata = pageMeta("FAQs", "Answers to common questions about applying to DeboSkills programs.", "/faqs");
+export function generateMetadata() { return seoMeta("FAQs", "Answers to common questions about applying to DeboSkills programs.", "/faqs"); }
 
 export default async function FaqsPage() {
   const [global, programs] = await Promise.all([getGlobalFaqs(), getPublishedPrograms()]);

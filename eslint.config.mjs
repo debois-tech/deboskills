@@ -18,7 +18,10 @@ export default defineConfig([
     rules: {
       "no-restricted-imports": ["error", {
         patterns: [{ group: SERVICE, message: WHY }],
-        paths: [{ name: "@supabase/supabase-js", importNames: ["createClient"], message: WHY }],
+        paths: [
+          { name: "@supabase/supabase-js", importNames: ["createClient"], message: WHY },
+          { name: "@/lib/ratelimit", message: "Use allow() from @/lib/submissions/limit: it shares the counter across server instances." },
+        ],
       }],
       "no-restricted-syntax": ["error",
         { selector: `Identifier[name='${KEY}'], Literal[value='${KEY}'], TemplateElement[value.raw='${KEY}']`, message: WHY },

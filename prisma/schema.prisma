@@ -785,3 +785,105 @@ model StudentProject {
   @@index([programId])
   @@map("student_projects")
 }
+
+enum NavArea {
+  header
+  footer
+
+  @@map("nav_area")
+}
+
+/// Non-secret site settings, one row per area: contact, social, branding, integrations. `value` holds the typed fields (validated in the
+/// app); `image_path` is the media-library logo for the branding row. Readable by everyone, so it never holds a secret.
+model SiteSetting {
+  key       String   @id
+  value     Json     @default("{}")
+  imagePath String   @default("") @map("image_path")
+  updatedAt DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
+
+  @@map("site_settings")
+}
+
+/// The header menu and the footer link columns, in one table. `group_label` is the footer column heading ("" for the header).
+model NavItem {
+  id         String  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  area       NavArea
+  groupLabel String  @default("") @map("group_label")
+  label      String
+  href       String
+  position   Int     @default(0)
+  isEnabled  Boolean @default(true) @map("is_enabled")
+
+  @@index([area, position])
+  @@map("nav_items")
+}
+
+/// Editable body text of About, Privacy Policy and Terms. `reviewed` replaces the old LEGAL_REVIEWED flag: until it is ticked the page shows its draft notice.
+model Page {
+  slug      String   @id
+  title     String
+  lead      String   @default("")
+  body      String   @default("")
+  reviewed  Boolean  @default(false)
+  updatedAt DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
+
+  @@map("pages")
+}
+
+/// Search-engine overrides for the fixed pages, keyed by path ("/", "/programs" ...). Empty fields fall back to the page's own text.
+model SeoOverride {
+  path        String   @id
+  title       String   @default("")
+  description String   @default("")
+  ogImagePath String   @default("") @map("og_image_path")
+  noindex     Boolean  @default(false)
+  updatedAt   DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
+
+  @@map("seo_overrides")
+}
+
+/// Per public form: on or off, the confirmation text and who is emailed. Staff only (the recipient list is private); the server reads it with the service key.
+model FormSetting {
+  formKey             String   @id @map("form_key")
+  isEnabled           Boolean  @default(true) @map("is_enabled")
+  confirmationMessage String   @default("") @map("confirmation_message")
+  notifyEmails        String[] @default([]) @map("notify_emails")
+  updatedAt           DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
+
+  @@map("form_settings")
+}
+
+/// The LIVE homepage, one row per section. Visitors read this table. Edits go to homepage_drafts and are copied here by publish_homepage().
+model HomepageSection {
+  key       String   @id
+  position  Int      @default(0)
+  isEnabled Boolean  @default(true) @map("is_enabled")
+  content   Json     @default("{}")
+  imagePath String   @default("") @map("image_path")
+  updatedAt DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
+
+  @@map("homepage_sections")
+}
+
+/// The homepage DRAFT: same shape, staff only, so an unpublished edit can never be read by a visitor (Row Level Security is per row, not per column).
+model HomepageDraft {
+  key       String   @id
+  position  Int      @default(0)
+  isEnabled Boolean  @default(true) @map("is_enabled")
+  content   Json     @default("{}")
+  imagePath String   @default("") @map("image_path")
+  updatedAt DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
+
+  @@map("homepage_drafts")
+}
+
+/// Shared rate-limit counters for the public forms and the admin sign-in (one row per visitor and form). Nobody reads or writes this table
+/// except the server through rate_limit_hit(); old rows are swept by that function.
+model RateLimit {
+  key         String   @id
+  windowStart DateTime @default(now()) @map("window_start") @db.Timestamptz(6)
+  hits        Int      @default(0)
+
+  @@index([windowStart])
+  @@map("rate_limits")
+}

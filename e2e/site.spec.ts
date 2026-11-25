@@ -105,7 +105,7 @@ test("no content is hidden without JavaScript", async ({ browser }) => {
   const ctx = await browser.newContext({ javaScriptEnabled: false });
   const page = await ctx.newPage();
   await page.goto("/");
-  await expect(page.getByRole("heading", { name: "Learn by building real systems." })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Build Skills That Go Beyond the Classroom." })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Ready to start?" })).toBeVisible();
   await ctx.close();
 });
@@ -278,5 +278,34 @@ test("stories, projects and mentors show honest empty states", async ({ page }) 
   for (const [route, title] of [["/stories", "No stories are published yet."], ["/projects", "No projects are published yet."], ["/mentors", "No mentors are published yet."]] as const) {
     await page.goto(route);
     await expect(page.getByRole("heading", { name: title })).toBeVisible();
+  }
+});
+
+test("every Stage 4 admin screen sends a signed-out visitor to the login page", async ({ page }) => {
+  for (const route of ["/admin/homepage", "/admin/homepage/preview", "/admin/homepage/hero", "/admin/settings", "/admin/navigation", "/admin/integrations", "/admin/pages", "/admin/pages/about", "/admin/seo", "/admin/forms", "/admin/activity-logs"]) {
+    await page.goto(route);
+    await expect(page, route).toHaveURL(/\/admin\/login/);
+  }
+});
+
+test("with empty tables the header, footer and hero fall back to the typed content", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
+  const hero = page.locator("main .hero");
+  await expect(hero.getByRole("link", { name: "Explore programs" })).toBeVisible();
+  await expect(hero.getByRole("link", { name: "Explore internships" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Choose your program." })).toBeVisible();
+  const header = page.getByRole("banner");
+  for (const label of ["Home", "Programs", "Internships", "Certifications", "Events", "About"]) await expect(header.getByRole("link", { name: label, exact: true }).first()).toBeVisible();
+  await expect(header.getByRole("link", { name: "Apply now" }).first()).toBeVisible();
+  const footer = page.getByRole("contentinfo");
+  await expect(footer.getByRole("link", { name: "Privacy" })).toBeVisible();
+  await expect(footer.getByRole("link", { name: "Terms" })).toBeVisible();
+});
+
+test("privacy and terms keep their draft notice until the team ticks reviewed", async ({ page }) => {
+  for (const route of ["/privacy-policy", "/terms"]) {
+    await page.goto(route);
+    await expect(page.locator("main").getByRole("note")).toContainText("Draft");
   }
 });

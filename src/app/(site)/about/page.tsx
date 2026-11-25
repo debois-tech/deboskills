@@ -3,21 +3,26 @@ import { rhythm } from "@/components/rhythm";
 import { ButtonLink, PageHero, Section, SectionHeader } from "@/components/ui";
 import { ABOUT } from "@/content/pages";
 import { SITE } from "@/content/site";
-import { pageMeta } from "@/lib/seo";
+import { getPage } from "@/lib/data/pages";
+import { parseParagraphs } from "@/lib/page-body";
+import { seoMeta } from "@/lib/seo";
 
-export const metadata = pageMeta("About", ABOUT.lead, "/about");
+export function generateMetadata() { return seoMeta("About", ABOUT.lead, "/about"); }
 
-export default function AboutPage() {
+/** Title, lead and story text come from /admin/pages when saved; the audiences and parent-company sections keep the typed content. */
+export default async function AboutPage() {
+  const page = await getPage("about");
+  const story = page?.body.trim() ? parseParagraphs(page.body) : ABOUT.story.paragraphs;
   return (
     <>
-      <PageHero title={ABOUT.title} lead={ABOUT.lead} />
+      <PageHero title={page?.title || ABOUT.title} lead={page?.lead || ABOUT.lead} />
       {rhythm([
         {
           key: "story",
           render: (theme) => (
             <Section key="story" theme={theme} labelledBy="story">
               <SectionHeader id="story" title={ABOUT.story.title} />
-              <div className="max-w-2xl space-y-5 text-lg leading-relaxed">{ABOUT.story.paragraphs.map((t) => <p key={t}>{t}</p>)}</div>
+              <div className="max-w-2xl space-y-5 text-lg leading-relaxed">{story.map((t, i) => <p key={i}>{t}</p>)}</div>
             </Section>
           ),
         },

@@ -11,6 +11,7 @@ const FAIL_COPY: Record<string, string> = {
   closed: "Registration for this event is closed, so your registration was not sent.",
   full: "This event is full, so your registration was not sent.",
   already_registered: "This email address is already registered for this event, so nothing new was sent.",
+  form_closed: "This form is not taking registrations right now. Please try again later or contact us another way.",
   delivery_failed: "We could not save your registration just now.",
   invalid: "Some details need fixing. Check the highlighted fields.",
 };
@@ -24,6 +25,7 @@ export function EventRegisterForm({ event }: { event: { slug: string; title: str
   const [phase, setPhase] = useState<Phase>("idle");
   const [failCode, setFailCode] = useState("");
   const [reference, setReference] = useState("");
+  const [confirmation, setConfirmation] = useState("");
   const started = useRef(false);
   const summaryRef = useRef<HTMLDivElement>(null);
   const resultRef = useRef<HTMLDivElement>(null);
@@ -48,9 +50,10 @@ export function EventRegisterForm({ event }: { event: { slug: string; title: str
     };
     try {
       const res = await fetch("/api/event-registrations", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
-      const body = (await res.json().catch(() => ({}))) as { ok?: boolean; code?: string; errors?: EventFieldErrors; registrationId?: string };
+      const body = (await res.json().catch(() => ({}))) as { ok?: boolean; code?: string; errors?: EventFieldErrors; registrationId?: string; confirmation?: string };
       if (res.ok && body.ok === true) {
         setReference(body.registrationId ?? "");
+        setConfirmation(body.confirmation ?? "");
         setPhase("success");
         track("form_submit", { cta_id: "event" });
         requestAnimationFrame(() => resultRef.current?.focus());
@@ -70,6 +73,7 @@ export function EventRegisterForm({ event }: { event: { slug: string; title: str
       <div ref={resultRef} tabIndex={-1} role="status" className="rounded-[var(--radius-lg)] border-2 border-brand bg-wash p-8">
         <h2 className="display text-3xl">You are registered.</h2>
         <p className="mt-3 max-w-xl text-muted">Your registration for {event.title} is recorded.</p>
+        {confirmation && <p className="mt-3 max-w-xl whitespace-pre-line">{confirmation}</p>}
         {reference && <p className="mt-4 max-w-xl">Your registration reference: <span className="break-all font-mono font-semibold">{reference}</span><span className="block text-sm text-muted">Keep it for your records. A confirmation email is sent if the address is valid.</span></p>}
         <div className="mt-6 flex flex-wrap gap-x-6 gap-y-2 text-sm font-semibold">
           <Link href="/events" className="inline-block py-2 text-brand-text underline underline-offset-4">More events</Link>
@@ -95,7 +99,7 @@ export function EventRegisterForm({ event }: { event: { slug: string; title: str
       {phase === "failure" && (
         <div ref={resultRef} tabIndex={-1} role="alert" className="rounded-[var(--radius)] border-2 border-error bg-[var(--error-bg)] p-4">
           <h2 className="font-bold text-error">Your registration was not sent</h2>
-          <p className="mt-1 text-sm">{FAIL_COPY[failCode] ?? FAIL_COPY.delivery_failed} {["closed", "full", "already_registered"].includes(failCode) ? "" : "What you entered is still here, so you can try again."}</p>
+          <p className="mt-1 text-sm">{FAIL_COPY[failCode] ?? FAIL_COPY.delivery_failed} {["closed", "form_closed", "full", "already_registered"].includes(failCode) ? "" : "What you entered is still here, so you can try again."}</p>
         </div>
       )}
       <p id="ev-note" className="text-sm text-muted">Fields marked <span aria-hidden>*</span><span className="sr-only">with an asterisk</span> are required.</p>

@@ -8,20 +8,20 @@ if (process.env.SAMPLE_DATA === "1" && process.env.APP_ENV === "production") {
 }
 
 const supabaseHost = (() => { try { return new URL(process.env.NEXT_PUBLIC_SUPABASE_URL ?? "").host; } catch { return ""; } })();
-const gaOn = Boolean(process.env.NEXT_PUBLIC_GA_ID);
+// The Google Analytics id can be set in /admin/integrations as well as in the environment, so these origins are always allowed. Nothing loads without an id.
 
 /**
  * Content-Security-Policy. Fonts are self-hosted by next/font. Admin auth and every database call run on the server,
- * so the browser only talks to this origin (plus Google Analytics when NEXT_PUBLIC_GA_ID is set).
+ * so the browser only talks to this origin (plus Google Analytics).
  * Next.js writes small inline scripts into each page, so script-src needs 'unsafe-inline'; everything else is locked down.
  */
 const csp = [
   "default-src 'self'",
-  `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""}${gaOn ? " https://www.googletagmanager.com" : ""}`,
+  `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""} https://www.googletagmanager.com`,
   "style-src 'self' 'unsafe-inline'",
-  `img-src 'self' data: blob:${supabaseHost ? ` https://${supabaseHost}` : ""}${gaOn ? " https://www.google-analytics.com" : ""}`,
+  `img-src 'self' data: blob:${supabaseHost ? ` https://${supabaseHost}` : ""} https://www.google-analytics.com`,
   "font-src 'self' data:",
-  `connect-src 'self'${supabaseHost ? ` https://${supabaseHost}` : ""}${gaOn ? " https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com" : ""}${isDev ? " ws://localhost:* http://localhost:*" : ""}`,
+  `connect-src 'self'${supabaseHost ? ` https://${supabaseHost}` : ""} https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com${isDev ? " ws://localhost:* http://localhost:*" : ""}`,
   "frame-src 'none'",
   "object-src 'none'",
   "base-uri 'self'",

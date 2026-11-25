@@ -3,8 +3,8 @@ import { randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
 import { RESUME_MAX_BYTES, RESUME_PATH } from "@/lib/internships";
 import { SAMPLE, supabaseConfigured } from "@/lib/data/mode";
-import { rateLimit } from "@/lib/ratelimit";
 import { clientIp, sameOrigin } from "@/lib/request";
+import { allow } from "./limit";
 import { serviceClient } from "./service";
 
 const BUCKET = "resumes";
@@ -17,7 +17,7 @@ const fail = (status: number, code: string) => NextResponse.json({ ok: false, co
  */
 export async function createResumeUpload(req: Request): Promise<NextResponse> {
   if (!sameOrigin(req)) return fail(403, "forbidden");
-  if (!rateLimit(`resume:${clientIp(req)}`, Number(process.env.LEAD_RATE_LIMIT) || 8)) return fail(429, "rate_limited");
+  if (!(await allow(`resume:${clientIp(req)}`, Number(process.env.LEAD_RATE_LIMIT) || 8))) return fail(429, "rate_limited");
   if (SAMPLE || !supabaseConfigured() || !process.env.SUPABASE_SERVICE_ROLE_KEY) return fail(503, "not_configured");
   const path = `uploads/${randomUUID()}.pdf`;
   const { data, error } = await serviceClient().storage.from(BUCKET).createSignedUploadUrl(path);

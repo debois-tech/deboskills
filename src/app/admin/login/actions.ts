@@ -1,7 +1,7 @@
 "use server";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { rateLimit } from "@/lib/ratelimit";
+import { allow } from "@/lib/submissions/limit";
 import { clientIp } from "@/lib/request";
 import { supabaseConfigured } from "@/lib/data/mode";
 import { serverClient } from "@/lib/supabase/server";
@@ -11,7 +11,7 @@ export type LoginState = { error?: string } | undefined;
 export async function signIn(_prev: LoginState, fd: FormData): Promise<LoginState> {
   if (!supabaseConfigured()) return { error: "The admin is not connected to a database yet." };
   const ip = clientIp({ headers: await headers() } as Request);
-  if (!rateLimit(`login:${ip}`, 10)) return { error: "Too many attempts. Wait a few minutes and try again." };
+  if (!(await allow(`login:${ip}`, 10))) return { error: "Too many attempts. Wait a few minutes and try again." };
 
   const email = String(fd.get("email") ?? "").trim().slice(0, 254), password = String(fd.get("password") ?? "").slice(0, 200);
   if (!email || !password) return { error: "Enter your email and password." };

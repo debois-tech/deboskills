@@ -8,9 +8,9 @@ import { ButtonLink, PageHero, Section, SectionHeader } from "@/components/ui";
 import { DEFAULT_FAQS, HOME, PROGRAMS_PAGE } from "@/content/pages";
 import { filterPrograms, getGlobalFaqs, getPublishedPrograms, hasFilters, parseProgramFilters } from "@/lib/data/public";
 import { LEVEL_LABEL, MODE_LABEL, SKILL_LEVELS, DELIVERY_MODES } from "@/lib/data/types";
-import { pageMeta } from "@/lib/seo";
+import { seoMeta } from "@/lib/seo";
 
-export const metadata = pageMeta("Programs", "Practical, project-based technology programs from DeboSkills. Open one to see the curriculum, tools and schedule.", "/programs");
+export function generateMetadata() { return seoMeta("Programs", "Practical, project-based technology programs from DeboSkills. Open one to see the curriculum, tools and schedule.", "/programs"); }
 
 const field = "mt-1 block min-h-11 w-full rounded-[var(--radius-sm)] border border-line-strong bg-wash px-3 py-2 text-ink";
 const lbl = "block text-sm font-semibold";

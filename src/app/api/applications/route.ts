@@ -11,6 +11,7 @@ export const POST = (req: Request) =>
   handleSubmission(req, {
     // One shared budget with the enquiry form, so a visitor cannot double it by using both.
     key: "lead",
+    formKey: "application",
     maxPerWindow: Number(process.env.LEAD_RATE_LIMIT) || 8,
     maxBytes: 20_000,
     parse: parseLead,
@@ -26,6 +27,6 @@ export const POST = (req: Request) =>
       },
     }),
     // A repeat within minutes returns the existing application, so no second set of emails goes out.
-    after: async (a, r) => { if (r.duplicate !== true) await notifyNewApplication(a, { applicationId: String(r.application_id), programTitle: String(r.program_title ?? ""), batchCode: String(r.batch_code ?? ""), batchDropped: r.batch_dropped === true }); },
+    after: async (a, r, form) => { if (r.duplicate !== true) await notifyNewApplication(a, { applicationId: String(r.application_id), programTitle: String(r.program_title ?? ""), batchCode: String(r.batch_code ?? ""), batchDropped: r.batch_dropped === true }, form.emails); },
     respond: (r) => ({ applicationId: String(r.application_id), batchDropped: r.batch_dropped === true }),
   });

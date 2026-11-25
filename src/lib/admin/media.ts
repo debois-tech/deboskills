@@ -12,6 +12,10 @@ export const MEDIA_REFERENCES = [
   { table: "certification_providers", column: "logo_path", label: "a provider" },
   { table: "events", column: "banner_path", label: "an event" },
   { table: "mentors", column: "photo_path", label: "a mentor" },
+  { table: "site_settings", column: "image_path", label: "the site logo" },
+  { table: "homepage_sections", column: "image_path", label: "the live homepage" },
+  { table: "homepage_drafts", column: "image_path", label: "the homepage draft" },
+  { table: "seo_overrides", column: "og_image_path", label: "a page's sharing image" },
   { table: "testimonials", column: "photo_path", label: "a student story" },
   { table: "student_projects", column: "image_path", label: "a student project" },
 ] as const;

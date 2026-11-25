@@ -4,7 +4,7 @@ import type { Admin } from "./auth";
 
 /**
  * Append one row to the activity log, in the signed-in admin's name (RLS enforces actor_id = the caller).
- * Never throws: a logging hiccup must not undo or block the change the admin just made. Stage 4 adds the page that reads this.
+ * Never throws: a logging hiccup must not undo or block the change the admin just made. Super Admin reads it at /admin/activity-logs.
  */
 export async function logActivity(admin: Pick<Admin, "userId">, action: string, entity: string, entityId = "", summary = "") {
   try {

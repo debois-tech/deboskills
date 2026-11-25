@@ -2,12 +2,12 @@ import { InView } from "./InView";
 
 /**
  * The methodology as a path: each step hangs from a rail with a pixel at its start, and the rail draws in as the block scrolls into view.
- * Horizontal on desktop, stacked on phones. Step names are verbs, so no step numbers are needed.
+ * Horizontal on desktop, stacked on phones. Step names are verbs, so no step numbers are needed. Three, four or five steps fit one row.
  */
 export function StepRail({ steps }: { steps: readonly { name: string; body: string }[] }) {
   return (
     <InView threshold={0.2}>
-      <ol className="grid gap-10 md:grid-cols-4 md:gap-6">
+      <ol className={`grid gap-10 md:gap-6 ${steps.length >= 5 ? "md:grid-cols-5" : steps.length === 3 ? "md:grid-cols-3" : "md:grid-cols-4"}`}>
         {steps.map((s, i) => (
           <li key={s.name} className="relative pt-8">
             <span aria-hidden className="grow absolute inset-x-0 top-[5px] h-0.5 bg-line-strong" style={{ ["--d" as string]: `${i * 0.25}s` }} />

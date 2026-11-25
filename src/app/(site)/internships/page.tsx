@@ -4,9 +4,9 @@ import { rhythm } from "@/components/rhythm";
 import { ButtonLink, PageHero, Section } from "@/components/ui";
 import { INTERNSHIPS_PAGE } from "@/content/pages";
 import { getPublishedInternships } from "@/lib/data/public";
-import { pageMeta } from "@/lib/seo";
+import { seoMeta } from "@/lib/seo";
 
-export const metadata = pageMeta("Internships", "Practical internships from DeboSkills. See what you will work on, who can apply and how to apply.", "/internships");
+export function generateMetadata() { return seoMeta("Internships", "Practical internships from DeboSkills. See what you will work on, who can apply and how to apply.", "/internships"); }
 
 export default async function InternshipsPage() {
   const internships = await getPublishedInternships();
