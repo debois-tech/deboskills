@@ -62,3 +62,35 @@ export const APPLICATION_STATUS_LABEL: Record<string, string> = {
 export const ENQUIRY_LABEL: Record<string, string> = { learner: "Applying as learner", enquiry: "Program enquiry", institution: "Institution or team", certification: "Certification enquiry" };
 
 export const dateTime = (iso: string) => new Date(iso).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" });
+
+/** The "no rows yet" line at the top of an empty admin list. */
+export function EmptyState({ children }: { children: ReactNode }) {
+  return <p className="max-w-xl border-t-2 border-ink pt-6 text-lg text-muted">{children}</p>;
+}
+
+/** Publish or Unpublish button for a list row. `action` is a server action that reads `id` and `status`; `label` names the row for screen readers. */
+export function StatusToggle({ action, id, published, label }: { action: (fd: FormData) => void | Promise<void>; id: string; published: boolean; label?: string }) {
+  return (
+    <form action={action}>
+      <input type="hidden" name="id" value={id} /><input type="hidden" name="status" value={published ? "draft" : "published"} />
+      <button type="submit" className={adminButtonQuiet}>{published ? "Unpublish" : "Publish"}{label && <span className="sr-only"> {label}</span>}</button>
+    </form>
+  );
+}
+
+/** The red "Delete this ..." block at the bottom of an edit page: an explanation, an "I understand" tick and the button. */
+export function DangerZone({ title, button, action, id, children, className = "mt-14 max-w-4xl" }: {
+  title: string; button: string; action: (fd: FormData) => void | Promise<void>; id: string; children: ReactNode; className?: string;
+}) {
+  return (
+    <section aria-labelledby="danger" className={`${className} border-t-2 border-error pt-6`}>
+      <h2 id="danger" className="text-xl font-extrabold text-error">{title}</h2>
+      <p className="mt-2 max-w-2xl text-muted">{children}</p>
+      <form action={action} className="mt-4">
+        <input type="hidden" name="id" value={id} />
+        <label className="flex min-h-11 items-center gap-3 text-sm font-semibold"><input type="checkbox" required className="size-5 accent-[var(--brand)]" />I understand this cannot be undone</label>
+        <button type="submit" className="mt-3 inline-flex min-h-11 items-center justify-center rounded-full border-2 border-error px-5 py-2 font-semibold text-error hover:bg-[var(--error-bg)]">{button}</button>
+      </form>
+    </section>
+  );
+}

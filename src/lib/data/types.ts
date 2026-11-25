@@ -145,3 +145,24 @@ export function eventHasEnded(e: Pick<SiteEvent, "startsAt" | "endsAt">, now = n
   const t = e.endsAt ?? e.startsAt;
   return Boolean(t) && new Date(t as string) < now;
 }
+
+// ---------- mentors, student stories, student projects ----------
+/** A program a mentor, story or project is linked to (only published programs are ever visible to the public). */
+export type ProgramRef = { slug: string; title: string };
+export type Mentor = {
+  id: string; name: string; designation: string; bio: string; expertise: string[]; experience: string; linkedinUrl: string; photoPath: string;
+  isFeatured: boolean; status: ProgramStatus; programs: ProgramRef[];
+  /** ids of every linked program (the admin form ticks these) */
+  programIds: string[];
+};
+export type Story = {
+  id: string; studentName: string; photoPath: string; quote: string; videoUrl: string; achievement: string;
+  program: ProgramRef | null; batchCode: string; isFeatured: boolean; status: ProgramStatus;
+  /** raw ids for the admin form ("" when not linked) */
+  programId: string; batchId: string;
+};
+export type StudentProject = {
+  id: string; title: string; team: string; description: string; technologies: string[]; imagePath: string; repoUrl: string; liveUrl: string;
+  program: ProgramRef | null; isFeatured: boolean; status: ProgramStatus;
+  programId: string;
+};

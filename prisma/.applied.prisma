@@ -248,6 +248,9 @@ model Program {
   submissions    LeadSubmission[]
   certifications ProgramCertification[]
   applications   Application[]
+  mentors        ProgramMentor[]
+  testimonials   Testimonial[]
+  studentProjects StudentProject[]
 
   @@index([status])
   @@index([categoryId])
@@ -289,6 +292,7 @@ model Batch {
 
   program Program @relation(fields: [programId], references: [id], onDelete: Cascade)
   applications Application[]
+  testimonials Testimonial[]
 
   @@index([programId])
   @@map("batches")
@@ -696,4 +700,88 @@ model EventRegistration {
   @@index([eventId, createdAt])
   @@index([createdAt])
   @@map("event_registrations")
+}
+
+/// A mentor or instructor. No page of its own: mentors are listed on /mentors and on the programs they teach (program_mentors).
+model Mentor {
+  id          String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name        String
+  designation String        @default("")
+  bio         String        @default("")
+  expertise   String[]      @default([])
+  /// Professional experience, plain text.
+  experience  String        @default("")
+  linkedinUrl String        @default("") @map("linkedin_url")
+  /// media library path
+  photoPath   String        @default("") @map("photo_path")
+  isFeatured  Boolean       @default(false) @map("is_featured")
+  status      ProgramStatus @default(draft)
+  createdAt   DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime      @default(now()) @map("updated_at") @db.Timestamptz(6)
+
+  programs ProgramMentor[]
+
+  @@index([status])
+  @@map("mentors")
+}
+
+model ProgramMentor {
+  programId String @map("program_id") @db.Uuid
+  mentorId  String @map("mentor_id") @db.Uuid
+
+  program Program @relation(fields: [programId], references: [id], onDelete: Cascade)
+  mentor  Mentor  @relation(fields: [mentorId], references: [id], onDelete: Cascade)
+
+  @@id([programId, mentorId])
+  @@index([mentorId])
+  @@map("program_mentors")
+}
+
+/// A student story: a written quote, a video link, or both. Deleting the program or batch it names leaves the story (SET NULL).
+model Testimonial {
+  id          String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  studentName String        @map("student_name")
+  photoPath   String        @default("") @map("photo_path")
+  quote       String        @default("")
+  /// A link to the video (https), shown as a link, not embedded.
+  videoUrl    String        @default("") @map("video_url")
+  /// Achievement or learning outcome.
+  achievement String        @default("")
+  programId   String?       @map("program_id") @db.Uuid
+  batchId     String?       @map("batch_id") @db.Uuid
+  isFeatured  Boolean       @default(false) @map("is_featured")
+  status      ProgramStatus @default(draft)
+  createdAt   DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime      @default(now()) @map("updated_at") @db.Timestamptz(6)
+
+  program Program? @relation(fields: [programId], references: [id], onDelete: SetNull)
+  batch   Batch?   @relation(fields: [batchId], references: [id], onDelete: SetNull)
+
+  @@index([status])
+  @@index([programId])
+  @@map("testimonials")
+}
+
+/// A project built by students, shown on /projects. No page of its own.
+model StudentProject {
+  id           String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  title        String
+  /// The student or team name.
+  team         String        @default("")
+  description  String        @default("")
+  technologies String[]      @default([])
+  imagePath    String        @default("") @map("image_path")
+  repoUrl      String        @default("") @map("repo_url")
+  liveUrl      String        @default("") @map("live_url")
+  programId    String?       @map("program_id") @db.Uuid
+  isFeatured   Boolean       @default(false) @map("is_featured")
+  status       ProgramStatus @default(draft)
+  createdAt    DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime      @default(now()) @map("updated_at") @db.Timestamptz(6)
+
+  program Program? @relation(fields: [programId], references: [id], onDelete: SetNull)
+
+  @@index([status])
+  @@index([programId])
+  @@map("student_projects")
 }

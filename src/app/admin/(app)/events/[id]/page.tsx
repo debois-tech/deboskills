@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { AdminTitle, Notice, adminButtonQuiet } from "@/components/admin/ui";
+import { AdminTitle, Notice, adminButtonQuiet, DangerZone } from "@/components/admin/ui";
 import { EventForm } from "@/components/admin/EventForm";
 import { ACCESS, requireRole } from "@/lib/admin/auth";
 import { listMediaForPicker } from "@/lib/admin/media-query";
@@ -29,15 +29,7 @@ export default async function EditEventPage({ params, searchParams }: { params: 
       {saved && <Notice kind="ok">Saved. Changes are live on the website for published events.</Notice>}
       {error && <Notice kind="error">{error}</Notice>}
       <EventForm key={`${event.id}-${saved ?? ""}`} event={event} media={media} />
-      <section aria-labelledby="danger" className="mt-14 max-w-4xl border-t-2 border-error pt-6">
-        <h2 id="danger" className="text-xl font-extrabold text-error">Delete this event</h2>
-        <p className="mt-2 max-w-2xl text-muted">This removes the event, its speakers, resources and FAQs. Registrations already received keep their record and the event title. To hide it without deleting, set its status to Archived instead.</p>
-        <form action={deleteEvent} className="mt-4">
-          <input type="hidden" name="id" value={event.id} />
-          <label className="flex min-h-11 items-center gap-3 text-sm font-semibold"><input type="checkbox" required className="size-5 accent-[var(--brand)]" />I understand this cannot be undone</label>
-          <button type="submit" className="mt-3 inline-flex min-h-11 items-center justify-center rounded-full border-2 border-error px-5 py-2 font-semibold text-error hover:bg-[var(--error-bg)]">Delete event</button>
-        </form>
-      </section>
+      <DangerZone title="Delete this event" button="Delete event" action={deleteEvent} id={event.id}>This removes the event, its speakers, resources and FAQs. Registrations already received keep their record and the event title. To hide it without deleting, set its status to Archived instead.</DangerZone>
       <div className="h-20" />
     </>
   );

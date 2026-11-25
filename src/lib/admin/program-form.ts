@@ -20,7 +20,7 @@ export type ProgramErrors = Partial<Record<string, string>>;
 export const slugify = (s: string) => s.toLowerCase().normalize("NFKD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 80);
 
 /** One item per non-blank line, trimmed, capped. */
-export const lines = (s: string, max = 40) => s.split(/\r?\n/).map((l) => l.trim().slice(0, 200)).filter(Boolean).slice(0, max);
+export const lines = (s: string, max = 40) => [...new Set(s.split(/\r?\n/).map((l) => l.trim().slice(0, 200)).filter(Boolean))].slice(0, max);
 
 type Rows = Record<string, string>[];
 /** Reads repeated fields named `prefix[0][key]`, `prefix[1][key]`... into rows, in index order. Removed rows leave harmless gaps. */

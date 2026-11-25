@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { AdminTitle, Notice, Pill, TableWrap, adminButton, adminButtonQuiet, dateTime, td, th } from "@/components/admin/ui";
+import { AdminTitle, Notice, Pill, TableWrap, adminButton, adminButtonQuiet, dateTime, td, th, StatusToggle, EmptyState } from "@/components/admin/ui";
 import { ACCESS, can, requireRole } from "@/lib/admin/auth";
 import { serverClient } from "@/lib/supabase/server";
 import { setProgramStatus } from "../actions";
@@ -22,7 +22,7 @@ export default async function ProgramsAdminPage({ searchParams }: { searchParams
       {deleted && <Notice kind="ok">Program deleted.</Notice>}
       {error && <Notice kind="error">{error}</Notice>}
       {rows.length === 0 ? (
-        <p className="max-w-xl border-t-2 border-ink pt-6 text-lg text-muted">No programs yet.{canWrite ? " Create the first one to put it on the website." : ""}</p>
+        <EmptyState>No programs yet.{canWrite ? " Create the first one to put it on the website." : ""}</EmptyState>
       ) : (
         <TableWrap label="Programs">
           <table className="w-full min-w-[720px] text-[15px]">
@@ -38,11 +38,7 @@ export default async function ProgramsAdminPage({ searchParams }: { searchParams
                     <div className="flex flex-wrap gap-2">
                       {canWrite && <Link href={`/admin/programs/${p.id}`} className={adminButtonQuiet}>Edit</Link>}
                       {canPublish && (
-                        <form action={setProgramStatus}>
-                          <input type="hidden" name="id" value={p.id} />
-                          <input type="hidden" name="status" value={p.status === "published" ? "draft" : "published"} />
-                          <button type="submit" className={adminButtonQuiet}>{p.status === "published" ? "Unpublish" : "Publish"}</button>
-                        </form>
+                        <StatusToggle action={setProgramStatus} id={p.id} published={p.status === "published"} />
                       )}
                     </div>
                   </td>

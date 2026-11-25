@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { AdminTitle, Notice, Pill, TableWrap, adminButton, adminButtonQuiet, dateTime, td, th } from "@/components/admin/ui";
+import { AdminTitle, Notice, Pill, TableWrap, adminButton, adminButtonQuiet, dateTime, td, th, StatusToggle, EmptyState } from "@/components/admin/ui";
 import { ACCESS, requireRole } from "@/lib/admin/auth";
 import { serverClient } from "@/lib/supabase/server";
 import { setCertificationStatus } from "../catalog-actions";
@@ -19,7 +19,7 @@ export default async function CertificationsAdminPage({ searchParams }: { search
         actions={<Link href="/admin/certifications/new" className={adminButton}>New certification</Link>} />
       {saved && <Notice kind="ok">Saved.</Notice>}
       {error && <Notice kind="error">{error}</Notice>}
-      {rows.length === 0 ? <p className="max-w-xl border-t-2 border-ink pt-6 text-lg text-muted">No certifications yet. Add a provider first, then the certification.</p> : (
+      {rows.length === 0 ? <EmptyState>No certifications yet. Add a provider first, then the certification.</EmptyState> : (
         <TableWrap label="Certifications">
           <table className="w-full min-w-[760px] text-[15px]">
             <thead><tr><th className={th}>Certification</th><th className={th}>Provider</th><th className={th}>Status</th><th className={th}>Last changed</th><th className={th}><span className="sr-only">Actions</span></th></tr></thead>
@@ -33,10 +33,7 @@ export default async function CertificationsAdminPage({ searchParams }: { search
                   <td className={`${td} whitespace-nowrap`}>
                     <div className="flex flex-wrap gap-2">
                       <Link href={`/admin/certifications/${c.id}`} className={adminButtonQuiet}>Edit<span className="sr-only"> {c.name}</span></Link>
-                      <form action={setCertificationStatus}>
-                        <input type="hidden" name="id" value={c.id} /><input type="hidden" name="status" value={c.status === "published" ? "draft" : "published"} />
-                        <button type="submit" className={adminButtonQuiet}>{c.status === "published" ? "Unpublish" : "Publish"}<span className="sr-only"> {c.name}</span></button>
-                      </form>
+                      <StatusToggle action={setCertificationStatus} id={c.id} published={c.status === "published"} label={c.name} />
                     </div>
                   </td>
                 </tr>

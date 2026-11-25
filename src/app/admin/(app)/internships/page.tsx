@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { AdminTitle, Notice, Pill, TableWrap, adminButton, adminButtonQuiet, dateTime, td, th } from "@/components/admin/ui";
+import { AdminTitle, Notice, Pill, TableWrap, adminButton, adminButtonQuiet, dateTime, td, th, StatusToggle, EmptyState } from "@/components/admin/ui";
 import { ACCESS, requireRole } from "@/lib/admin/auth";
 import { INTERNSHIP_PHASE_LABEL, type InternshipPhase } from "@/lib/data/types";
 import { formatDate } from "@/lib/format";
@@ -19,7 +19,7 @@ export default async function InternshipsAdminPage({ searchParams }: { searchPar
       <AdminTitle title="Internships" lead="Only Published internships appear on the website; only ones in the Applications open phase take applications." actions={<Link href="/admin/internships/new" className={adminButton}>New internship</Link>} />
       {saved && <Notice kind="ok">Saved.</Notice>}
       {error && <Notice kind="error">{error}</Notice>}
-      {rows.length === 0 ? <p className="max-w-xl border-t-2 border-ink pt-6 text-lg text-muted">No internships yet.</p> : (
+      {rows.length === 0 ? <EmptyState>No internships yet.</EmptyState> : (
         <TableWrap label="Internships">
           <table className="w-full min-w-[820px] text-[15px]">
             <thead><tr><th className={th}>Internship</th><th className={th}>Status</th><th className={th}>Phase</th><th className={th}>Deadline</th><th className={th}>Last changed</th><th className={th}><span className="sr-only">Actions</span></th></tr></thead>
@@ -34,8 +34,7 @@ export default async function InternshipsAdminPage({ searchParams }: { searchPar
                   <td className={`${td} whitespace-nowrap`}>
                     <div className="flex flex-wrap gap-2">
                       <Link href={`/admin/internships/${r.id}`} className={adminButtonQuiet}>Edit<span className="sr-only"> {r.title}</span></Link>
-                      <form action={setInternshipStatus}><input type="hidden" name="id" value={r.id} /><input type="hidden" name="status" value={r.status === "published" ? "draft" : "published"} />
-                        <button type="submit" className={adminButtonQuiet}>{r.status === "published" ? "Unpublish" : "Publish"}<span className="sr-only"> {r.title}</span></button></form>
+                      <StatusToggle action={setInternshipStatus} id={r.id} published={r.status === "published"} label={r.title} />
                     </div>
                   </td>
                 </tr>

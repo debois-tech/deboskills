@@ -179,3 +179,78 @@ export function parseEventForm(fd: FormData): { value: EventInput; errors: Progr
     },
   };
 }
+
+// ---------- mentors ----------
+export type MentorInput = {
+  name: string; designation: string; bio: string; expertise: string[]; experience: string; linkedinUrl: string; photo: string;
+  isFeatured: boolean; status: ProgramStatus; programIds: string[];
+};
+
+export function parseMentorForm(fd: FormData): { value: MentorInput; errors: ProgramErrors } {
+  const errors: ProgramErrors = {};
+  const name = text(fd, "name", 100);
+  if (!name) errors.name = "Enter the mentor's name.";
+  const linkedinUrl = httpUrl(text(fd, "linkedinUrl", 300));
+  if (linkedinUrl === null) errors.linkedinUrl = "Enter a full web address starting with https://.";
+  // Checkbox values from the program list; anything that is not a uuid is dropped, and each program counts once.
+  const programIds = [...new Set(fd.getAll("programIds").filter((v): v is string => typeof v === "string" && isUuid(v)))].slice(0, 200);
+  return {
+    errors,
+    value: {
+      name, designation: text(fd, "designation", 160), bio: text(fd, "bio", 4000), expertise: lines(text(fd, "expertise", 2000)), experience: text(fd, "experience", 2000),
+      linkedinUrl: linkedinUrl ?? "", photo: text(fd, "photo", 80), isFeatured: checked(fd, "isFeatured"), status: pick(PROGRAM_STATUSES, text(fd, "status", 20)) ?? "draft", programIds,
+    },
+  };
+}
+
+// ---------- student stories (the `testimonials` table) ----------
+export type StoryInput = {
+  studentName: string; photo: string; quote: string; videoUrl: string; achievement: string;
+  programId: string | null; batchId: string | null; isFeatured: boolean; status: ProgramStatus;
+};
+
+export function parseStoryForm(fd: FormData): { value: StoryInput; errors: ProgramErrors } {
+  const errors: ProgramErrors = {};
+  const studentName = text(fd, "studentName", 100);
+  if (!studentName) errors.studentName = "Enter the student's name.";
+  const videoUrl = httpUrl(text(fd, "videoUrl", 300));
+  if (videoUrl === null) errors.videoUrl = "Enter a full web address starting with https://.";
+  const quote = text(fd, "quote", 2000);
+  const status = pick(PROGRAM_STATUSES, text(fd, "status", 20)) ?? "draft";
+  if (status === "published" && !quote && !videoUrl) errors.quote = "A published story needs a written quote or a video link.";
+  const programRaw = text(fd, "programId", 40), batchRaw = text(fd, "batchId", 40);
+  if (programRaw && !isUuid(programRaw)) errors.programId = "Choose a program from the list.";
+  if (batchRaw && !isUuid(batchRaw)) errors.batchId = "Choose a batch from the list.";
+  if (batchRaw && !programRaw) errors.batchId = "Choose the program first: a batch belongs to a program.";
+  return {
+    errors,
+    value: {
+      studentName, photo: text(fd, "photo", 80), quote, videoUrl: videoUrl ?? "", achievement: text(fd, "achievement", 500),
+      programId: isUuid(programRaw) ? programRaw : null, batchId: isUuid(batchRaw) ? batchRaw : null, isFeatured: checked(fd, "isFeatured"), status,
+    },
+  };
+}
+
+// ---------- student projects ----------
+export type ProjectInput = {
+  title: string; team: string; description: string; technologies: string[]; image: string; repoUrl: string; liveUrl: string;
+  programId: string | null; isFeatured: boolean; status: ProgramStatus;
+};
+
+export function parseProjectForm(fd: FormData): { value: ProjectInput; errors: ProgramErrors } {
+  const errors: ProgramErrors = {};
+  const title = text(fd, "title", 120);
+  if (!title) errors.title = "Enter the project title.";
+  const repoUrl = httpUrl(text(fd, "repoUrl", 300)), liveUrl = httpUrl(text(fd, "liveUrl", 300));
+  if (repoUrl === null) errors.repoUrl = "Enter a full web address starting with https://.";
+  if (liveUrl === null) errors.liveUrl = "Enter a full web address starting with https://.";
+  const programRaw = text(fd, "programId", 40);
+  if (programRaw && !isUuid(programRaw)) errors.programId = "Choose a program from the list.";
+  return {
+    errors,
+    value: {
+      title, team: text(fd, "team", 160), description: text(fd, "description", 4000), technologies: lines(text(fd, "technologies", 2000)), image: text(fd, "image", 80),
+      repoUrl: repoUrl ?? "", liveUrl: liveUrl ?? "", programId: isUuid(programRaw) ? programRaw : null, isFeatured: checked(fd, "isFeatured"), status: pick(PROGRAM_STATUSES, text(fd, "status", 20)) ?? "draft",
+    },
+  };
+}

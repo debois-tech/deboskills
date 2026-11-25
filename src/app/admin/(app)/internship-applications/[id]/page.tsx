@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { APPLICATION_STATUS_LABEL, AdminTitle, Notice, adminButton, adminButtonQuiet, adminField, adminLabel, dateTime } from "@/components/admin/ui";
+import { APPLICATION_STATUS_LABEL, AdminTitle, Notice, adminButton, adminButtonQuiet, adminField, adminLabel, dateTime, DangerZone } from "@/components/admin/ui";
 import { ACCESS, LEAD_OWNER_ROLES, requireRole, ROLE_LABEL } from "@/lib/admin/auth";
 import { APPLICATION_STATUS_VALUES } from "@/lib/admin/applications-query";
 import { isUuid } from "@/lib/ids";
@@ -75,15 +75,7 @@ export default async function InternshipApplicationPage({ params, searchParams }
               <div className="sm:col-span-2"><button type="submit" className={adminButton}>Save</button></div>
             </form>
           </section>
-          <section aria-labelledby="danger" className="border-t-2 border-error pt-6">
-            <h2 id="danger" className="text-xl font-extrabold text-error">Delete this application</h2>
-            <p className="mt-2 max-w-xl text-muted">Removes the application and its resume file, for example after a privacy request. It cannot be undone.</p>
-            <form action={deleteInternshipApplication} className="mt-4">
-              <input type="hidden" name="id" value={a.id} />
-              <label className="flex min-h-11 items-center gap-3 text-sm font-semibold"><input type="checkbox" required className="size-5 accent-[var(--brand)]" />I understand this cannot be undone</label>
-              <button type="submit" className="mt-3 inline-flex min-h-11 items-center justify-center rounded-full border-2 border-error px-5 py-2 font-semibold text-error hover:bg-[var(--error-bg)]">Delete application</button>
-            </form>
-          </section>
+          <DangerZone title="Delete this application" button="Delete application" action={deleteInternshipApplication} id={a.id} className="">Removes the application and its resume file, for example after a privacy request. It cannot be undone.</DangerZone>
         </div>
       </div>
       <div className="h-16" />

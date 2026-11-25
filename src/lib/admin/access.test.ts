@@ -14,7 +14,7 @@ const sorted = (r: readonly string[]) => [...r].sort();
 
 describe("ACCESS (TypeScript) matches the SQL role helpers (database)", () => {
   it("content roles", () => {
-    for (const key of ["programsWrite", "programsPublish", "categories", "batches", "providers", "certifications", "faqs", "internships"] as const)
+    for (const key of ["programsWrite", "programsPublish", "categories", "batches", "providers", "certifications", "faqs", "internships", "mentors", "stories", "studentProjects"] as const)
       expect(sorted(ACCESS[key]), key).toEqual(sqlRoles("can_edit_content"));
   });
   it("media roles", () => expect(sorted(ACCESS.media)).toEqual(sqlRoles("can_use_media")));

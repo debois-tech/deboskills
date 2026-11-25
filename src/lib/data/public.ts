@@ -1,10 +1,10 @@
 import "server-only";
 import { formatDate } from "@/lib/format";
 import { publicClient } from "@/lib/supabase/public";
-import { CERTIFICATION_SELECT, EVENT_SELECT, INTERNSHIP_SELECT, PROGRAM_SELECT, rowToCertification, rowToEvent, rowToInternship, rowToProgram } from "./map";
+import { CERTIFICATION_SELECT, EVENT_SELECT, INTERNSHIP_SELECT, MENTOR_SELECT, PROGRAM_SELECT, PROJECT_SELECT, STORY_SELECT, rowToCertification, rowToEvent, rowToInternship, rowToMentor, rowToProgram, rowToProject, rowToStory } from "./map";
 import { SAMPLE, supabaseConfigured } from "./mode";
 import { SAMPLE_FAQS, SAMPLE_PROGRAMS } from "./sample";
-import { batchIsOpen, internshipIsOpen, type Certification, type Internship, type SiteEvent, type DeliveryMode, type Faq, type Program, type ProgramOption, type SkillLevel } from "./types";
+import { batchIsOpen, internshipIsOpen, type Certification, type Internship, type Mentor, type SiteEvent, type Story, type StudentProject, type DeliveryMode, type Faq, type Program, type ProgramOption, type SkillLevel } from "./types";
 
 /**
  * Public reads. Sample mode returns labelled fixtures (programs and FAQs only); with no Supabase config it returns nothing (pages show honest
@@ -121,4 +121,34 @@ export async function getPublishedEvent(slug: string): Promise<SiteEvent | null>
   const { data, error } = await publicClient().from("events").select(EVENT_SELECT).eq("status", "published").eq("slug", slug).maybeSingle();
   if (error) { console.error("getPublishedEvent", error.message); return null; }
   return data ? rowToEvent(data) : null;
+}
+
+// ---------- mentors, student stories, student projects ----------
+// Featured first, then newest (stories, projects) or by name (mentors). Row Level Security hides drafts and archived rows from the anonymous client.
+
+export async function getPublishedMentors(): Promise<Mentor[]> {
+  if (!live()) return [];
+  const { data, error } = await publicClient().from("mentors").select(MENTOR_SELECT).eq("status", "published").order("name");
+  if (error) { console.error("getPublishedMentors", error.message); return []; }
+  return (data ?? []).map(rowToMentor).sort((a, b) => Number(b.isFeatured) - Number(a.isFeatured));
+}
+
+export async function getPublishedStories(): Promise<Story[]> {
+  if (!live()) return [];
+  const { data, error } = await publicClient().from("testimonials").select(STORY_SELECT).eq("status", "published").order("created_at", { ascending: false });
+  if (error) { console.error("getPublishedStories", error.message); return []; }
+  return (data ?? []).map(rowToStory).sort((a, b) => Number(b.isFeatured) - Number(a.isFeatured));
+}
+
+export async function getPublishedProjects(): Promise<StudentProject[]> {
+  if (!live()) return [];
+  const { data, error } = await publicClient().from("student_projects").select(PROJECT_SELECT).eq("status", "published").order("created_at", { ascending: false });
+  if (error) { console.error("getPublishedProjects", error.message); return []; }
+  return (data ?? []).map(rowToProject).sort((a, b) => Number(b.isFeatured) - Number(a.isFeatured));
+}
+
+/** The mentors and stories shown on a program page, picked from the same lists by the program's slug. */
+export async function getProgramPeople(slug: string): Promise<{ mentors: Mentor[]; stories: Story[] }> {
+  const [mentors, stories] = await Promise.all([getPublishedMentors(), getPublishedStories()]);
+  return { mentors: mentors.filter((m) => m.programs.some((p) => p.slug === slug)), stories: stories.filter((s) => s.program?.slug === slug) };
 }

@@ -23,12 +23,14 @@ export type Entity = {
   table: string;
   /** Singular lower-case noun used in messages and as the activity prefix and entity name, e.g. "internship". */
   noun: string;
+  /** Plural for the "no permission to create" message when "noun + s" is wrong ("stories"). */
+  plural?: string;
   /** Admin list path, e.g. "/admin/internships". The edit page is `${base}/${id}`. */
   base: string;
   /** Who may do this (an ACCESS entry). */
   access: readonly Role[];
   /** Column holding the display name, used in the delete log ("title" or "name"). */
-  labelCol: "title" | "name";
+  labelCol: "title" | "name" | "student_name";
   /** Notice key after a delete. Programs show their own "deleted" notice; the rest reuse "saved". */
   deleteNotice?: "saved" | "deleted";
 };
@@ -59,9 +61,10 @@ export async function saveEntity(cfg: Entity, fd: FormData, prepare: (fd: FormDa
   const saved = await (await serverClient()).rpc(p.rpc, { p_id: id, p: { is_new: !rawId, ...p.payload } });
   if (saved.error) {
     const { code, message } = saved.error;
-    if (code === "23505") return { error: FIX, errors: { slug: `Another ${cfg.noun} already uses that web address.` } };
+    // Only records with a web address can clash on it; for the rest (a mentor's program links raced by two saves) fall through to the generic message.
+    if (code === "23505" && "slug" in (p.payload.row as object)) return { error: FIX, errors: { slug: `Another ${cfg.noun} already uses that web address.` } };
     if (code === "23514" && p.checkErrors) return { error: FIX, errors: p.checkErrors };
-    if (code === "42501") return { error: rawId ? `That ${cfg.noun} was not found (it may have been deleted in another tab), or you do not have permission to change it.` : `You do not have permission to create ${cfg.noun}s.` };
+    if (code === "42501") return { error: rawId ? `That ${cfg.noun} was not found (it may have been deleted in another tab), or you do not have permission to change it.` : `You do not have permission to create ${cfg.plural ?? `${cfg.noun}s`}.` };
     return { error: `The ${cfg.noun} could not be saved: ${message}` };
   }
   await logActivity(admin, `${cfg.noun}.${rawId ? "update" : "create"}`, cfg.noun, id, p.summary);

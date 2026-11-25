@@ -4,6 +4,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { FAQAccordion } from "@/components/FAQAccordion";
 import { InView } from "@/components/InView";
+import { MentorCard, StoryCard } from "@/components/PeopleCards";
 import { BatchList, CurriculumAccordion, ProgramSnapshot } from "@/components/ProgramParts";
 import { rhythm, type RhythmItem } from "@/components/rhythm";
 import { StickySubnav } from "@/components/StickySubnav";
@@ -12,7 +13,7 @@ import { Badge, Breadcrumb, ButtonLink, PageHero, Section, SectionHeader, Tag } 
 import { CERT_ISSUER_NOTE } from "@/content/pages";
 import { SITE, whatsappHref } from "@/content/site";
 import { mediaUrl } from "@/lib/admin/media";
-import { getPublishedProgram } from "@/lib/data/public";
+import { getProgramPeople, getPublishedProgram } from "@/lib/data/public";
 import { CERT_RELATIONSHIP_LABEL } from "@/lib/data/types";
 import { formatDate, paragraphs, priceOf } from "@/lib/format";
 import { pageMeta } from "@/lib/seo";
@@ -29,7 +30,8 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
 }
 
 export default async function ProgramPage({ params }: Params) {
-  const p = await getPublishedProgram((await params).slug);
+  const { slug } = await params;
+  const [p, { mentors, stories }] = await Promise.all([getPublishedProgram(slug), getProgramPeople(slug)]);
   if (!p) notFound();
 
   const applyHref = `/apply?program=${encodeURIComponent(p.slug)}`;
@@ -144,6 +146,24 @@ export default async function ProgramPage({ params }: Params) {
             {p.registrationDeadline && <div><dt className="font-semibold">Register by</dt><dd className="mt-1 text-muted">{formatDate(p.registrationDeadline)}</dd></div>}
           </dl>
         )}
+      </Section>
+    ),
+  });
+  if (mentors.length) items.push({
+    key: "mentors", label: "Mentors",
+    render: (theme) => (
+      <Section key="mentors" id="mentors" theme={theme} labelledBy="mentors-title">
+        <SectionHeader id="mentors-title" title="Your mentors." />
+        <ul className="grid items-stretch gap-6 md:grid-cols-2">{mentors.map((m) => <li key={m.id} className="flex flex-col [&>*]:flex-1"><MentorCard mentor={m} /></li>)}</ul>
+      </Section>
+    ),
+  });
+  if (stories.length) items.push({
+    key: "stories", label: "Student stories",
+    render: (theme) => (
+      <Section key="stories" id="stories" theme={theme} labelledBy="stories-title">
+        <SectionHeader id="stories-title" title="Student stories." lead="What students say about this program." />
+        <ul className="grid items-stretch gap-6 md:grid-cols-2">{stories.map((s) => <li key={s.id} className="flex flex-col [&>*]:flex-1"><StoryCard story={s} /></li>)}</ul>
       </Section>
     ),
   });

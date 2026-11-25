@@ -5,7 +5,7 @@ import { expect, test, type Page } from "@playwright/test";
  * The enforced contract (see docs/THEME.md section 13). Run against a production server with sample data:
  *   npm run build && SAMPLE_DATA=1 npm start -- -p 3100   (then)   npx playwright test
  */
-const ROUTES = ["/", "/programs", "/programs/sample-ai-ml", "/programs/sample-multi-cloud", "/certifications", "/internships", "/events", "/about", "/apply", "/contact", "/faqs", "/privacy-policy", "/terms", "/no-such-page", "/admin/login"];
+const ROUTES = ["/", "/programs", "/programs/sample-ai-ml", "/programs/sample-multi-cloud", "/certifications", "/internships", "/events", "/stories", "/projects", "/mentors", "/about", "/apply", "/contact", "/faqs", "/privacy-policy", "/terms", "/no-such-page", "/admin/login"];
 
 for (const route of ROUTES) {
   test(`a11y + no horizontal scroll at 320px: ${route}`, async ({ page }) => {
@@ -37,7 +37,7 @@ test("home section rhythm: black hero, alternating black/white, last section whi
 });
 
 test("inner pages end white so the footer shares the surface", async ({ page }) => {
-  for (const route of ["/programs", "/programs/sample-ai-ml", "/about", "/apply", "/contact", "/faqs", "/privacy-policy"]) {
+  for (const route of ["/programs", "/programs/sample-ai-ml", "/stories", "/projects", "/mentors", "/about", "/apply", "/contact", "/faqs", "/privacy-policy"]) {
     await page.goto(route);
     const t = await tone(page, "main > .hero, main > section");
     for (const x of t) expect(x.white || x.black, `${route}: grey section`).toBe(true);
@@ -272,4 +272,11 @@ test("internships and events show honest empty states and unknown ones are real 
   await expect(page.getByRole("heading", { name: "No events are published yet." })).toBeVisible();
   expect((await request.get("/internships/not-a-real-one")).status()).toBe(404);
   expect((await request.get("/events/not-a-real-one")).status()).toBe(404);
+});
+
+test("stories, projects and mentors show honest empty states", async ({ page }) => {
+  for (const [route, title] of [["/stories", "No stories are published yet."], ["/projects", "No projects are published yet."], ["/mentors", "No mentors are published yet."]] as const) {
+    await page.goto(route);
+    await expect(page.getByRole("heading", { name: title })).toBeVisible();
+  }
 });

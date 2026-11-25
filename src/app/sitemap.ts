@@ -4,7 +4,7 @@ import { getPublishedCertifications, getPublishedEvents, getPublishedInternships
 
 export const revalidate = 3600;
 
-const PATHS = ["/", "/programs", "/certifications", "/internships", "/events", "/about", "/faqs", "/contact", "/apply", "/privacy-policy", "/terms"];
+const PATHS = ["/", "/programs", "/certifications", "/internships", "/events", "/stories", "/projects", "/mentors", "/about", "/faqs", "/contact", "/apply", "/privacy-policy", "/terms"];
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const [programs, certifications, internships, events] = await Promise.all([getPublishedPrograms(), getPublishedCertifications(), getPublishedInternships(), getPublishedEvents()]);

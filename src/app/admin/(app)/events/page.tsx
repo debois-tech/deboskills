@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { AdminTitle, Notice, Pill, TableWrap, adminButton, adminButtonQuiet, td, th } from "@/components/admin/ui";
+import { AdminTitle, Notice, Pill, TableWrap, adminButton, adminButtonQuiet, td, th, StatusToggle, EmptyState } from "@/components/admin/ui";
 import { ACCESS, requireRole } from "@/lib/admin/auth";
 import { EVENT_PHASE_LABEL, EVENT_TYPE_LABEL, type EventPhase, type EventType } from "@/lib/data/types";
 import { formatDateTime } from "@/lib/format";
@@ -26,7 +26,7 @@ export default async function EventsAdminPage({ searchParams }: { searchParams: 
       <AdminTitle title="Events" lead="Only Published events appear on the website; people can register only while the state is Registration open." actions={<Link href="/admin/events/new" className={adminButton}>New event</Link>} />
       {saved && <Notice kind="ok">Saved.</Notice>}
       {error && <Notice kind="error">{error}</Notice>}
-      {rows.length === 0 ? <p className="max-w-xl border-t-2 border-ink pt-6 text-lg text-muted">No events yet.</p> : (
+      {rows.length === 0 ? <EmptyState>No events yet.</EmptyState> : (
         <TableWrap label="Events">
           <table className="w-full min-w-[920px] text-[15px]">
             <thead><tr><th className={th}>Event</th><th className={th}>When</th><th className={th}>Status</th><th className={th}>State</th><th className={th}>Seats</th><th className={th}><span className="sr-only">Actions</span></th></tr></thead>
@@ -41,8 +41,7 @@ export default async function EventsAdminPage({ searchParams }: { searchParams: 
                   <td className={`${td} whitespace-nowrap`}>
                     <div className="flex flex-wrap gap-2">
                       <Link href={`/admin/events/${r.id}`} className={adminButtonQuiet}>Edit<span className="sr-only"> {r.title}</span></Link>
-                      <form action={setEventState}><input type="hidden" name="id" value={r.id} /><input type="hidden" name="status" value={r.status === "published" ? "draft" : "published"} />
-                        <button type="submit" className={adminButtonQuiet}>{r.status === "published" ? "Unpublish" : "Publish"}<span className="sr-only"> {r.title}</span></button></form>
+                      <StatusToggle action={setEventState} id={r.id} published={r.status === "published"} label={r.title} />
                       {r.phase !== "completed" && (
                         <form action={setEventState}><input type="hidden" name="id" value={r.id} /><input type="hidden" name="phase" value={r.phase === "registration_open" ? "registration_closed" : "registration_open"} />
                           <button type="submit" className={adminButtonQuiet}>{r.phase === "registration_open" ? "Close" : "Open"} registration<span className="sr-only"> for {r.title}</span></button></form>

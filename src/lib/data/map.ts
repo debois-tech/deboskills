@@ -2,7 +2,7 @@ import { httpUrl } from "@/lib/url";
 import type {
   EventPhase, EventType, SiteEvent,
   Internship, InternshipPhase,
-  Batch, BatchStatus, Certification, CertRelationship, DeliveryMode, Faq, Module, Program, ProgramCertLink, ProgramStatus, Provider, SkillLevel,
+  Batch, BatchStatus, Certification, CertRelationship, DeliveryMode, Faq, Mentor, Module, Program, ProgramCertLink, ProgramRef, ProgramStatus, Provider, SkillLevel, Story, StudentProject,
 } from "./types";
 
 /** The nested select used everywhere a full program is read. */
@@ -109,5 +109,36 @@ export function rowToEvent(r: Row): SiteEvent {
     speakers: rows(r.event_speakers).sort(byPos).map((s) => ({ name: str(s.name), designation: str(s.designation), bio: str(s.bio) })),
     resources: rows(r.event_resources).sort(byPos).map((x) => ({ title: str(x.title), url: httpUrl(str(x.url)) ?? "" })).filter((x) => x.url),
     faqs: toFaqs(r.faqs, null),
+  };
+}
+
+// ---------- mentors, student stories, student projects ----------
+export const MENTOR_SELECT = "*, program_mentors(program_id, programs(slug, title))";
+export const STORY_SELECT = "*, programs(slug, title), batches(code)";
+export const PROJECT_SELECT = "*, programs(slug, title)";
+
+const programRef = (v: unknown) => { const p = one(v); return p && str(p.slug) ? { slug: str(p.slug), title: str(p.title) } : null; };
+
+export function rowToMentor(r: Row): Mentor {
+  return {
+    id: str(r.id), name: str(r.name), designation: str(r.designation), bio: str(r.bio), expertise: arr(r.expertise), experience: str(r.experience),
+    linkedinUrl: httpUrl(str(r.linkedin_url)) ?? "", photoPath: str(r.photo_path), isFeatured: r.is_featured === true, status: r.status as ProgramStatus,
+    programIds: rows(r.program_mentors).map((l) => str(l.program_id)).filter(Boolean),
+    programs: rows(r.program_mentors).map((l) => programRef(l.programs)).filter((p): p is ProgramRef => p !== null).sort((a, b) => a.title.localeCompare(b.title)),
+  };
+}
+
+export function rowToStory(r: Row): Story {
+  return {
+    id: str(r.id), studentName: str(r.student_name), photoPath: str(r.photo_path), quote: str(r.quote), videoUrl: httpUrl(str(r.video_url)) ?? "", achievement: str(r.achievement),
+    program: programRef(r.programs), batchCode: str(one(r.batches)?.code), isFeatured: r.is_featured === true, status: r.status as ProgramStatus,
+    programId: str(r.program_id), batchId: str(r.batch_id),
+  };
+}
+
+export function rowToProject(r: Row): StudentProject {
+  return {
+    id: str(r.id), title: str(r.title), team: str(r.team), description: str(r.description), technologies: arr(r.technologies), imagePath: str(r.image_path),
+    repoUrl: httpUrl(str(r.repo_url)) ?? "", liveUrl: httpUrl(str(r.live_url)) ?? "", program: programRef(r.programs), isFeatured: r.is_featured === true, status: r.status as ProgramStatus, programId: str(r.program_id),
   };
 }

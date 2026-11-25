@@ -477,6 +477,69 @@ CREATE TABLE "event_registrations" (
     CONSTRAINT "event_registrations_pkey" PRIMARY KEY ("id")
 );
 
+-- CreateTable
+CREATE TABLE "mentors" (
+    "id" UUID NOT NULL DEFAULT gen_random_uuid(),
+    "name" TEXT NOT NULL,
+    "designation" TEXT NOT NULL DEFAULT '',
+    "bio" TEXT NOT NULL DEFAULT '',
+    "expertise" TEXT[] DEFAULT ARRAY[]::TEXT[],
+    "experience" TEXT NOT NULL DEFAULT '',
+    "linkedin_url" TEXT NOT NULL DEFAULT '',
+    "photo_path" TEXT NOT NULL DEFAULT '',
+    "is_featured" BOOLEAN NOT NULL DEFAULT false,
+    "status" "program_status" NOT NULL DEFAULT 'draft',
+    "created_at" TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updated_at" TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT "mentors_pkey" PRIMARY KEY ("id")
+);
+
+-- CreateTable
+CREATE TABLE "program_mentors" (
+    "program_id" UUID NOT NULL,
+    "mentor_id" UUID NOT NULL,
+
+    CONSTRAINT "program_mentors_pkey" PRIMARY KEY ("program_id","mentor_id")
+);
+
+-- CreateTable
+CREATE TABLE "testimonials" (
+    "id" UUID NOT NULL DEFAULT gen_random_uuid(),
+    "student_name" TEXT NOT NULL,
+    "photo_path" TEXT NOT NULL DEFAULT '',
+    "quote" TEXT NOT NULL DEFAULT '',
+    "video_url" TEXT NOT NULL DEFAULT '',
+    "achievement" TEXT NOT NULL DEFAULT '',
+    "program_id" UUID,
+    "batch_id" UUID,
+    "is_featured" BOOLEAN NOT NULL DEFAULT false,
+    "status" "program_status" NOT NULL DEFAULT 'draft',
+    "created_at" TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updated_at" TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT "testimonials_pkey" PRIMARY KEY ("id")
+);
+
+-- CreateTable
+CREATE TABLE "student_projects" (
+    "id" UUID NOT NULL DEFAULT gen_random_uuid(),
+    "title" TEXT NOT NULL,
+    "team" TEXT NOT NULL DEFAULT '',
+    "description" TEXT NOT NULL DEFAULT '',
+    "technologies" TEXT[] DEFAULT ARRAY[]::TEXT[],
+    "image_path" TEXT NOT NULL DEFAULT '',
+    "repo_url" TEXT NOT NULL DEFAULT '',
+    "live_url" TEXT NOT NULL DEFAULT '',
+    "program_id" UUID,
+    "is_featured" BOOLEAN NOT NULL DEFAULT false,
+    "status" "program_status" NOT NULL DEFAULT 'draft',
+    "created_at" TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updated_at" TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT "student_projects_pkey" PRIMARY KEY ("id")
+);
+
 -- CreateIndex
 CREATE UNIQUE INDEX "program_categories_slug_key" ON "program_categories"("slug");
 
@@ -612,6 +675,24 @@ CREATE INDEX "event_registrations_event_id_created_at_idx" ON "event_registratio
 -- CreateIndex
 CREATE INDEX "event_registrations_created_at_idx" ON "event_registrations"("created_at");
 
+-- CreateIndex
+CREATE INDEX "mentors_status_idx" ON "mentors"("status");
+
+-- CreateIndex
+CREATE INDEX "program_mentors_mentor_id_idx" ON "program_mentors"("mentor_id");
+
+-- CreateIndex
+CREATE INDEX "testimonials_status_idx" ON "testimonials"("status");
+
+-- CreateIndex
+CREATE INDEX "testimonials_program_id_idx" ON "testimonials"("program_id");
+
+-- CreateIndex
+CREATE INDEX "student_projects_status_idx" ON "student_projects"("status");
+
+-- CreateIndex
+CREATE INDEX "student_projects_program_id_idx" ON "student_projects"("program_id");
+
 -- AddForeignKey
 ALTER TABLE "media_assets" ADD CONSTRAINT "media_assets_uploaded_by_fkey" FOREIGN KEY ("uploaded_by") REFERENCES "profiles"("id") ON DELETE SET NULL ON UPDATE CASCADE;
 
@@ -708,6 +789,21 @@ ALTER TABLE "event_resources" ADD CONSTRAINT "event_resources_event_id_fkey" FOR
 -- AddForeignKey
 ALTER TABLE "event_registrations" ADD CONSTRAINT "event_registrations_event_id_fkey" FOREIGN KEY ("event_id") REFERENCES "events"("id") ON DELETE SET NULL ON UPDATE CASCADE;
 
+-- AddForeignKey
+ALTER TABLE "program_mentors" ADD CONSTRAINT "program_mentors_program_id_fkey" FOREIGN KEY ("program_id") REFERENCES "programs"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "program_mentors" ADD CONSTRAINT "program_mentors_mentor_id_fkey" FOREIGN KEY ("mentor_id") REFERENCES "mentors"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "testimonials" ADD CONSTRAINT "testimonials_program_id_fkey" FOREIGN KEY ("program_id") REFERENCES "programs"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "testimonials" ADD CONSTRAINT "testimonials_batch_id_fkey" FOREIGN KEY ("batch_id") REFERENCES "batches"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "student_projects" ADD CONSTRAINT "student_projects_program_id_fkey" FOREIGN KEY ("program_id") REFERENCES "programs"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+
 -- =====================================================================================================================
 -- Hand-written part of the schema: everything Prisma cannot express. `npm run migrate:new` copies this whole file
 -- into each new migration after the generated CREATE/ALTER statements, and `npm run schema:sql` appends it to the reference schema.sql.
@@ -756,6 +852,12 @@ drop trigger if exists applications_updated_at on public.applications;
 create trigger applications_updated_at before update on public.applications for each row execute function public.set_updated_at();
 drop trigger if exists leads_updated_at on public.leads;
 create trigger leads_updated_at before update on public.leads for each row execute function public.set_updated_at();
+drop trigger if exists mentors_updated_at on public.mentors;
+create trigger mentors_updated_at before update on public.mentors for each row execute function public.set_updated_at();
+drop trigger if exists testimonials_updated_at on public.testimonials;
+create trigger testimonials_updated_at before update on public.testimonials for each row execute function public.set_updated_at();
+drop trigger if exists student_projects_updated_at on public.student_projects;
+create trigger student_projects_updated_at before update on public.student_projects for each row execute function public.set_updated_at();
 
 -- ---------- 3. Current admin role (SECURITY DEFINER so policies on profiles cannot recurse) ----------
 -- Roles: super_admin, content_manager, admissions_manager, counsellor, event_manager. NULL = not an active admin.
@@ -783,7 +885,8 @@ grant usage on schema public to anon, authenticated, service_role;
 revoke all on all tables in schema public from anon;
 alter default privileges in schema public revoke all on tables from anon;
 grant select on public.programs, public.program_modules, public.batches, public.faqs, public.program_categories,
-  public.certification_providers, public.certifications, public.program_certifications, public.internships, public.events, public.event_speakers, public.event_resources to anon;
+  public.certification_providers, public.certifications, public.program_certifications, public.internships, public.events, public.event_speakers, public.event_resources,
+  public.mentors, public.program_mentors, public.testimonials, public.student_projects to anon;
 grant select, insert, update, delete on all tables in schema public to authenticated;
 grant all on all tables in schema public to service_role;
 -- Prisma's migration history is not app data. Supabase's default grants would let any signed-in user read and rewrite it; take them back
@@ -1197,6 +1300,80 @@ end $$;
 revoke all on function public.submit_event_registration(jsonb) from public, anon, authenticated;
 grant execute on function public.submit_event_registration(jsonb) to service_role;
 
+-- ---------- 5f. Mentors, student stories, student projects (Stage 3) ----------
+-- The public sees published rows; every active admin can read all. Content staff (and Super Admin) manage them, as the Final PRD assigns
+-- these modules to the content role. None of these tables holds anything private (no email, no phone).
+drop policy if exists mentors_read on public.mentors;
+create policy mentors_read on public.mentors for select to anon, authenticated using (status = 'published' or public.is_staff());
+drop policy if exists mentors_write on public.mentors;
+create policy mentors_write on public.mentors for all to authenticated using (public.can_edit_content()) with check (public.can_edit_content());
+drop policy if exists testimonials_read on public.testimonials;
+create policy testimonials_read on public.testimonials for select to anon, authenticated using (status = 'published' or public.is_staff());
+drop policy if exists testimonials_write on public.testimonials;
+create policy testimonials_write on public.testimonials for all to authenticated using (public.can_edit_content()) with check (public.can_edit_content());
+drop policy if exists student_projects_read on public.student_projects;
+create policy student_projects_read on public.student_projects for select to anon, authenticated using (status = 'published' or public.is_staff());
+drop policy if exists student_projects_write on public.student_projects;
+create policy student_projects_write on public.student_projects for all to authenticated using (public.can_edit_content()) with check (public.can_edit_content());
+-- A mentor-to-program link is visible only when both ends are (each subquery is itself filtered by that table's read policy).
+drop policy if exists program_mentors_read on public.program_mentors;
+create policy program_mentors_read on public.program_mentors for select to anon, authenticated
+  using (exists (select 1 from public.mentors m where m.id = mentor_id) and exists (select 1 from public.programs p where p.id = program_id));
+drop policy if exists program_mentors_write on public.program_mentors;
+create policy program_mentors_write on public.program_mentors for all to authenticated using (public.can_edit_content()) with check (public.can_edit_content());
+
+-- Links are web addresses only, and a published story needs something to show. New tables, so these are validated from the start.
+do $$ begin
+  if not exists (select 1 from pg_constraint where conname = 'mentors_linkedin_http') then
+    alter table public.mentors add constraint mentors_linkedin_http check (linkedin_url = '' or linkedin_url ~* '^https?://');
+  end if;
+  if not exists (select 1 from pg_constraint where conname = 'testimonials_video_http') then
+    alter table public.testimonials add constraint testimonials_video_http check (video_url = '' or video_url ~* '^https?://');
+  end if;
+  if not exists (select 1 from pg_constraint where conname = 'testimonials_published_content') then
+    alter table public.testimonials add constraint testimonials_published_content check (status <> 'published' or quote <> '' or video_url <> '');
+  end if;
+  if not exists (select 1 from pg_constraint where conname = 'student_projects_urls_http') then
+    alter table public.student_projects add constraint student_projects_urls_http check ((repo_url = '' or repo_url ~* '^https?://') and (live_url = '' or live_url ~* '^https?://'));
+  end if;
+end $$;
+
+-- A mentor and the programs they teach, atomically. p = { is_new, row: {...columns}, programs: [program uuid, ...] }.
+create or replace function public.save_mentor_children(p_id uuid, p jsonb) returns void language plpgsql as $$
+begin
+  delete from public.program_mentors where mentor_id = p_id;
+  insert into public.program_mentors (program_id, mentor_id)
+  select distinct (t.v #>> '{}')::uuid, p_id from jsonb_array_elements(coalesce(p -> 'programs', '[]'::jsonb)) as t(v);
+end $$;
+revoke all on function public.save_mentor_children(uuid, jsonb) from public, anon;
+grant execute on function public.save_mentor_children(uuid, jsonb) to authenticated, service_role;
+
+create or replace function public.save_mentor(p_id uuid, p jsonb) returns uuid language plpgsql as $$
+begin
+  perform public.upsert_row('mentors', p_id, p -> 'row', (p ->> 'is_new')::boolean);
+  perform public.save_mentor_children(p_id, p);
+  return p_id;
+end $$;
+revoke all on function public.save_mentor(uuid, jsonb) from public, anon;
+grant execute on function public.save_mentor(uuid, jsonb) to authenticated, service_role;
+
+-- Stories and projects have no child rows; these keep one call shape for every admin save. p = { is_new, row: {...columns} }.
+create or replace function public.save_testimonial(p_id uuid, p jsonb) returns uuid language plpgsql as $$
+begin
+  perform public.upsert_row('testimonials', p_id, p -> 'row', (p ->> 'is_new')::boolean);
+  return p_id;
+end $$;
+revoke all on function public.save_testimonial(uuid, jsonb) from public, anon;
+grant execute on function public.save_testimonial(uuid, jsonb) to authenticated, service_role;
+
+create or replace function public.save_student_project(p_id uuid, p jsonb) returns uuid language plpgsql as $$
+begin
+  perform public.upsert_row('student_projects', p_id, p -> 'row', (p ->> 'is_new')::boolean);
+  return p_id;
+end $$;
+revoke all on function public.save_student_project(uuid, jsonb) from public, anon;
+grant execute on function public.save_student_project(uuid, jsonb) to authenticated, service_role;
+
 -- ---------- 6. submit_lead(): the one door for public enquiries ----------
 -- Takes ONE jsonb payload so adding a field never changes the function signature (no overloads left behind).
 -- Atomic and race-free: one lead per phone_normalised; a repeat enquiry adds a lead_submissions row and refreshes the lead.
@@ -1290,7 +1467,7 @@ create or replace function public.upsert_row(p_table text, p_id uuid, p_row json
 declare
   cols text; bad text; n bigint;
 begin
-  if p_table not in ('programs', 'certifications', 'internships', 'events') then raise exception 'upsert_row: table not allowed' using errcode = '42501'; end if;
+  if p_table not in ('programs', 'certifications', 'internships', 'events', 'mentors', 'testimonials', 'student_projects') then raise exception 'upsert_row: table not allowed' using errcode = '42501'; end if;
   if p_is_new is null then raise exception 'upsert_row: is_new must be true or false'; end if;
   if jsonb_typeof(p_row) is distinct from 'object' then raise exception 'upsert_row: row must be a JSON object'; end if;
   select string_agg(k, ', ') into bad from jsonb_object_keys(p_row) k

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { httpUrl } from "@/lib/url";
-import { parseBatchForm, parseCertificationForm, parseInternshipForm, parseProviderForm } from "./catalog-forms";
+import { parseBatchForm, parseCertificationForm, parseInternshipForm, parseMentorForm, parseProjectForm, parseProviderForm, parseStoryForm } from "./catalog-forms";
 import { parseProgramForm } from "./program-form";
 
 const form = (entries: Record<string, string | string[]>) => {
@@ -105,5 +105,45 @@ describe("parseInternshipForm", () => {
     const { value, errors } = parseInternshipForm(form({ title: "X", responsibilities: ["a", "", "b"].join("\n"), applicationDeadline: "2027-02-30" }));
     expect(value.responsibilities).toEqual(["a", "b"]);
     expect(errors.applicationDeadline).toBeTruthy();
+  });
+});
+
+describe("parseMentorForm", () => {
+  it("needs a name, keeps expertise lines and drops bad or repeated program ids", () => {
+    expect(parseMentorForm(form({})).errors.name).toBeTruthy();
+    const { value, errors } = parseMentorForm(form({ name: "Asha", expertise: "Cloud\n\n Linux ", programIds: [ID, "x", ID, ID2], status: "published" }));
+    expect(errors).toEqual({});
+    expect(value.expertise).toEqual(["Cloud", "Linux"]);
+    expect(value.programIds).toEqual([ID, ID2]);
+  });
+  it("accepts a web profile link only", () => {
+    expect(parseMentorForm(form({ name: "A", linkedinUrl: "javascript:alert(1)" })).errors.linkedinUrl).toBeTruthy();
+    expect(parseMentorForm(form({ name: "A", linkedinUrl: "https://www.linkedin.com/in/a" })).errors).toEqual({});
+  });
+});
+
+describe("parseStoryForm", () => {
+  it("needs a student name; a published story needs a quote or a video; a draft does not", () => {
+    expect(parseStoryForm(form({})).errors.studentName).toBeTruthy();
+    expect(parseStoryForm(form({ studentName: "S", status: "published" })).errors.quote).toBeTruthy();
+    expect(parseStoryForm(form({ studentName: "S", status: "published", quote: "Great" })).errors).toEqual({});
+    expect(parseStoryForm(form({ studentName: "S", status: "published", videoUrl: "https://v.test/x" })).errors).toEqual({});
+    expect(parseStoryForm(form({ studentName: "S" })).errors).toEqual({});
+  });
+  it("rejects a non-web video link and a batch without its program", () => {
+    expect(parseStoryForm(form({ studentName: "S", videoUrl: "ftp://x" })).errors.videoUrl).toBeTruthy();
+    expect(parseStoryForm(form({ studentName: "S", batchId: ID })).errors.batchId).toBeTruthy();
+    expect(parseStoryForm(form({ studentName: "S", programId: ID, batchId: ID2 })).value).toMatchObject({ programId: ID, batchId: ID2 });
+  });
+});
+
+describe("parseProjectForm", () => {
+  it("needs a title and web links only", () => {
+    expect(parseProjectForm(form({})).errors.title).toBeTruthy();
+    const bad = parseProjectForm(form({ title: "P", repoUrl: "nope", liveUrl: "javascript:1" })).errors;
+    expect(bad.repoUrl && bad.liveUrl).toBeTruthy();
+    const ok = parseProjectForm(form({ title: "P", technologies: "Python\nDocker", repoUrl: "https://g.test/r", programId: "bad" }));
+    expect(ok.value.technologies).toEqual(["Python", "Docker"]);
+    expect(ok.errors.programId).toBeTruthy();
   });
 });

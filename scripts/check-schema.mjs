@@ -49,7 +49,7 @@ ok(true, "the appendix is re-runnable (every migration replays it)");
 const noRls = (await db.query(`select c.relname from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public' and c.relkind = 'r' and not c.relrowsecurity and c.relname <> '_prisma_migrations'`)).rows;
 ok(noRls.length === 0, `every public table (except Prisma's own, whose grants are revoked) has Row Level Security on${noRls.length ? ": " + noRls.map((r) => r.relname).join(", ") : ""}`);
 const anonGrants = (await db.query(`select distinct table_name from information_schema.role_table_grants where grantee = 'anon' and table_schema = 'public' order by 1`)).rows.map((r) => r.table_name).join();
-ok(anonGrants === "batches,certification_providers,certifications,event_resources,event_speakers,events,faqs,internships,program_categories,program_certifications,program_modules,programs", `anon can only touch the public catalogue tables (${anonGrants})`);
+ok(anonGrants === "batches,certification_providers,certifications,event_resources,event_speakers,events,faqs,internships,mentors,program_categories,program_certifications,program_mentors,program_modules,programs,student_projects,testimonials", `anon can only touch the public catalogue tables (${anonGrants})`);
 
 const as = async (role, sub = "") => { await db.exec(`reset role; select set_config('request.jwt.claim.sub', '${sub}', false); set role ${role};`); };
 const mk = async (email) => (await db.query(`insert into auth.users (email) values ('${email}') returning id`)).rows[0].id;
@@ -500,6 +500,74 @@ ok((await touches("delete from activity_logs")) === 0, "nobody can delete activi
   await rejects(() => db.query("select submit_event_registration($1::jsonb)", [JSON.stringify({ event_slug: "ev-past", name: "Z", email: "p@x.com", phone: "9000099999" })]), "an event whose date has passed takes no registrations even if still marked open", /closed/);
   await as("authenticated", ev);
   await rejects(() => db.query("select save_event($1::uuid, $2::jsonb)", [randomUUID(), JSON.stringify({ is_new: true, row: { slug: "ev-js", title: "ev-js" }, resources: [{ title: "x", url: "javascript:alert(1)" }] })]), "an event resource link must be a web address", "23514");
+}
+
+// ---- mentors, student stories, student projects (Stage 3) ----
+{
+  const { randomUUID } = await import("node:crypto");
+  const n = async (q, params = []) => (await db.query(q, params)).rows[0].n;
+  const save = (fn, id, row, extra = {}, isNew = true) => db.query(`select ${fn}($1::uuid, $2::jsonb)`, [id, JSON.stringify({ is_new: isNew, row, ...extra })]);
+  const draftProg = (await db.query("select id from programs where slug = 'draft'")).rows[0].id;
+
+  await as("authenticated", cm);
+  const m1 = randomUUID(), m2 = randomUUID(), m3 = randomUUID();
+  await save("save_mentor", m1, { name: "Mentor Pub", status: "published", expertise: ["Cloud", "Linux"], linkedin_url: "https://www.linkedin.com/in/x" }, { programs: [pubId] });
+  await save("save_mentor", m2, { name: "Mentor Draft", status: "draft" }, { programs: [pubId] });
+  await save("save_mentor", m3, { name: "Mentor Draft Program", status: "published" }, { programs: [draftProg] });
+  ok(await n("select count(*)::int n from program_mentors") === 3, "save_mentor saves the mentor and the programs they teach together");
+  await save("save_mentor", m1, { name: "Mentor Pub" }, { programs: [] }, false);
+  ok(await n("select count(*)::int n from program_mentors where mentor_id = $1", [m1]) === 0, "saving a mentor again replaces the program links");
+  await save("save_mentor", m1, { name: "Mentor Pub" }, { programs: [pubId, pubId] }, false);
+  ok(await n("select count(*)::int n from program_mentors where mentor_id = $1", [m1]) === 1, "a program listed twice is linked once");
+  await rejects(() => save("save_mentor", m1, { name: "Mentor Pub" }, { programs: [randomUUID()] }, false), "linking a program that does not exist is refused", "23503");
+  ok(await n("select count(*)::int n from program_mentors where mentor_id = $1", [m1]) === 1, "and the failed save changed nothing (the old link is still there)");
+  await rejects(() => save("save_mentor", randomUUID(), { name: "Ghost" }, {}, false), "editing a mentor that does not exist is refused", "42501");
+  await rejects(() => save("save_mentor", randomUUID(), { name: "Bad link", linkedin_url: "javascript:alert(1)" }), "a mentor's profile link must be a web address", "23514");
+
+  const t1 = randomUUID(), t2 = randomUUID(), t3 = randomUUID();
+  const b1 = (await db.query("select id from batches where code = 'B1'")).rows[0].id;
+  await save("save_testimonial", t1, { student_name: "Sita", quote: "Great", status: "published", program_id: pubId, batch_id: b1 });
+  await save("save_testimonial", t2, { student_name: "Ravi", video_url: "https://video.test/v", status: "published" });
+  await save("save_testimonial", t3, { student_name: "Draft Dan", status: "draft" });
+  await rejects(() => save("save_testimonial", randomUUID(), { student_name: "Empty", status: "published" }), "a published story needs a quote or a video", "23514");
+  await rejects(() => save("save_testimonial", randomUUID(), { student_name: "Bad", quote: "x", video_url: "javascript:alert(1)" }), "a story's video link must be a web address", "23514");
+  await rejects(() => save("save_testimonial", t1, { quote: "" }, {}, false), "an edit cannot blank the only content of a published story", "23514");
+  const p1 = randomUUID();
+  await save("save_student_project", p1, { title: "Project Pub", team: "Team A", technologies: ["Python", "Docker"], repo_url: "https://git.test/r", status: "published", program_id: pubId });
+  await save("save_student_project", randomUUID(), { title: "Project Draft", status: "draft" });
+  await rejects(() => save("save_student_project", randomUUID(), { title: "Bad", repo_url: "ftp://x" }), "a project's links must be web addresses", "23514");
+
+  await as("anon");
+  ok(await n("select count(*)::int n from mentors") === 2, "anon sees published mentors only");
+  ok(await n("select count(*)::int n from program_mentors") === 1, "and a program link only when both the mentor and the program are published");
+  ok(await n("select count(*)::int n from testimonials") === 2, "anon sees published stories only");
+  ok(await n("select count(*)::int n from student_projects") === 1, "anon sees published projects only");
+  ok((await db.query("select batches.code from testimonials join batches on batches.id = testimonials.batch_id")).rows.length === 1, "a story's published batch is readable");
+  for (const [tbl, row] of [["mentors", "(name) values ('x')"], ["testimonials", "(student_name) values ('x')"], ["student_projects", "(title) values ('x')"], ["program_mentors", `(program_id, mentor_id) values ('${pubId}', '${m1}')`]])
+    await rejects(() => db.query(`insert into ${tbl} ${row}`), `anon cannot write ${tbl}`);
+  await rejects(() => db.query("select save_mentor($1::uuid, '{}'::jsonb)", [randomUUID()]), "anon cannot call save_mentor", /permission denied for function save_mentor\b/);
+
+  for (const [who, name] of [[am, "admissions_manager"], [co, "counsellor"], [ev, "event_manager"]]) {
+    await as("authenticated", who);
+    ok(await n("select count(*)::int n from mentors") === 3 && await n("select count(*)::int n from testimonials") === 3, `${name} can read every mentor and story (drafts included)`);
+    await rejects(() => save("save_mentor", randomUUID(), { name: "Nope" }), `${name} cannot create mentors`, "42501");
+    await rejects(() => save("save_testimonial", randomUUID(), { student_name: "Nope", quote: "x" }), `${name} cannot create stories`, "42501");
+    await rejects(() => save("save_student_project", randomUUID(), { title: "Nope" }), `${name} cannot create projects`, "42501");
+  }
+  await as("authenticated", admin);
+  await save("save_mentor", randomUUID(), { name: "By super admin" });
+  ok(await n("select count(*)::int n from mentors") === 4, "super_admin can manage mentors too");
+
+  // deleting a program leaves the story and the project (SET NULL); deleting a mentor removes only its links
+  await as("authenticated", cm);
+  const tmp = randomUUID(), tt = randomUUID(), tp = randomUUID();
+  await save("save_program", tmp, { slug: "tmp-prog", title: "Tmp", status: "draft" }, { modules: [], faqs: [], certifications: [] });
+  await save("save_testimonial", tt, { student_name: "Keeper", quote: "kept", program_id: tmp });
+  await save("save_student_project", tp, { title: "Kept project", program_id: tmp });
+  await db.query("delete from programs where id = $1", [tmp]);
+  ok(await n("select count(*)::int n from testimonials where id = $1 and program_id is null", [tt]) === 1 && await n("select count(*)::int n from student_projects where id = $1 and program_id is null", [tp]) === 1, "deleting a program keeps its stories and projects (the link is cleared)");
+  await db.query("delete from mentors where id = $1", [m1]);
+  ok(await n("select count(*)::int n from program_mentors where mentor_id = $1", [m1]) === 0 && await n("select count(*)::int n from programs where id = $1", [pubId]) === 1, "deleting a mentor removes its links and nothing else");
 }
 
 // ---- parity: the SQL gates and the TypeScript predicates must agree (Stage 2 follow-up) ----

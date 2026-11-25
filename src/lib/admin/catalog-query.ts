@@ -23,3 +23,17 @@ export async function certificationFormChoices() {
   ]);
   return { categories: (cats.data ?? []) as { id: string; name: string }[], providers: (provs.data ?? []) as { id: string; name: string }[] };
 }
+
+/** Programs and batches to link a mentor, story or project to. Read as the signed-in admin. */
+export async function linkChoices(withBatches = false) {
+  const supabase = await serverClient();
+  const [programs, batches] = await Promise.all([
+    supabase.from("programs").select("id, title").order("title"),
+    withBatches ? supabase.from("batches").select("id, code, program_id, programs(title)").order("code") : Promise.resolve({ data: [] }),
+  ]);
+  return {
+    programs: (programs.data ?? []) as { id: string; title: string }[],
+    batches: ((batches.data ?? []) as unknown as { id: string; code: string; program_id: string; programs: { title: string } | null }[])
+      .map((b) => ({ id: b.id, label: `${b.programs?.title ?? "Program"}: ${b.code || "batch"}` })),
+  };
+}

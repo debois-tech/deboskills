@@ -173,3 +173,24 @@ export const EVENTS_PAGE = {
   timeNote: "Times are India time (IST).",
   cta: { title: "Want to hear about the next one?", lead: "Tell us your interest and leave your details.", primary: { label: "Ask a question", href: "/contact" }, secondary: { label: "Explore programs", href: "/programs" } },
 } as const;
+
+export const STORIES_PAGE = {
+  title: "Student stories.",
+  lead: "What students say about learning at DeboSkills.",
+  empty: { title: "No stories are published yet.", body: "Ask us about the program you are considering." },
+  cta: { title: "Ready to start your own?", lead: "Explore the programs and apply when you are ready.", primary: { label: "Explore programs", href: "/programs" }, secondary: { label: "Ask a question", href: "/contact" } },
+} as const;
+
+export const PROJECTS_PAGE = {
+  title: "Student projects.",
+  lead: "Projects built by DeboSkills students. Open the code or the live demo where one is shared.",
+  empty: { title: "No projects are published yet.", body: "Ask us what students are building." },
+  cta: { title: "Want to build something like this?", lead: "Programs include hands-on projects. Pick one and apply.", primary: { label: "Explore programs", href: "/programs" }, secondary: { label: "Ask a question", href: "/contact" } },
+} as const;
+
+export const MENTORS_PAGE = {
+  title: "Mentors.",
+  lead: "The people who teach and guide the programs.",
+  empty: { title: "No mentors are published yet.", body: "Ask us who teaches the program you are considering." },
+  cta: { title: "Learn with them.", lead: "Pick a program and send your details.", primary: { label: "Explore programs", href: "/programs" }, secondary: { label: "Ask a question", href: "/contact" } },
+} as const;

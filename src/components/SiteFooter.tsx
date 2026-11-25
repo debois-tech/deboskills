@@ -25,6 +25,9 @@ export async function SiteFooter() {
               <li><Link href="/certifications" className={linkClass}>Certifications</Link></li>
               <li><Link href="/internships" className={linkClass}>Internships</Link></li>
               <li><Link href="/events" className={linkClass}>Workshops and events</Link></li>
+              <li><Link href="/stories" className={linkClass}>Student stories</Link></li>
+              <li><Link href="/projects" className={linkClass}>Student projects</Link></li>
+              <li><Link href="/mentors" className={linkClass}>Mentors</Link></li>
               <li><Link href="/apply" className={linkClass}>Apply</Link></li>
               <li><Link href="/about" className={linkClass}>About</Link></li>
               <li><Link href="/faqs" className={linkClass}>FAQs</Link></li>
