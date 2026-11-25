@@ -1,4 +1,5 @@
-import { normalisePhone, parseLead, validateLead } from "@/lib/leads";
+import { parseLead, validateLead } from "@/lib/leads";
+import { normalisePhone } from "@/lib/submissions/fields";
 import { notifyNewApplication } from "@/lib/notify";
 import { handleSubmission } from "@/lib/submissions/handle";
 

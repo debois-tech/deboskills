@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { emptyLead, normalisePhone, parseLead, validateLead, type LeadInput } from "./leads";
+import { emptyLead, parseLead, validateLead, type LeadInput } from "./leads";
+import { normalisePhone } from "./submissions/fields";
 
 const valid = (over: Partial<LeadInput> = {}): LeadInput => ({
   ...emptyLead("enquiry"), name: "Asha Patil", email: "asha@example.com", phone: "+91 98765 43210", consent: true, ...over,

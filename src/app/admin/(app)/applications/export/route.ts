@@ -1,7 +1,7 @@
 import { can, getAdmin } from "@/lib/admin/auth";
 import { parseApplicationFilters } from "@/lib/admin/applications-query";
 import { searchClause } from "@/lib/admin/leads-query";
-import { csvCell } from "@/lib/admin/program-form";
+import { csvResponse } from "@/lib/admin/csv";
 import { serverClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
@@ -30,13 +30,6 @@ export async function GET(req: Request) {
 
   const head = ["Application ID", "Name", "Phone", "Email", "Program", "Batch", "College or organisation", "Education", "Status", "Counsellor", "Message", "Source", "UTM source", "UTM medium", "UTM campaign", "UTM term", "UTM content", "Applied"];
   const body = ((data ?? []) as unknown as Row[]).map((r) =>
-    [r.id, r.name, r.phone, r.email, r.programs?.title || r.program_title, r.batches?.code || r.batch_code, r.college, r.education, r.status, r.assignee?.full_name ?? "", r.message, r.source, r.utm_source, r.utm_medium, r.utm_campaign, r.utm_term, r.utm_content, r.created_at].map(csvCell).join(","));
-  const csv = "﻿" + [head.map(csvCell).join(","), ...body].join("\r\n");
-  return new Response(csv, {
-    headers: {
-      "Content-Type": "text/csv; charset=utf-8",
-      "Content-Disposition": `attachment; filename="deboskills-applications-${new Date().toISOString().slice(0, 10)}.csv"`,
-      "Cache-Control": "no-store",
-    },
-  });
+    [r.id, r.name, r.phone, r.email, r.programs?.title || r.program_title, r.batches?.code || r.batch_code, r.college, r.education, r.status, r.assignee?.full_name ?? "", r.message, r.source, r.utm_source, r.utm_medium, r.utm_campaign, r.utm_term, r.utm_content, r.created_at]);
+  return csvResponse("applications", head, body);
 }

@@ -56,12 +56,14 @@ export async function handleSubmission<T>(req: Request, spec: SubmissionSpec<T>)
   const errors = spec.validate(value);
   if (Object.values(errors).some(Boolean)) return fail(400, "invalid", { errors });
 
-  if (spec.check && !(SAMPLE || !supabaseConfigured() || !process.env.SUPABASE_SERVICE_ROLE_KEY)) {
+  // Without a connected database the server-only checks have nothing to look at, and the save itself answers 503.
+  const live = !SAMPLE && supabaseConfigured() && Boolean(process.env.SUPABASE_SERVICE_ROLE_KEY);
+  if (spec.check && live) {
     const problems = await spec.check(value);
     if (Object.values(problems).some(Boolean)) return fail(400, "invalid", { errors: problems });
   }
 
-  if (SAMPLE || !supabaseConfigured() || !process.env.SUPABASE_SERVICE_ROLE_KEY) return fail(503, "not_configured");
+  if (!live) return fail(503, "not_configured");
 
   const { data, error } = await serviceClient().rpc(spec.rpc, spec.args(value));
   if (error) {

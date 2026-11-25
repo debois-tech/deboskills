@@ -10,4 +10,4 @@ export const str = (fd: FormData, k: string, max = 200) => { const v = fd.get(k)
 export const refreshPublic = () => revalidatePath("/", "layout");
 
 /** Redirect back to a list or edit page with a `?saved=1` or `?error=message` notice. */
-export const goto = (path: string, kind: "saved" | "error", msg = "1"): never => redirect(`${path}?${kind}=${encodeURIComponent(msg)}`);
+export const goto = (path: string, kind: "saved" | "deleted" | "error", msg = "1"): never => redirect(`${path}?${kind}=${encodeURIComponent(msg)}`);

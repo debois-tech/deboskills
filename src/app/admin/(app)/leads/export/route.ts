@@ -1,6 +1,6 @@
 import { can, getAdmin } from "@/lib/admin/auth";
 import { parseLeadFilters, searchClause } from "@/lib/admin/leads-query";
-import { csvCell } from "@/lib/admin/program-form";
+import { csvResponse } from "@/lib/admin/csv";
 import { serverClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
@@ -30,13 +30,6 @@ export async function GET(req: Request) {
 
   const head = ["Lead ID", "Name", "Phone", "Email", "Program", "Enquiry type", "Status", "Assigned to", "Source", "UTM source", "UTM medium", "UTM campaign", "UTM term", "UTM content", "First enquiry", "Last enquiry"];
   const body = ((data ?? []) as unknown as Row[]).map((r) =>
-    [r.id, r.name, r.phone, r.email, r.programs?.title ?? "", r.enquiry_type, r.status, r.assignee?.full_name ?? "", r.source, r.utm_source, r.utm_medium, r.utm_campaign, r.utm_term, r.utm_content, r.created_at, r.last_submitted_at].map(csvCell).join(","));
-  const csv = "﻿" + [head.map(csvCell).join(","), ...body].join("\r\n");
-  return new Response(csv, {
-    headers: {
-      "Content-Type": "text/csv; charset=utf-8",
-      "Content-Disposition": `attachment; filename="deboskills-leads-${new Date().toISOString().slice(0, 10)}.csv"`,
-      "Cache-Control": "no-store",
-    },
-  });
+    [r.id, r.name, r.phone, r.email, r.programs?.title ?? "", r.enquiry_type, r.status, r.assignee?.full_name ?? "", r.source, r.utm_source, r.utm_medium, r.utm_campaign, r.utm_term, r.utm_content, r.created_at, r.last_submitted_at]);
+  return csvResponse("leads", head, body);
 }

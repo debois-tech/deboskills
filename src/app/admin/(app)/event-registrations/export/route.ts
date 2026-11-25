@@ -1,6 +1,6 @@
 import { can, getAdmin } from "@/lib/admin/auth";
 import { searchClause } from "@/lib/admin/leads-query";
-import { csvCell } from "@/lib/admin/program-form";
+import { csvResponse } from "@/lib/admin/csv";
 import { REGISTRATION_STATUSES } from "@/lib/data/types";
 import { isUuid } from "@/lib/ids";
 import { serverClient } from "@/lib/supabase/server";
@@ -24,13 +24,6 @@ export async function GET(req: Request) {
   if (error) return new Response("Export failed", { status: 500 });
 
   const head = ["Registration ID", "Event", "Name", "Phone", "Email", "College or organisation", "Status", "Source", "Registered"];
-  const body = ((data ?? []) as unknown as Row[]).map((r) => [r.id, r.events?.title || r.event_title, r.name, r.phone, r.email, r.organization, r.status, r.source, r.created_at].map(csvCell).join(","));
-  const csv = "﻿" + [head.map(csvCell).join(","), ...body].join("\r\n");
-  return new Response(csv, {
-    headers: {
-      "Content-Type": "text/csv; charset=utf-8",
-      "Content-Disposition": `attachment; filename="deboskills-event-participants-${new Date().toISOString().slice(0, 10)}.csv"`,
-      "Cache-Control": "no-store",
-    },
-  });
+  const body = ((data ?? []) as unknown as Row[]).map((r) => [r.id, r.events?.title || r.event_title, r.name, r.phone, r.email, r.organization, r.status, r.source, r.created_at]);
+  return csvResponse("event-participants", head, body);
 }

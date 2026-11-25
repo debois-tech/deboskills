@@ -502,5 +502,72 @@ ok((await touches("delete from activity_logs")) === 0, "nobody can delete activi
   await rejects(() => db.query("select save_event($1::uuid, $2::jsonb)", [randomUUID(), JSON.stringify({ is_new: true, row: { slug: "ev-js", title: "ev-js" }, resources: [{ title: "x", url: "javascript:alert(1)" }] })]), "an event resource link must be a web address", "23514");
 }
 
+// ---- parity: the SQL gates and the TypeScript predicates must agree (Stage 2 follow-up) ----
+// Each public form has an "is it open" rule written twice: in SQL (what really decides) and in TypeScript (what the page shows). The same
+// fixtures, including the deadline day itself and the seat edges, go through both, so one cannot drift without this failing.
+// Limits: both sides read the same system clock, so a wrong time zone is only caught between 18:30 and 24:00 UTC (types.test.ts covers
+// the TypeScript side with a fixed time). Needs Node 22.18+ (it imports types.ts directly), so types.ts must stay free of imports.
+{
+  const { randomUUID } = await import("node:crypto");
+  const T = await import("../src/lib/data/types.ts");
+  const day = (offset) => { const d = new Date(`${T.todayIst()}T00:00:00Z`); d.setUTCDate(d.getUTCDate() + offset); return d.toISOString().slice(0, 10); };
+  const deadlines = [null, day(-1), day(0), day(1)]; // none, yesterday, today (still open), tomorrow
+  let seq = 0;
+  const uniq = () => { seq++; return { email: `parity${seq}@x.com`, phone: `90000${String(10000 + seq)}` }; };
+  let rows = 0, bad = [];
+  const agree = (label, sqlOpen, tsOpen) => { rows++; if (sqlOpen !== tsOpen) bad.push(`${label}: sql=${sqlOpen} ts=${tsOpen}`); };
+
+  // batches (through submit_application: a batch is attached only when it is open)
+  await as("authenticated", cm);
+  const cases = [];
+  for (const status of T.BATCH_STATUSES) for (const registrationOpen of [true, false]) for (const seats of [null, 0, 1]) for (const dl of deadlines) cases.push({ status, registrationOpen, seats, dl });
+  const ids = [];
+  for (const [i, c] of cases.entries()) {
+    const id = randomUUID(); ids.push(id);
+    await db.query("insert into batches (id, program_id, code, status, registration_open, is_published, seats_available, registration_deadline) values ($1, $2, $3, $4, $5, true, $6, $7)", [id, pubId, `PAR${i}`, c.status, c.registrationOpen, c.seats, c.dl]);
+  }
+  await as("service_role");
+  for (const [i, c] of cases.entries()) {
+    const u = uniq();
+    const r = (await db.query("select submit_application($1::jsonb) r", [JSON.stringify({ name: "P", phone: u.phone, phone_normalised: u.phone.slice(-10), email: u.email, program_slug: "pub", batch_id: ids[i], source: "/parity" })])).rows[0].r;
+    agree(`batch ${JSON.stringify(c)}`, r.batch_code !== "", T.batchIsOpen({ registrationOpen: c.registrationOpen, status: c.status, seatsAvailable: c.seats, registrationDeadline: c.dl }));
+  }
+
+  // internships
+  await as("authenticated", cm);
+  const internships = [];
+  for (const phase of T.INTERNSHIP_PHASES) for (const dl of deadlines) {
+    const slug = `par-i-${internships.length}`;
+    await db.query("select save_internship($1::uuid, $2::jsonb)", [randomUUID(), JSON.stringify({ is_new: true, row: { slug, title: slug, status: "published", phase, application_deadline: dl } })]);
+    internships.push({ slug, phase, dl });
+  }
+  await as("service_role");
+  for (const c of internships) {
+    const u = uniq();
+    let sqlOpen = true;
+    try { await db.query("select submit_internship_application($1::jsonb)", [JSON.stringify({ internship_slug: c.slug, name: "P", email: u.email, phone: u.phone, college: "C", resume_path: `uploads/${randomUUID()}.pdf`, linkedin_url: "", github_url: "" })]); }
+    catch (e) { if (!/closed/.test(String(e.message))) throw e; sqlOpen = false; }
+    agree(`internship ${JSON.stringify({ phase: c.phase, dl: c.dl })}`, sqlOpen, T.internshipIsOpen({ phase: c.phase, applicationDeadline: c.dl }));
+  }
+
+  // events (capacity is the database's job and is covered above, so these have none)
+  await as("authenticated", ev);
+  const events = [];
+  for (const phase of T.EVENT_PHASES) for (const dl of deadlines) for (const startsAt of [null, "2099-01-01T10:00:00Z", "2020-01-01T10:00:00Z"]) {
+    const slug = `par-e-${events.length}`;
+    await db.query("select save_event($1::uuid, $2::jsonb)", [randomUUID(), JSON.stringify({ is_new: true, row: { slug, title: slug, status: "published", phase, registration_deadline: dl, starts_at: startsAt } })]);
+    events.push({ slug, phase, dl, startsAt });
+  }
+  await as("service_role");
+  for (const c of events) {
+    const u = uniq();
+    let sqlOpen = true;
+    try { await db.query("select submit_event_registration($1::jsonb)", [JSON.stringify({ event_slug: c.slug, name: "P", email: u.email, phone: u.phone })]); }
+    catch (e) { if (!/closed/.test(String(e.message))) throw e; sqlOpen = false; }
+    agree(`event ${JSON.stringify({ phase: c.phase, dl: c.dl, startsAt: c.startsAt })}`, sqlOpen, T.eventAcceptsRegistration({ phase: c.phase, registrationDeadline: c.dl, startsAt: c.startsAt, endsAt: null }));
+  }
+  ok(bad.length === 0, `SQL and TypeScript agree on whether batches, internships and events are open (${rows} fixtures)${bad.length ? ": " + bad.slice(0, 5).join("; ") : ""}`);
+}
+
 ok(fails === 0, fails === 0 ? "ALL CHECKS PASSED" : `${fails} CHECK(S) FAILED`);
 process.exit(fails ? 1 : 0);

@@ -1,7 +1,7 @@
 import { can, getAdmin } from "@/lib/admin/auth";
 import { parseApplicationFilters } from "@/lib/admin/applications-query";
 import { searchClause } from "@/lib/admin/leads-query";
-import { csvCell } from "@/lib/admin/program-form";
+import { csvResponse } from "@/lib/admin/csv";
 import { isUuid } from "@/lib/ids";
 import { serverClient } from "@/lib/supabase/server";
 
@@ -31,13 +31,6 @@ export async function GET(req: Request) {
 
   const head = ["Application ID", "Internship", "Name", "Phone", "Email", "College", "Education", "Skills", "LinkedIn", "GitHub or portfolio", "Resume on file", "Status", "Owner", "Message", "Source", "UTM source", "UTM medium", "UTM campaign", "Applied"];
   const body = ((data ?? []) as unknown as Row[]).map((r) =>
-    [r.id, r.internships?.title || r.internship_title, r.name, r.phone, r.email, r.college, r.education, r.skills, r.linkedin_url, r.github_url, r.resume_path ? "yes" : "no", r.status, r.assignee?.full_name ?? "", r.message, r.source, r.utm_source, r.utm_medium, r.utm_campaign, r.created_at].map(csvCell).join(","));
-  const csv = "﻿" + [head.map(csvCell).join(","), ...body].join("\r\n");
-  return new Response(csv, {
-    headers: {
-      "Content-Type": "text/csv; charset=utf-8",
-      "Content-Disposition": `attachment; filename="deboskills-internship-applications-${new Date().toISOString().slice(0, 10)}.csv"`,
-      "Cache-Control": "no-store",
-    },
-  });
+    [r.id, r.internships?.title || r.internship_title, r.name, r.phone, r.email, r.college, r.education, r.skills, r.linkedin_url, r.github_url, r.resume_path ? "yes" : "no", r.status, r.assignee?.full_name ?? "", r.message, r.source, r.utm_source, r.utm_medium, r.utm_campaign, r.created_at]);
+  return csvResponse("internship-applications", head, body);
 }

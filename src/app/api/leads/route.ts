@@ -1,5 +1,6 @@
 import { INTENTS } from "@/content/site";
-import { normalisePhone, parseLead, validateLead } from "@/lib/leads";
+import { parseLead, validateLead } from "@/lib/leads";
+import { normalisePhone } from "@/lib/submissions/fields";
 import { notifyNewLead } from "@/lib/notify";
 import { handleSubmission } from "@/lib/submissions/handle";
 

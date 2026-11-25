@@ -5,13 +5,13 @@ import { logActivity } from "@/lib/admin/activity";
 import { goto, refreshPublic, str } from "@/lib/admin/action-kit";
 import { ACCESS, requireRole } from "@/lib/admin/auth";
 import { parseBatchForm, parseCertificationForm, parseProviderForm } from "@/lib/admin/catalog-forms";
+import { deleteEntity, saveEntity, setEntityState, type Entity, type EntityState } from "@/lib/admin/entity-actions";
 import { missingMedia } from "@/lib/admin/media-query";
-import type { ProgramErrors } from "@/lib/admin/program-form";
 import { isUuid } from "@/lib/ids";
 import { PROGRAM_STATUSES } from "@/lib/data/types";
 import { serverClient } from "@/lib/supabase/server";
 
-export type CatalogState = { error?: string; errors?: ProgramErrors } | undefined;
+export type CatalogState = EntityState;
 
 
 // ---------- batches ----------
@@ -103,67 +103,41 @@ export async function deleteProvider(fd: FormData) {
 
 // ---------- certifications ----------
 
-export async function saveCertification(_prev: CatalogState, fd: FormData): Promise<CatalogState> {
-  const admin = await requireRole(ACCESS.certifications);
-  const rawId = str(fd, "id", 40);
-  if (rawId && !isUuid(rawId)) return { error: "That certification could not be found." };
-  const { value: v, errors } = parseCertificationForm(fd);
-  if (Object.keys(errors).length) return { error: "Fix the highlighted fields and save again.", errors };
-  const bad = await missingMedia([v.badge, v.banner]);
-  if (bad) return { error: bad, errors: { badge: bad } };
+const certCfg: Entity = { table: "certifications", noun: "certification", base: "/admin/certifications", access: ACCESS.certifications, labelCol: "name" };
 
-  const row = {
-    slug: v.slug, name: v.name, provider_id: v.providerId, category_id: v.categoryId, summary: v.summary, description: v.description, skills: v.skills,
-    intended_audience: v.intendedAudience, prerequisites: v.prerequisites, badge_path: v.badge, banner_path: v.banner,
-    official_url: v.officialUrl, exam_code: v.examCode, exam_duration: v.examDuration, exam_format: v.examFormat, official_exam_fee: v.officialExamFee,
-    exam_domains: v.examDomains, validity: v.validity, docs_url: v.docsUrl,
-    prep_available: v.prepAvailable, exam_guidance: v.examGuidance, exam_fee_included: v.examFeeIncluded, practice_tests: v.practiceTests,
-    training_details: v.trainingDetails, study_resources: v.studyResources, is_featured: v.isFeatured,
-    status: v.status, seo_title: v.seoTitle, seo_description: v.seoDescription,
-  };
-  const supabase = await serverClient();
-  const id = rawId || randomUUID();
-  // The certification row and its FAQs are saved by ONE database call, so a failure changes nothing.
-  const saved = await supabase.rpc("save_certification", {
-    p_id: id,
-    p: { is_new: !rawId, row, faqs: v.faqs.map((f) => ({ question: f.question, answer: f.answer, is_published: f.isPublished })) },
+export async function saveCertification(_prev: CatalogState, fd: FormData): Promise<CatalogState> {
+  return saveEntity(certCfg, fd, async (fd) => {
+    const { value: v, errors } = parseCertificationForm(fd);
+    if (Object.keys(errors).length) return { errors };
+    const bad = await missingMedia([v.badge, v.banner]);
+    if (bad) return { error: bad, errors: { badge: bad } };
+    const row = {
+      slug: v.slug, name: v.name, provider_id: v.providerId, category_id: v.categoryId, summary: v.summary, description: v.description, skills: v.skills,
+      intended_audience: v.intendedAudience, prerequisites: v.prerequisites, badge_path: v.badge, banner_path: v.banner,
+      official_url: v.officialUrl, exam_code: v.examCode, exam_duration: v.examDuration, exam_format: v.examFormat, official_exam_fee: v.officialExamFee,
+      exam_domains: v.examDomains, validity: v.validity, docs_url: v.docsUrl,
+      prep_available: v.prepAvailable, exam_guidance: v.examGuidance, exam_fee_included: v.examFeeIncluded, practice_tests: v.practiceTests,
+      training_details: v.trainingDetails, study_resources: v.studyResources, is_featured: v.isFeatured,
+      status: v.status, seo_title: v.seoTitle, seo_description: v.seoDescription,
+    };
+    // The certification row and its FAQs are saved by ONE database call, so a failure changes nothing.
+    return {
+      rpc: "save_certification",
+      payload: { row, faqs: v.faqs.map((f) => ({ question: f.question, answer: f.answer, is_published: f.isPublished })) },
+      summary: `${v.name} (${v.status})`,
+      checkErrors: { providerId: "Choose the issuing provider before publishing. Public pages always name the issuer." },
+    };
   });
-  if (saved.error) {
-    if (saved.error.code === "23505") return { error: "Fix the highlighted fields and save again.", errors: { slug: "Another certification already uses that web address." } };
-    if (saved.error.code === "23514") return { error: "Fix the highlighted fields and save again.", errors: { providerId: "Choose the issuing provider before publishing. Public pages always name the issuer." } };
-    if (saved.error.code === "42501") return { error: rawId ? "That certification was not found (it may have been deleted in another tab), or you do not have permission to change it." : "You do not have permission to create certifications." };
-    return { error: `The certification could not be saved: ${saved.error.message}` };
-  }
-  await logActivity(admin, rawId ? "certification.update" : "certification.create", "certification", id, `${v.name} (${v.status})`);
-  refreshPublic();
-  redirect(`/admin/certifications/${id}?saved=1`);
 }
 
 export async function setCertificationStatus(fd: FormData) {
-  const admin = await requireRole(ACCESS.certifications);
-  const id = str(fd, "id", 40), status = str(fd, "status", 20);
-  if (!isUuid(id) || !(PROGRAM_STATUSES as readonly string[]).includes(status)) goto("/admin/certifications", "error", "That change could not be made.");
-  const supabase = await serverClient();
-  if (status === "published") {
-    const { data: c } = await supabase.from("certifications").select("provider_id").eq("id", id).maybeSingle();
-    if (!c?.provider_id) goto("/admin/certifications", "error", "Choose the issuing provider on the certification before publishing it. Public pages always name the issuer.");
-  }
-  const { data, error } = await supabase.from("certifications").update({ status }).eq("id", id).select("id");
-  if (error || !data?.length) goto("/admin/certifications", "error", "The certification could not be updated.");
-  await logActivity(admin, `certification.${status}`, "certification", id);
-  refreshPublic();
-  goto("/admin/certifications", "saved");
+  return setEntityState(certCfg, fd, { status: PROGRAM_STATUSES }, async (id, patch) => {
+    if (patch.status !== "published") return;
+    const { data: c } = await (await serverClient()).from("certifications").select("provider_id").eq("id", id).maybeSingle();
+    return c?.provider_id ? undefined : "Choose the issuing provider on the certification before publishing it. Public pages always name the issuer.";
+  });
 }
 
 export async function deleteCertification(fd: FormData) {
-  const admin = await requireRole(ACCESS.certifications);
-  const id = str(fd, "id", 40);
-  if (!isUuid(id)) goto("/admin/certifications", "error", "That certification could not be found.");
-  const supabase = await serverClient();
-  const { data } = await supabase.from("certifications").select("name").eq("id", id).maybeSingle();
-  const { error } = await supabase.from("certifications").delete().eq("id", id);
-  if (error) goto(`/admin/certifications/${id}`, "error", "The certification could not be deleted.");
-  await logActivity(admin, "certification.delete", "certification", id, data?.name ?? "");
-  refreshPublic();
-  goto("/admin/certifications", "saved");
+  return deleteEntity(certCfg, fd);
 }

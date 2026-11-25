@@ -2,23 +2,18 @@
 import { logActivity } from "@/lib/admin/activity";
 import { goto, str } from "@/lib/admin/action-kit";
 import { ACCESS, requireRole } from "@/lib/admin/auth";
+import { updateStatusAndOwner, type Entity } from "@/lib/admin/entity-actions";
 import { APPLICATION_STATUS_VALUES } from "@/lib/admin/applications-query";
 import { isUuid } from "@/lib/ids";
 import { serverClient } from "@/lib/supabase/server";
 
 const base = "/admin/internship-applications";
 
+const cfg: Pick<Entity, "table" | "noun" | "base" | "access"> = { table: "internship_applications", noun: "internship_application", base, access: ACCESS.internshipApplications };
+
 /** Change an internship application's status and owner (Super Admin and Admissions Manager only; the database enforces it too). */
 export async function updateInternshipApplication(fd: FormData) {
-  const admin = await requireRole(ACCESS.internshipApplications);
-  const id = str(fd, "id", 40), status = str(fd, "status", 40), assignee = str(fd, "assignedTo", 40);
-  if (!isUuid(id)) goto(base, "error", "That application could not be found.");
-  if (!(APPLICATION_STATUS_VALUES as readonly string[]).includes(status)) goto(`${base}/${id}`, "error", "Choose a status from the list.");
-  if (assignee && !isUuid(assignee)) goto(`${base}/${id}`, "error", "Choose a person from the list.");
-  const { data, error } = await (await serverClient()).from("internship_applications").update({ status, assigned_to: assignee || null }).eq("id", id).select("id");
-  if (error || !data?.length) goto(`${base}/${id}`, "error", "The application could not be updated.");
-  await logActivity(admin, "internship_application.update", "internship_application", id, status);
-  goto(`${base}/${id}`, "saved");
+  return updateStatusAndOwner(cfg, fd, { statuses: APPLICATION_STATUS_VALUES, ownerWord: "person", mayAssign: () => true });
 }
 
 /** Remove only the resume file (the application stays). Retention is manual: files are kept until an admin deletes them. */
