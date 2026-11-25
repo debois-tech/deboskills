@@ -1,19 +1,19 @@
 "use client";
-import { useActionState } from "react";
-import { saveMentor, type MentorState } from "@/app/admin/(app)/mentors/actions";
+import { useAdminForm } from "./useAdminForm";
+import { saveMentor } from "@/app/admin/(app)/mentors/actions";
 import { PROGRAM_STATUSES, type Mentor } from "@/lib/data/types";
 import { ImagePicker } from "./ImagePicker";
 import { FormGroup as Group, adminButton, adminField, adminLabel } from "./ui";
 
 /** Create or edit a mentor. The programs they teach are ticked here (one place to edit the link). */
 export function MentorForm({ mentor: m, programs, media }: { mentor?: Mentor; programs: { id: string; title: string }[]; media: { path: string; alt: string }[] }) {
-  const [state, action, pending] = useActionState<MentorState, FormData>(saveMentor, undefined);
+  const { state, pending, onSubmit, ref } = useAdminForm(saveMentor);
   const e = state?.errors ?? {};
   const f = (k: string) => ({ "aria-invalid": e[k] ? true : undefined, "aria-describedby": e[k] ? `${k}-err` : undefined } as const);
   const err = (k: string) => e[k] ? <p id={`${k}-err`} className="mt-1 text-sm font-medium text-error">{e[k]}</p> : null;
 
   return (
-    <form action={action} className="max-w-4xl space-y-10">
+    <form ref={ref} onSubmit={onSubmit} className="max-w-4xl space-y-10">
       {state?.error && <p role="alert" className="rounded-[var(--radius)] border-2 border-error bg-[var(--error-bg)] p-4 font-medium text-error">{state.error}</p>}
       <input type="hidden" name="id" value={m?.id ?? ""} />
 

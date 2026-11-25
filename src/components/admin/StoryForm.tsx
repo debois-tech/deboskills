@@ -1,6 +1,6 @@
 "use client";
-import { useActionState } from "react";
-import { saveStory, type StoryState } from "@/app/admin/(app)/testimonials/actions";
+import { useAdminForm } from "./useAdminForm";
+import { saveStory } from "@/app/admin/(app)/testimonials/actions";
 import { PROGRAM_STATUSES, type Story } from "@/lib/data/types";
 import { ImagePicker } from "./ImagePicker";
 import { FormGroup as Group, adminButton, adminField, adminLabel } from "./ui";
@@ -9,13 +9,13 @@ import { FormGroup as Group, adminButton, adminField, adminLabel } from "./ui";
 export function StoryForm({ story: s, programs, batches, media }: {
   story?: Story; programs: { id: string; title: string }[]; batches: { id: string; label: string }[]; media: { path: string; alt: string }[];
 }) {
-  const [state, action, pending] = useActionState<StoryState, FormData>(saveStory, undefined);
+  const { state, pending, onSubmit, ref } = useAdminForm(saveStory);
   const e = state?.errors ?? {};
   const f = (k: string) => ({ "aria-invalid": e[k] ? true : undefined, "aria-describedby": e[k] ? `${k}-err` : undefined } as const);
   const err = (k: string) => e[k] ? <p id={`${k}-err`} className="mt-1 text-sm font-medium text-error">{e[k]}</p> : null;
 
   return (
-    <form action={action} className="max-w-4xl space-y-10">
+    <form ref={ref} onSubmit={onSubmit} className="max-w-4xl space-y-10">
       {state?.error && <p role="alert" className="rounded-[var(--radius)] border-2 border-error bg-[var(--error-bg)] p-4 font-medium text-error">{state.error}</p>}
       <input type="hidden" name="id" value={s?.id ?? ""} />
 

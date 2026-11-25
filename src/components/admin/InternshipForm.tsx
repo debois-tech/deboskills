@@ -1,6 +1,6 @@
 "use client";
-import { useActionState } from "react";
-import { saveInternship, type InternshipState } from "@/app/admin/(app)/internships/actions";
+import { useAdminForm } from "./useAdminForm";
+import { saveInternship } from "@/app/admin/(app)/internships/actions";
 import { DELIVERY_MODES, INTERNSHIP_PHASES, INTERNSHIP_PHASE_LABEL, MODE_LABEL, PROGRAM_STATUSES, type Internship } from "@/lib/data/types";
 import { RowsEditor } from "./RowsEditor";
 import { FormGroup as Group, adminButton, adminField, adminLabel } from "./ui";
@@ -9,7 +9,7 @@ const modeOptions = [{ value: "", label: "Not set" }, ...DELIVERY_MODES.map((m) 
 
 /** Create or edit an internship. Plain text only; one item per line where a list is asked for. */
 export function InternshipForm({ internship: i }: { internship?: Internship }) {
-  const [state, action, pending] = useActionState<InternshipState, FormData>(saveInternship, undefined);
+  const { state, pending, onSubmit, ref } = useAdminForm(saveInternship);
   const e = state?.errors ?? {};
   const f = (k: string) => ({ "aria-invalid": e[k] ? true : undefined, "aria-describedby": e[k] ? `${k}-err` : undefined } as const);
   const err = (k: string) => e[k] ? <p id={`${k}-err`} className="mt-1 text-sm font-medium text-error">{e[k]}</p> : null;
@@ -18,7 +18,7 @@ export function InternshipForm({ internship: i }: { internship?: Internship }) {
   );
 
   return (
-    <form action={action} className="max-w-4xl space-y-10">
+    <form ref={ref} onSubmit={onSubmit} className="max-w-4xl space-y-10">
       {state?.error && <p role="alert" className="rounded-[var(--radius)] border-2 border-error bg-[var(--error-bg)] p-4 font-medium text-error">{state.error}</p>}
       <input type="hidden" name="id" value={i?.id ?? ""} />
 

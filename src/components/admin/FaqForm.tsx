@@ -1,14 +1,14 @@
 "use client";
-import { useActionState } from "react";
-import { saveGlobalFaqs, type FormState } from "@/app/admin/(app)/actions";
+import { useAdminForm } from "./useAdminForm";
+import { saveGlobalFaqs } from "@/app/admin/(app)/actions";
 import { RowsEditor } from "./RowsEditor";
 import { adminButton } from "./ui";
 
 /** Site-wide FAQs (shown on the home page and the FAQ page). Program-specific FAQs are edited on the program itself. */
 export function FaqForm({ initial }: { initial: { question: string; answer: string; isPublished: boolean }[] }) {
-  const [state, action, pending] = useActionState<FormState, FormData>(saveGlobalFaqs, undefined);
+  const { state, pending, onSubmit, ref } = useAdminForm(saveGlobalFaqs);
   return (
-    <form action={action} className="max-w-3xl space-y-6">
+    <form ref={ref} onSubmit={onSubmit} className="max-w-3xl space-y-6">
       {state?.error && <p role="alert" className="rounded-[var(--radius)] border-2 border-error bg-[var(--error-bg)] p-4 font-medium text-error">{state.error}</p>}
       <RowsEditor name="faqs" itemLabel="Question" initial={initial} error={state?.errors?.faqs}
         fields={[

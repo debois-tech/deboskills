@@ -1,6 +1,6 @@
 "use client";
-import { useActionState } from "react";
-import { saveProgram, type FormState } from "@/app/admin/(app)/actions";
+import { useAdminForm } from "./useAdminForm";
+import { saveProgram } from "@/app/admin/(app)/actions";
 import { CERT_RELATIONSHIPS, CERT_RELATIONSHIP_LABEL, DELIVERY_MODES, LEVEL_LABEL, MODE_LABEL, PROGRAM_STATUSES, SKILL_LEVELS, type Program } from "@/lib/data/types";
 import { ImagePicker } from "./ImagePicker";
 import { RowsEditor } from "./RowsEditor";
@@ -18,7 +18,7 @@ type Props = {
 
 /** Create or edit a program. Everything saves together; modules, FAQs and certification links are replaced atomically on the server. Batches have their own screen. */
 export function ProgramForm({ program, media, categories, certifications }: Props) {
-  const [state, action, pending] = useActionState<FormState, FormData>(saveProgram, undefined);
+  const { state, pending, onSubmit, ref } = useAdminForm(saveProgram);
   const e = state?.errors ?? {};
   const f = (k: string) => ({ "aria-invalid": e[k] ? true : undefined, "aria-describedby": e[k] ? `${k}-err` : undefined } as const);
   const err = (k: string) => e[k] ? <p id={`${k}-err`} className="mt-1 text-sm font-medium text-error">{e[k]}</p> : null;
@@ -26,7 +26,7 @@ export function ProgramForm({ program, media, categories, certifications }: Prop
   const linked = new Map((p?.certifications ?? []).map((c) => [c.slug, c.relationship]));
 
   return (
-    <form action={action} className="max-w-4xl space-y-10">
+    <form ref={ref} onSubmit={onSubmit} className="max-w-4xl space-y-10">
       {state?.error && <p role="alert" className="rounded-[var(--radius)] border-2 border-error bg-[var(--error-bg)] p-4 font-medium text-error">{state.error}</p>}
       <input type="hidden" name="id" value={p?.id ?? ""} />
 

@@ -1,6 +1,6 @@
 "use client";
-import { useActionState } from "react";
-import { saveCertification, type CatalogState } from "@/app/admin/(app)/catalog-actions";
+import { useAdminForm } from "./useAdminForm";
+import { saveCertification } from "@/app/admin/(app)/catalog-actions";
 import type { Certification } from "@/lib/data/types";
 import { PROGRAM_STATUSES } from "@/lib/data/types";
 import { ImagePicker } from "./ImagePicker";
@@ -23,7 +23,7 @@ const Check = ({ name, label, on, hint }: { name: string; label: string; on?: bo
 
 /** Create or edit a certification. Exam facts are typed in by the team from the provider's official pages; nothing is prefilled. */
 export function CertificationForm({ cert, media, categories, providers }: Props) {
-  const [state, action, pending] = useActionState<CatalogState, FormData>(saveCertification, undefined);
+  const { state, pending, onSubmit, ref } = useAdminForm(saveCertification);
   const e = state?.errors ?? {};
   const f = (k: string) => ({ "aria-invalid": e[k] ? true : undefined, "aria-describedby": e[k] ? `${k}-err` : undefined } as const);
   const err = (k: string) => e[k] ? <p id={`${k}-err`} className="mt-1 text-sm font-medium text-error">{e[k]}</p> : null;
@@ -38,7 +38,7 @@ export function CertificationForm({ cert, media, categories, providers }: Props)
   );
 
   return (
-    <form action={action} className="max-w-4xl space-y-10">
+    <form ref={ref} onSubmit={onSubmit} className="max-w-4xl space-y-10">
       {state?.error && <p role="alert" className="rounded-[var(--radius)] border-2 border-error bg-[var(--error-bg)] p-4 font-medium text-error">{state.error}</p>}
       <input type="hidden" name="id" value={c?.id ?? ""} />
 

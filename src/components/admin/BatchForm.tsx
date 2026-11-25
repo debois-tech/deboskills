@@ -1,6 +1,6 @@
 "use client";
-import { useActionState } from "react";
-import { saveBatch, type CatalogState } from "@/app/admin/(app)/catalog-actions";
+import { useAdminForm } from "./useAdminForm";
+import { saveBatch } from "@/app/admin/(app)/catalog-actions";
 import { BATCH_LABEL, BATCH_STATUSES, DELIVERY_MODES, MODE_LABEL, type Batch } from "@/lib/data/types";
 import { FormGroup as Group, adminButton, adminField, adminLabel } from "./ui";
 
@@ -8,14 +8,14 @@ const modeOptions = [{ value: "", label: "Not set" }, ...DELIVERY_MODES.map((m) 
 
 /** Create or edit one batch. Registration (open or closed) is its own switch, separate from the batch status. */
 export function BatchForm({ batch, programs, programId }: { batch?: Batch & { isPublished: boolean; programId: string }; programs: { id: string; title: string }[]; programId?: string }) {
-  const [state, action, pending] = useActionState<CatalogState, FormData>(saveBatch, undefined);
+  const { state, pending, onSubmit, ref } = useAdminForm(saveBatch);
   const e = state?.errors ?? {};
   const f = (k: string) => ({ "aria-invalid": e[k] ? true : undefined, "aria-describedby": e[k] ? `${k}-err` : undefined } as const);
   const err = (k: string) => e[k] ? <p id={`${k}-err`} className="mt-1 text-sm font-medium text-error">{e[k]}</p> : null;
   const b = batch;
 
   return (
-    <form action={action} className="max-w-3xl space-y-10">
+    <form ref={ref} onSubmit={onSubmit} className="max-w-3xl space-y-10">
       {state?.error && <p role="alert" className="rounded-[var(--radius)] border-2 border-error bg-[var(--error-bg)] p-4 font-medium text-error">{state.error}</p>}
       <input type="hidden" name="id" value={b?.id ?? ""} />
 
