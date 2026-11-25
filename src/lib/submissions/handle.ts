@@ -61,7 +61,7 @@ export async function handleSubmission<T>(req: Request, spec: SubmissionSpec<T>)
   if (Object.values(errors).some(Boolean)) return fail(400, "invalid", { errors });
 
   // Without a connected database the server-only checks have nothing to look at, and the save itself answers 503.
-  const live = !SAMPLE && supabaseConfigured() && Boolean(process.env.SUPABASE_SERVICE_ROLE_KEY);
+  const live = !SAMPLE && supabaseConfigured() && Boolean(process.env.SUPABASE_SECRET_KEY);
   // The team can switch a form off in /admin/forms. It then answers like a closed form, before anything else is looked at or saved.
   const form = live ? await getFormSettings(spec.formKey) : null;
   if (form && !form.enabled) return fail(403, "form_closed");

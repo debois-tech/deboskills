@@ -6,7 +6,7 @@ import { SESSION_COOKIE } from "./cookie";
 /** Per-request client that carries the admin's session cookie. Row Level Security evaluates as that user. */
 export async function serverClient() {
   const store = await cookies();
-  return createServerClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!, {
+  return createServerClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!, {
     cookies: {
       getAll: () => store.getAll(),
       setAll: (list) => {

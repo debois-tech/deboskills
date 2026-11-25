@@ -2,7 +2,7 @@ import { defineConfig, globalIgnores } from "eslint/config";
 import nextVitals from "eslint-config-next/core-web-vitals";
 import nextTs from "eslint-config-next/typescript";
 
-const KEY = "SUPABASE_SERVICE_ROLE_KEY";
+const KEY = "SUPABASE_SECRET_KEY";
 const WHY = "The service-role key bypasses Row Level Security. Only src/lib/submissions may use it (and the local tools scripts/test-rows.mjs and scripts/clean-resume-uploads.mjs). Use handleSubmission() for public forms, or the signed-in admin's client for admin code.";
 const SERVICE = ["**/submissions/service*"]; // the trailing * also matches ".ts"
 
