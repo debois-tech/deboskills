@@ -42,8 +42,8 @@ export default async function AdminAppLayout({ children }: { children: React.Rea
   ].filter((i) => i.ok);
 
   return (
-    <div className="md:grid md:min-h-dvh md:grid-cols-[250px_1fr]">
-      <aside className="flex flex-col gap-4 border-b border-line p-4 md:sticky md:top-0 md:h-dvh md:border-b-0 md:border-r md:p-5">
+    <div className="admin-shell md:grid md:min-h-dvh md:grid-cols-[250px_1fr]">
+      <aside className="flex flex-col gap-4 border-b border-line p-4 md:sticky md:top-0 md:h-dvh md:overflow-hidden md:border-b-0 md:border-r md:p-5">
         <div className="flex items-center justify-between gap-3 md:block">
           <Link href="/admin" className="inline-flex min-h-11 items-center" aria-label="DeboSkills admin, overview"><Logo /></Link>
           <p className="font-mono text-xs font-semibold uppercase tracking-[0.08em] text-muted md:mt-3">Admin</p>

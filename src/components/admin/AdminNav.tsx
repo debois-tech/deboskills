@@ -6,7 +6,7 @@ import { usePathname } from "next/navigation";
 export function AdminNav({ items }: { items: { href: string; label: string }[] }) {
   const path = usePathname();
   return (
-    <nav aria-label="Admin" className="flex gap-1 overflow-x-auto md:flex-col md:overflow-visible">
+    <nav aria-label="Admin" className="flex gap-1 overflow-x-auto md:min-h-0 md:flex-1 md:flex-col md:overflow-y-auto md:overflow-x-hidden md:overscroll-contain">
       {items.map((i) => {
         const active = i.href === "/admin" ? path === "/admin" : path === i.href || path.startsWith(i.href + "/");
         return (

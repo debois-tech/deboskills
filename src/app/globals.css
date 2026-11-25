@@ -78,6 +78,11 @@ body {
 /* ---------- Focus (WCAG 2.2: visible, 3:1 on both scopes) ---------- */
 :focus-visible { outline: 3px solid var(--brand); outline-offset: 3px; border-radius: 4px; }
 .on-dark :focus-visible, .on-dark:focus-visible { outline-color: var(--brand-glow); }
+/* Admin: fields and buttons draw the focus ring INSIDE their box. A ring outside the box was cut off along the edges of the form column and
+   the sidebar. The radius is restated because the global rule above would otherwise square off every focused control. */
+.admin-shell :is(input:not([type="checkbox"], [type="radio"]), select, textarea):focus-visible { outline-offset: -3px; border-radius: var(--radius-sm); }
+.admin-shell :is(button, a[class*="rounded-full"], a[class*="rounded-[var(--radius-sm)]"]):focus-visible { outline-offset: -3px; border-radius: 9999px; }
+.admin-shell nav a[class*="rounded-[var(--radius-sm)]"]:focus-visible { border-radius: var(--radius-sm); }
 
 .container-x { width: min(var(--container), 100% - 2rem); margin-inline: auto; }
 @media (min-width: 640px) { .container-x { width: min(var(--container), 100% - 3rem); } }
