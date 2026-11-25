@@ -1,31 +1,81 @@
-import type { Batch, BatchStatus, DeliveryMode, Faq, Module, Program, ProgramStatus, SkillLevel } from "./types";
+import type {
+  Batch, BatchStatus, Certification, CertRelationship, DeliveryMode, Faq, Module, Program, ProgramCertLink, ProgramStatus, Provider, SkillLevel,
+} from "./types";
 
 /** The nested select used everywhere a full program is read. */
-export const PROGRAM_SELECT = "*, program_modules(*), batches(*), faqs(*)";
+export const PROGRAM_SELECT =
+  "*, program_categories(name, slug), program_modules(*), batches(*), faqs(*), program_certifications(relationship, certifications(slug, name, certification_providers(name)))";
+/** The nested select used everywhere a full certification is read. */
+export const CERTIFICATION_SELECT =
+  "*, certification_providers(*), program_categories(name, slug), faqs(*), program_certifications(relationship, programs(slug, title, status))";
 
 type Row = Record<string, unknown>;
 const str = (v: unknown) => (typeof v === "string" ? v : "");
+const num = (v: unknown) => (typeof v === "number" ? v : null);
 const arr = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []);
 const rows = (v: unknown): Row[] => (Array.isArray(v) ? (v as Row[]) : []);
+/** A to-one embed arrives as an object (or null when Row Level Security hides it). */
+const one = (v: unknown): Row | null => (v && typeof v === "object" && !Array.isArray(v) ? (v as Row) : null);
+
+const toFaqs = (v: unknown, programId: string | null): Faq[] =>
+  rows(v).sort((a, b) => Number(a.position) - Number(b.position))
+    .map((f) => ({ id: str(f.id), question: str(f.question), answer: str(f.answer), programId, isPublished: f.is_published === true }));
+
+export function rowToBatch(b: Row): Batch {
+  return {
+    id: str(b.id), code: str(b.code), startDate: b.start_date ? str(b.start_date) : null, endDate: b.end_date ? str(b.end_date) : null,
+    schedule: str(b.schedule), timezone: str(b.timezone) || "Asia/Kolkata", mode: (b.mode as DeliveryMode) ?? null, seatsAvailable: num(b.seats_available),
+    registrationDeadline: b.registration_deadline ? str(b.registration_deadline) : null, registrationOpen: b.registration_open === true,
+    feeOverride: num(b.fee_override), status: b.status as BatchStatus,
+  };
+}
 
 /** Database row (snake_case, with nested relations) to the Program shape the UI uses. */
 export function rowToProgram(r: Row): Program {
   const modules: Module[] = rows(r.program_modules)
     .sort((a, b) => Number(a.position) - Number(b.position))
     .map((m) => ({ title: str(m.title), topics: arr(m.topics), tools: arr(m.tools), deliverable: str(m.deliverable) }));
-  const batches: Batch[] = rows(r.batches)
-    .sort((a, b) => str(a.start_date).localeCompare(str(b.start_date)))
-    .map((b) => ({ startDate: b.start_date ? str(b.start_date) : null, mode: (b.mode as DeliveryMode) ?? null, feeText: str(b.fee_text), status: b.status as BatchStatus }));
-  const faqs: Faq[] = rows(r.faqs)
-    .sort((a, b) => Number(a.position) - Number(b.position))
-    .map((f) => ({ id: str(f.id), question: str(f.question), answer: str(f.answer), programId: str(r.id), isPublished: f.is_published === true }));
+  const batches: Batch[] = rows(r.batches).sort((a, b) => str(a.start_date).localeCompare(str(b.start_date))).map(rowToBatch);
+  const cat = one(r.program_categories);
+  const certifications: ProgramCertLink[] = rows(r.program_certifications).flatMap((pc) => {
+    const c = one(pc.certifications);
+    return c ? [{ slug: str(c.slug), name: str(c.name), providerName: str(one(c.certification_providers)?.name), relationship: pc.relationship as CertRelationship }] : [];
+  });
   return {
-    id: str(r.id), slug: str(r.slug), title: str(r.title), summary: str(r.summary), overview: str(r.overview), category: str(r.category),
+    id: str(r.id), slug: str(r.slug), title: str(r.title), summary: str(r.summary), overview: str(r.overview),
+    category: str(cat?.name), categoryId: str(r.category_id), categorySlug: str(cat?.slug),
     duration: str(r.duration), mode: (r.mode as DeliveryMode) ?? null, level: (r.level as SkillLevel) ?? null,
     targetAudience: str(r.target_audience), prerequisites: str(r.prerequisites), eligibility: str(r.eligibility),
-    outcomes: arr(r.outcomes), tools: arr(r.tools), feeText: str(r.fee_text), feeInclusions: str(r.fee_inclusions),
-    imagePath: str(r.image_path), status: r.status as ProgramStatus, seoTitle: str(r.seo_title), seoDescription: str(r.seo_description),
-    modules, batches, faqs,
+    outcomes: arr(r.outcomes), tools: arr(r.tools), projects: arr(r.projects), methodology: str(r.methodology),
+    feeAmount: num(r.fee_amount), discountedFeeAmount: num(r.discounted_fee_amount), installmentText: str(r.installment_text),
+    paymentInstructions: str(r.payment_instructions), feeInclusions: str(r.fee_inclusions),
+    registrationDeadline: r.registration_deadline ? str(r.registration_deadline) : null, isFeatured: r.is_featured === true,
+    imagePath: str(r.image_path), bannerPath: str(r.banner_path), socialImagePath: str(r.social_image_path),
+    status: r.status as ProgramStatus, seoTitle: str(r.seo_title), seoDescription: str(r.seo_description),
+    modules, batches, faqs: toFaqs(r.faqs, str(r.id)), certifications,
   };
 }
 
+export function rowToProvider(p: Row): Provider {
+  return { id: str(p.id), slug: str(p.slug), name: str(p.name), websiteUrl: str(p.website_url), logoPath: str(p.logo_path) };
+}
+
+export function rowToCertification(r: Row): Certification {
+  const prov = one(r.certification_providers), cat = one(r.program_categories);
+  return {
+    id: str(r.id), slug: str(r.slug), name: str(r.name), provider: prov ? rowToProvider(prov) : null,
+    category: str(cat?.name), categorySlug: str(cat?.slug), categoryId: str(r.category_id),
+    summary: str(r.summary), description: str(r.description), skills: arr(r.skills), intendedAudience: str(r.intended_audience), prerequisites: str(r.prerequisites),
+    badgePath: str(r.badge_path), bannerPath: str(r.banner_path),
+    officialUrl: str(r.official_url), examCode: str(r.exam_code), examDuration: str(r.exam_duration), examFormat: str(r.exam_format),
+    officialExamFee: str(r.official_exam_fee), examDomains: arr(r.exam_domains), validity: str(r.validity), docsUrl: str(r.docs_url),
+    prepAvailable: r.prep_available === true, examGuidance: r.exam_guidance === true, examFeeIncluded: r.exam_fee_included === true,
+    practiceTests: r.practice_tests === true, trainingDetails: str(r.training_details), studyResources: str(r.study_resources),
+    isFeatured: r.is_featured === true, status: r.status as ProgramStatus, seoTitle: str(r.seo_title), seoDescription: str(r.seo_description),
+    faqs: toFaqs(r.faqs, null),
+    programs: rows(r.program_certifications).flatMap((pc) => {
+      const p = one(pc.programs);
+      return p && p.status === "published" ? [{ slug: str(p.slug), title: str(p.title), relationship: pc.relationship as CertRelationship }] : [];
+    }),
+  };
+}

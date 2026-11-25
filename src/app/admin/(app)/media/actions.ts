@@ -1,14 +1,14 @@
 "use server";
 import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
 import { logActivity } from "@/lib/admin/activity";
+import { goto } from "@/lib/admin/action-kit";
 import { ACCESS, requireRole } from "@/lib/admin/auth";
 import { MAX_MEDIA_BYTES, MEDIA_PATH, MEDIA_REFERENCES, sniffImage } from "@/lib/admin/media";
 import { isUuid } from "@/lib/ids";
 import { serverClient } from "@/lib/supabase/server";
 
-const back: (kind: "saved" | "error", msg?: string) => never = (kind, msg = "1") => redirect(`/admin/media?${kind}=${encodeURIComponent(msg)}`);
+const back: (kind: "saved" | "error", msg?: string) => never = (kind, msg) => goto("/admin/media", kind, msg);
 
 /** Upload one image. The type is read from the file's own bytes, never from its name; alt text is required. */
 export async function uploadMedia(fd: FormData) {

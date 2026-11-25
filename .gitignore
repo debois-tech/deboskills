@@ -1,6 +1,10 @@
 # docs (local planning notes, kept out of git on purpose)
 /docs/
 
+# agent instructions (local only)
+/AGENTS.md
+/CLAUDE.md
+
 # dependencies
 /node_modules
 /.pnp
@@ -27,3 +31,4 @@ npm-debug.log*
 /test-results
 /playwright-report
 /.claude
+/agents

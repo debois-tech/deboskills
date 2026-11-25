@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import Image from "next/image";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { FAQAccordion } from "@/components/FAQAccordion";
 import { InView } from "@/components/InView";
@@ -7,8 +9,12 @@ import { rhythm, type RhythmItem } from "@/components/rhythm";
 import { StickySubnav } from "@/components/StickySubnav";
 import { TrackOnMount } from "@/components/TrackOnMount";
 import { Badge, Breadcrumb, ButtonLink, PageHero, Section, SectionHeader, Tag } from "@/components/ui";
+import { CERT_ISSUER_NOTE } from "@/content/pages";
 import { SITE, whatsappHref } from "@/content/site";
+import { mediaUrl } from "@/lib/admin/media";
 import { getPublishedProgram } from "@/lib/data/public";
+import { CERT_RELATIONSHIP_LABEL } from "@/lib/data/types";
+import { formatDate, paragraphs, priceOf } from "@/lib/format";
 import { pageMeta } from "@/lib/seo";
 
 type Params = { params: Promise<{ slug: string }> };
@@ -19,7 +25,7 @@ export async function generateStaticParams() { return []; }
 export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const p = await getPublishedProgram((await params).slug);
   if (!p) return {};
-  return pageMeta(p.seoTitle || p.title, p.seoDescription || p.summary || SITE.description, `/programs/${p.slug}`);
+  return { ...pageMeta(p.seoTitle || p.title, p.seoDescription || p.summary || SITE.description, `/programs/${p.slug}`), ...(p.socialImagePath ? { openGraph: { images: [mediaUrl(p.socialImagePath)] } } : {}) };
 }
 
 export default async function ProgramPage({ params }: Params) {
@@ -28,18 +34,20 @@ export default async function ProgramPage({ params }: Params) {
 
   const applyHref = `/apply?program=${encodeURIComponent(p.slug)}`;
   const wa = whatsappHref(`Hi, I'd like to know more about the ${p.title} program at ${SITE.name}.`);
-  const paragraphs = p.overview.split(/\n{2,}/).map((t) => t.trim()).filter(Boolean);
-  const facts = ([["Who it is for", p.targetAudience], ["Prerequisites", p.prerequisites], ["Eligibility", p.eligibility]] as const).filter(([, v]) => v);
+  const overview = paragraphs(p.overview);
+  const facts = ([["Who should join", p.targetAudience], ["Prerequisites", p.prerequisites], ["Eligibility", p.eligibility]] as const).filter(([, v]) => v);
   const faqs = p.faqs.filter((f) => f.isPublished).map((f) => ({ question: f.question, answer: f.answer }));
+  const price = priceOf(p);
+  const banner = mediaUrl(p.bannerPath);
 
   const items: (RhythmItem & { label: string })[] = [];
-  if (paragraphs.length || facts.length) items.push({
+  if (overview.length || facts.length) items.push({
     key: "overview", label: "Overview",
     render: (theme) => (
       <Section key="overview" id="overview" theme={theme} labelledBy="overview-title">
         <SectionHeader id="overview-title" title="Overview." />
         <div className="grid gap-12 lg:grid-cols-[1.2fr_0.8fr] lg:gap-20">
-          <div className="max-w-2xl space-y-5 text-lg leading-relaxed">{paragraphs.map((t, i) => <p key={i}>{t}</p>)}</div>
+          <div className="max-w-2xl space-y-5 text-lg leading-relaxed">{overview.map((t, i) => <p key={i}>{t}</p>)}</div>
           {facts.length > 0 && (
             <dl className="space-y-6">
               {facts.map(([k, v]) => (
@@ -76,7 +84,7 @@ export default async function ProgramPage({ params }: Params) {
           )}
           {p.tools.length > 0 && (
             <div className="reveal mt-12" style={{ ["--d" as string]: ".1s" }}>
-              <h3 className="text-sm font-semibold text-muted">Tools you will use</h3>
+              <h3 className="text-sm font-semibold text-muted">Tools and technologies</h3>
               <ul className="mt-3 flex flex-wrap gap-2">{p.tools.map((t) => <li key={t}><Tag>{t}</Tag></li>)}</ul>
             </div>
           )}
@@ -84,17 +92,57 @@ export default async function ProgramPage({ params }: Params) {
       </Section>
     ),
   });
-  if (p.batches.length || p.feeText || p.feeInclusions) items.push({
+  if (p.projects.length) items.push({
+    key: "projects", label: "Projects",
+    render: (theme) => (
+      <Section key="projects" id="projects" theme={theme} labelledBy="projects-title">
+        <SectionHeader id="projects-title" title="Hands-on projects." lead="What you will build along the way." />
+        <ul className="grid max-w-4xl gap-x-12 gap-y-4 sm:grid-cols-2">
+          {p.projects.map((o) => <li key={o} className="flex gap-4 text-lg leading-snug"><span aria-hidden className="mt-2 size-2.5 shrink-0 bg-brand-logo" />{o}</li>)}
+        </ul>
+      </Section>
+    ),
+  });
+  if (p.certifications.length) items.push({
+    key: "certifications", label: "Certifications",
+    render: (theme) => (
+      <Section key="certifications" id="certifications" theme={theme} labelledBy="certifications-title">
+        <SectionHeader id="certifications-title" title="Certifications and credentials." lead={CERT_ISSUER_NOTE} />
+        <ul className="grid max-w-4xl gap-4 sm:grid-cols-2">
+          {p.certifications.map((c) => (
+            <li key={c.slug} className="rounded-[var(--radius)] border border-line bg-wash p-6">
+              <p className="font-mono text-xs font-semibold uppercase tracking-[0.08em] text-brand-text">{CERT_RELATIONSHIP_LABEL[c.relationship]}</p>
+              <h3 className="display mt-3 text-2xl sm:text-3xl"><Link href={`/certifications/${c.slug}`} className="underline-offset-4 hover:underline">{c.name}</Link></h3>
+              <p className="mt-2 text-muted">{c.providerName ? `Issued by ${c.providerName}.` : "Issued by its provider."}</p>
+            </li>
+          ))}
+        </ul>
+      </Section>
+    ),
+  });
+  if (p.methodology) items.push({
+    key: "methodology", label: "How it is taught",
+    render: (theme) => (
+      <Section key="methodology" id="methodology" theme={theme} labelledBy="methodology-title">
+        <SectionHeader id="methodology-title" title="How it is taught." />
+        <div className="max-w-2xl space-y-5 text-lg leading-relaxed">{paragraphs(p.methodology).map((t, i) => <p key={i}>{t}</p>)}</div>
+      </Section>
+    ),
+  });
+  if (p.batches.length || price || p.feeInclusions || p.installmentText || p.paymentInstructions || p.registrationDeadline) items.push({
     key: "schedule", label: "Schedule and fees",
     render: (theme) => (
       <Section key="schedule" id="schedule" theme={theme} labelledBy="schedule-title">
         <SectionHeader id="schedule-title" title="Schedule and fees." />
-        {p.batches.length > 0 ? <BatchList batches={p.batches} /> : <p className="max-w-xl text-lg text-muted">No batch dates are published yet. Apply and the team will tell you when the next one opens.</p>}
-        {(p.feeText || p.feeInclusions) && (
-          <div className="mt-10 max-w-2xl border-t-2 border-ink pt-5">
-            {p.feeText && <p className="text-lg"><span className="font-semibold">Fee:</span> {p.feeText}</p>}
-            {p.feeInclusions && <p className="mt-2 whitespace-pre-line text-muted"><span className="font-semibold text-ink">Included:</span> {p.feeInclusions}</p>}
-          </div>
+        {p.batches.length > 0 ? <BatchList batches={p.batches} applyHref={applyHref} /> : <p className="max-w-xl text-lg text-muted">No batch dates are published yet. Apply and the team will tell you when the next one opens.</p>}
+        {(price || p.feeInclusions || p.installmentText || p.paymentInstructions || p.registrationDeadline) && (
+          <dl className="mt-10 grid max-w-3xl gap-6 border-t-2 border-ink pt-5">
+            {price && <div><dt className="font-semibold">Fee</dt><dd className="mt-1 text-lg">{price.pay}{price.list && <span className="ml-2 text-muted line-through"><span className="sr-only">Was </span>{price.list}</span>}</dd></div>}
+            {p.feeInclusions && <div><dt className="font-semibold">Included</dt><dd className="mt-1 whitespace-pre-line text-muted">{p.feeInclusions}</dd></div>}
+            {p.installmentText && <div><dt className="font-semibold">Instalments</dt><dd className="mt-1 whitespace-pre-line text-muted">{p.installmentText}</dd></div>}
+            {p.paymentInstructions && <div><dt className="font-semibold">How to pay</dt><dd className="mt-1 whitespace-pre-line text-muted">{p.paymentInstructions}</dd></div>}
+            {p.registrationDeadline && <div><dt className="font-semibold">Register by</dt><dd className="mt-1 text-muted">{formatDate(p.registrationDeadline)}</dd></div>}
+          </dl>
         )}
       </Section>
     ),
@@ -141,7 +189,10 @@ export default async function ProgramPage({ params }: Params) {
       <Breadcrumb items={[{ label: "Home", href: "/" }, { label: "Programs", href: "/programs" }, { label: p.title }]} />
       <PageHero
         title={p.title} lead={p.summary || undefined}
-        footer={<><ProgramSnapshot program={p} />{p.isSample && <p className="mt-6"><Badge>Sample</Badge></p>}</>}
+        footer={<>
+          {banner && <Image src={banner} alt="" width={1200} height={400} priority className="mb-10 aspect-[3/1] w-full rounded-[var(--radius)] object-cover" />}
+          <ProgramSnapshot program={p} />{p.isSample && <p className="mt-6"><Badge>Sample</Badge></p>}
+        </>}
       >
         <ButtonLink href={applyHref} event="click_apply_now" eventProps={{ cta_id: "program_hero", program_slug: p.slug }}>Apply now</ButtonLink>
         <ButtonLink href="/contact" variant="secondary" event="click_enquire_now" eventProps={{ cta_id: "program_hero", program_slug: p.slug }}>Ask a question</ButtonLink>

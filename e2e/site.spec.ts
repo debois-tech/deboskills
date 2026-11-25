@@ -5,7 +5,7 @@ import { expect, test, type Page } from "@playwright/test";
  * The enforced contract (see docs/THEME.md section 13). Run against a production server with sample data:
  *   npm run build && SAMPLE_DATA=1 npm start -- -p 3100   (then)   npx playwright test
  */
-const ROUTES = ["/", "/programs", "/programs/sample-ai-ml", "/programs/sample-multi-cloud", "/about", "/apply", "/contact", "/faqs", "/privacy-policy", "/terms", "/no-such-page", "/admin/login"];
+const ROUTES = ["/", "/programs", "/programs/sample-ai-ml", "/programs/sample-multi-cloud", "/certifications", "/about", "/apply", "/contact", "/faqs", "/privacy-policy", "/terms", "/no-such-page", "/admin/login"];
 
 for (const route of ROUTES) {
   test(`a11y + no horizontal scroll at 320px: ${route}`, async ({ page }) => {
@@ -65,7 +65,7 @@ test("navigation: five labels on one line, apply CTA, glass pill under 80px", as
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto("/");
   const nav = page.getByRole("navigation", { name: "Primary" });
-  await expect(nav.getByRole("link")).toHaveText(["Home", "Programs", "About", "FAQs", "Contact"]);
+  await expect(nav.getByRole("link")).toHaveText(["Home", "Programs", "Certifications", "About", "Contact"]);
   const tops = await nav.getByRole("link").evaluateAll((a) => a.map((x) => Math.round(x.getBoundingClientRect().top)));
   expect(new Set(tops).size).toBe(1);
   const pill = await page.locator(".glass-pill").boundingBox();
@@ -200,4 +200,29 @@ test("the old /privacy address permanently redirects to /privacy-policy", async 
   const res = await request.get("/privacy", { maxRedirects: 0 });
   expect([301, 308]).toContain(res.status());
   expect(res.headers().location).toContain("/privacy-policy");
+});
+
+test("programs filters work from the URL (no JavaScript needed) and say how many match", async ({ page }) => {
+  await page.goto("/programs?category=ai-ml");
+  await expect(page.locator("#main").getByRole("link", { name: "Sample: AI and ML" })).toBeVisible();
+  await expect(page.locator("#main").getByRole("link", { name: "Sample: Multi-Cloud Engineering" })).toHaveCount(0);
+  await expect(page.getByRole("status")).toHaveText(/1 program match/);
+  await page.goto("/programs?level=beginner");
+  await expect(page.locator("#main").getByRole("link", { name: "Sample: Multi-Cloud Engineering" })).toBeVisible();
+  await page.goto("/programs?category=no-such-category");
+  await expect(page.getByRole("heading", { name: "No program matches those filters." })).toBeVisible();
+});
+
+test("program page shows the price in rupees, the open batch and no certifications section when none are linked", async ({ page }) => {
+  await page.goto("/programs/sample-ai-ml");
+  await expect(page.getByText("₹900").first()).toBeVisible();
+  await expect(page.getByText("Registration is open. Apply now")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Certifications and credentials." })).toHaveCount(0);
+});
+
+test("certifications page is an honest empty state with the issuer wording on detail pages", async ({ page }) => {
+  await page.goto("/certifications");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Certifications.");
+  await expect(page.getByRole("heading", { name: "No certifications are published yet." })).toBeVisible();
+  expect((await page.request.get("/certifications/not-a-real-one")).status()).toBe(404);
 });

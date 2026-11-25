@@ -22,13 +22,16 @@ CREATE TYPE "delivery_mode" AS ENUM ('online', 'offline', 'hybrid');
 CREATE TYPE "skill_level" AS ENUM ('beginner', 'intermediate', 'advanced');
 
 -- CreateEnum
-CREATE TYPE "batch_status" AS ENUM ('upcoming', 'enrolling', 'closed', 'completed');
+CREATE TYPE "batch_status" AS ENUM ('upcoming', 'registration_open', 'filling_fast', 'full', 'ongoing', 'completed', 'cancelled');
 
 -- CreateEnum
-CREATE TYPE "enquiry_type" AS ENUM ('learner', 'enquiry', 'institution');
+CREATE TYPE "enquiry_type" AS ENUM ('learner', 'enquiry', 'institution', 'certification');
 
 -- CreateEnum
 CREATE TYPE "lead_status" AS ENUM ('new', 'contacted', 'interested', 'counselling_scheduled', 'application_started', 'enrolled', 'not_interested', 'lost');
+
+-- CreateEnum
+CREATE TYPE "cert_relationship" AS ENUM ('preparation', 'exam_guidance', 'exam_included', 'certification_earned', 'completion_certificate');
 
 -- CreateTable
 CREATE TABLE "profiles" (
@@ -86,7 +89,7 @@ CREATE TABLE "programs" (
     "title" TEXT NOT NULL,
     "summary" TEXT NOT NULL DEFAULT '',
     "overview" TEXT NOT NULL DEFAULT '',
-    "category" TEXT NOT NULL DEFAULT '',
+    "category_id" UUID,
     "duration" TEXT NOT NULL DEFAULT '',
     "mode" "delivery_mode",
     "level" "skill_level",
@@ -95,9 +98,18 @@ CREATE TABLE "programs" (
     "eligibility" TEXT NOT NULL DEFAULT '',
     "outcomes" TEXT[] DEFAULT ARRAY[]::TEXT[],
     "tools" TEXT[] DEFAULT ARRAY[]::TEXT[],
-    "fee_text" TEXT NOT NULL DEFAULT '',
     "fee_inclusions" TEXT NOT NULL DEFAULT '',
+    "fee_amount" INTEGER,
+    "discounted_fee_amount" INTEGER,
+    "installment_text" TEXT NOT NULL DEFAULT '',
+    "payment_instructions" TEXT NOT NULL DEFAULT '',
+    "registration_deadline" DATE,
+    "projects" TEXT[] DEFAULT ARRAY[]::TEXT[],
+    "methodology" TEXT NOT NULL DEFAULT '',
+    "is_featured" BOOLEAN NOT NULL DEFAULT false,
     "image_path" TEXT NOT NULL DEFAULT '',
+    "banner_path" TEXT NOT NULL DEFAULT '',
+    "social_image_path" TEXT NOT NULL DEFAULT '',
     "status" "program_status" NOT NULL DEFAULT 'draft',
     "seo_title" TEXT NOT NULL DEFAULT '',
     "seo_description" TEXT NOT NULL DEFAULT '',
@@ -124,9 +136,17 @@ CREATE TABLE "program_modules" (
 CREATE TABLE "batches" (
     "id" UUID NOT NULL DEFAULT gen_random_uuid(),
     "program_id" UUID NOT NULL,
+    "code" TEXT NOT NULL DEFAULT '',
     "start_date" DATE,
+    "end_date" DATE,
+    "schedule" TEXT NOT NULL DEFAULT '',
+    "timezone" TEXT NOT NULL DEFAULT 'Asia/Kolkata',
     "mode" "delivery_mode",
-    "fee_text" TEXT NOT NULL DEFAULT '',
+    "seats_available" INTEGER,
+    "registration_deadline" DATE,
+    "registration_open" BOOLEAN NOT NULL DEFAULT false,
+    "fee_override" INTEGER,
+    "is_published" BOOLEAN NOT NULL DEFAULT true,
     "status" "batch_status" NOT NULL DEFAULT 'upcoming',
 
     CONSTRAINT "batches_pkey" PRIMARY KEY ("id")
@@ -136,6 +156,7 @@ CREATE TABLE "batches" (
 CREATE TABLE "faqs" (
     "id" UUID NOT NULL DEFAULT gen_random_uuid(),
     "program_id" UUID,
+    "certification_id" UUID,
     "question" TEXT NOT NULL,
     "answer" TEXT NOT NULL,
     "position" INTEGER NOT NULL DEFAULT 0,
@@ -153,6 +174,9 @@ CREATE TABLE "leads" (
     "phone_normalised" TEXT NOT NULL,
     "email" TEXT NOT NULL,
     "program_id" UUID,
+    "certification_id" UUID,
+    "program_title" TEXT NOT NULL DEFAULT '',
+    "certification_name" TEXT NOT NULL DEFAULT '',
     "enquiry_type" "enquiry_type" NOT NULL,
     "status" "lead_status" NOT NULL DEFAULT 'new',
     "assigned_to" UUID,
@@ -177,6 +201,9 @@ CREATE TABLE "lead_submissions" (
     "lead_id" UUID NOT NULL,
     "enquiry_type" "enquiry_type" NOT NULL,
     "program_id" UUID,
+    "certification_id" UUID,
+    "program_title" TEXT NOT NULL DEFAULT '',
+    "certification_name" TEXT NOT NULL DEFAULT '',
     "organization" TEXT NOT NULL DEFAULT '',
     "message" TEXT NOT NULL DEFAULT '',
     "source" TEXT NOT NULL DEFAULT '',
@@ -201,6 +228,66 @@ CREATE TABLE "lead_notes" (
     CONSTRAINT "lead_notes_pkey" PRIMARY KEY ("id")
 );
 
+-- CreateTable
+CREATE TABLE "certification_providers" (
+    "id" UUID NOT NULL DEFAULT gen_random_uuid(),
+    "slug" TEXT NOT NULL,
+    "name" TEXT NOT NULL,
+    "website_url" TEXT NOT NULL DEFAULT '',
+    "logo_path" TEXT NOT NULL DEFAULT '',
+    "position" INTEGER NOT NULL DEFAULT 0,
+    "created_at" TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT "certification_providers_pkey" PRIMARY KEY ("id")
+);
+
+-- CreateTable
+CREATE TABLE "certifications" (
+    "id" UUID NOT NULL DEFAULT gen_random_uuid(),
+    "slug" TEXT NOT NULL,
+    "name" TEXT NOT NULL,
+    "provider_id" UUID,
+    "category_id" UUID,
+    "summary" TEXT NOT NULL DEFAULT '',
+    "description" TEXT NOT NULL DEFAULT '',
+    "skills" TEXT[] DEFAULT ARRAY[]::TEXT[],
+    "intended_audience" TEXT NOT NULL DEFAULT '',
+    "prerequisites" TEXT NOT NULL DEFAULT '',
+    "badge_path" TEXT NOT NULL DEFAULT '',
+    "banner_path" TEXT NOT NULL DEFAULT '',
+    "official_url" TEXT NOT NULL DEFAULT '',
+    "exam_code" TEXT NOT NULL DEFAULT '',
+    "exam_duration" TEXT NOT NULL DEFAULT '',
+    "exam_format" TEXT NOT NULL DEFAULT '',
+    "official_exam_fee" TEXT NOT NULL DEFAULT '',
+    "exam_domains" TEXT[] DEFAULT ARRAY[]::TEXT[],
+    "validity" TEXT NOT NULL DEFAULT '',
+    "docs_url" TEXT NOT NULL DEFAULT '',
+    "prep_available" BOOLEAN NOT NULL DEFAULT false,
+    "exam_guidance" BOOLEAN NOT NULL DEFAULT false,
+    "exam_fee_included" BOOLEAN NOT NULL DEFAULT false,
+    "practice_tests" BOOLEAN NOT NULL DEFAULT false,
+    "training_details" TEXT NOT NULL DEFAULT '',
+    "study_resources" TEXT NOT NULL DEFAULT '',
+    "is_featured" BOOLEAN NOT NULL DEFAULT false,
+    "status" "program_status" NOT NULL DEFAULT 'draft',
+    "seo_title" TEXT NOT NULL DEFAULT '',
+    "seo_description" TEXT NOT NULL DEFAULT '',
+    "created_at" TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updated_at" TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT "certifications_pkey" PRIMARY KEY ("id")
+);
+
+-- CreateTable
+CREATE TABLE "program_certifications" (
+    "program_id" UUID NOT NULL,
+    "certification_id" UUID NOT NULL,
+    "relationship" "cert_relationship" NOT NULL DEFAULT 'preparation',
+
+    CONSTRAINT "program_certifications_pkey" PRIMARY KEY ("program_id","certification_id")
+);
+
 -- CreateIndex
 CREATE UNIQUE INDEX "program_categories_slug_key" ON "program_categories"("slug");
 
@@ -220,6 +307,9 @@ CREATE UNIQUE INDEX "programs_slug_key" ON "programs"("slug");
 CREATE INDEX "programs_status_idx" ON "programs"("status");
 
 -- CreateIndex
+CREATE INDEX "programs_category_id_idx" ON "programs"("category_id");
+
+-- CreateIndex
 CREATE INDEX "program_modules_program_id_position_idx" ON "program_modules"("program_id", "position");
 
 -- CreateIndex
@@ -227,6 +317,9 @@ CREATE INDEX "batches_program_id_idx" ON "batches"("program_id");
 
 -- CreateIndex
 CREATE INDEX "faqs_program_id_position_idx" ON "faqs"("program_id", "position");
+
+-- CreateIndex
+CREATE INDEX "faqs_certification_id_position_idx" ON "faqs"("certification_id", "position");
 
 -- CreateIndex
 CREATE UNIQUE INDEX "leads_phone_normalised_key" ON "leads"("phone_normalised");
@@ -244,13 +337,37 @@ CREATE INDEX "leads_program_id_idx" ON "leads"("program_id");
 CREATE INDEX "lead_submissions_lead_id_created_at_idx" ON "lead_submissions"("lead_id", "created_at");
 
 -- CreateIndex
+CREATE INDEX "lead_submissions_certification_id_idx" ON "lead_submissions"("certification_id");
+
+-- CreateIndex
 CREATE INDEX "lead_notes_lead_id_created_at_idx" ON "lead_notes"("lead_id", "created_at");
+
+-- CreateIndex
+CREATE UNIQUE INDEX "certification_providers_slug_key" ON "certification_providers"("slug");
+
+-- CreateIndex
+CREATE UNIQUE INDEX "certifications_slug_key" ON "certifications"("slug");
+
+-- CreateIndex
+CREATE INDEX "certifications_status_idx" ON "certifications"("status");
+
+-- CreateIndex
+CREATE INDEX "certifications_provider_id_idx" ON "certifications"("provider_id");
+
+-- CreateIndex
+CREATE INDEX "certifications_category_id_idx" ON "certifications"("category_id");
+
+-- CreateIndex
+CREATE INDEX "program_certifications_certification_id_idx" ON "program_certifications"("certification_id");
 
 -- AddForeignKey
 ALTER TABLE "media_assets" ADD CONSTRAINT "media_assets_uploaded_by_fkey" FOREIGN KEY ("uploaded_by") REFERENCES "profiles"("id") ON DELETE SET NULL ON UPDATE CASCADE;
 
 -- AddForeignKey
 ALTER TABLE "activity_logs" ADD CONSTRAINT "activity_logs_actor_id_fkey" FOREIGN KEY ("actor_id") REFERENCES "profiles"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "programs" ADD CONSTRAINT "programs_category_id_fkey" FOREIGN KEY ("category_id") REFERENCES "program_categories"("id") ON DELETE SET NULL ON UPDATE CASCADE;
 
 -- AddForeignKey
 ALTER TABLE "program_modules" ADD CONSTRAINT "program_modules_program_id_fkey" FOREIGN KEY ("program_id") REFERENCES "programs"("id") ON DELETE CASCADE ON UPDATE CASCADE;
@@ -262,7 +379,13 @@ ALTER TABLE "batches" ADD CONSTRAINT "batches_program_id_fkey" FOREIGN KEY ("pro
 ALTER TABLE "faqs" ADD CONSTRAINT "faqs_program_id_fkey" FOREIGN KEY ("program_id") REFERENCES "programs"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
 -- AddForeignKey
+ALTER TABLE "faqs" ADD CONSTRAINT "faqs_certification_id_fkey" FOREIGN KEY ("certification_id") REFERENCES "certifications"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- AddForeignKey
 ALTER TABLE "leads" ADD CONSTRAINT "leads_program_id_fkey" FOREIGN KEY ("program_id") REFERENCES "programs"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "leads" ADD CONSTRAINT "leads_certification_id_fkey" FOREIGN KEY ("certification_id") REFERENCES "certifications"("id") ON DELETE SET NULL ON UPDATE CASCADE;
 
 -- AddForeignKey
 ALTER TABLE "leads" ADD CONSTRAINT "leads_assigned_to_fkey" FOREIGN KEY ("assigned_to") REFERENCES "profiles"("id") ON DELETE SET NULL ON UPDATE CASCADE;
@@ -274,10 +397,25 @@ ALTER TABLE "lead_submissions" ADD CONSTRAINT "lead_submissions_lead_id_fkey" FO
 ALTER TABLE "lead_submissions" ADD CONSTRAINT "lead_submissions_program_id_fkey" FOREIGN KEY ("program_id") REFERENCES "programs"("id") ON DELETE SET NULL ON UPDATE CASCADE;
 
 -- AddForeignKey
+ALTER TABLE "lead_submissions" ADD CONSTRAINT "lead_submissions_certification_id_fkey" FOREIGN KEY ("certification_id") REFERENCES "certifications"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+
+-- AddForeignKey
 ALTER TABLE "lead_notes" ADD CONSTRAINT "lead_notes_lead_id_fkey" FOREIGN KEY ("lead_id") REFERENCES "leads"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
 -- AddForeignKey
 ALTER TABLE "lead_notes" ADD CONSTRAINT "lead_notes_author_id_fkey" FOREIGN KEY ("author_id") REFERENCES "profiles"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "certifications" ADD CONSTRAINT "certifications_provider_id_fkey" FOREIGN KEY ("provider_id") REFERENCES "certification_providers"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "certifications" ADD CONSTRAINT "certifications_category_id_fkey" FOREIGN KEY ("category_id") REFERENCES "program_categories"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "program_certifications" ADD CONSTRAINT "program_certifications_program_id_fkey" FOREIGN KEY ("program_id") REFERENCES "programs"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "program_certifications" ADD CONSTRAINT "program_certifications_certification_id_fkey" FOREIGN KEY ("certification_id") REFERENCES "certifications"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
 -- =====================================================================================================================
 -- Hand-written part of the schema: everything Prisma cannot express. `npm run migrate:new` copies this whole file
@@ -315,6 +453,8 @@ begin new.updated_at = now(); return new; end $$;
 
 drop trigger if exists programs_updated_at on public.programs;
 create trigger programs_updated_at before update on public.programs for each row execute function public.set_updated_at();
+drop trigger if exists certifications_updated_at on public.certifications;
+create trigger certifications_updated_at before update on public.certifications for each row execute function public.set_updated_at();
 drop trigger if exists leads_updated_at on public.leads;
 create trigger leads_updated_at before update on public.leads for each row execute function public.set_updated_at();
 
@@ -327,14 +467,32 @@ $$;
 revoke all on function public.app_role() from public;
 grant execute on function public.app_role() to anon, authenticated, service_role;
 
+-- Role sets, defined ONCE here and mirrored by the ACCESS map in src/lib/admin/access.ts (a unit test compares the two).
+-- Policies below call these helpers instead of repeating role lists.
+create or replace function public.is_staff() returns boolean language sql stable as $$ select public.app_role() is not null $$;
+create or replace function public.is_super_admin() returns boolean language sql stable as $$ select coalesce(public.app_role() = 'super_admin', false) $$;
+create or replace function public.can_edit_content() returns boolean language sql stable as $$ select coalesce(public.app_role() in ('super_admin', 'content_manager'), false) $$;
+create or replace function public.can_use_media() returns boolean language sql stable as $$ select coalesce(public.app_role() in ('super_admin', 'content_manager', 'event_manager'), false) $$;
+create or replace function public.can_see_all_leads() returns boolean language sql stable as $$ select coalesce(public.app_role() in ('super_admin', 'admissions_manager'), false) $$;
+revoke all on function public.is_staff(), public.is_super_admin(), public.can_edit_content(), public.can_use_media(), public.can_see_all_leads() from public;
+grant execute on function public.is_staff(), public.is_super_admin(), public.can_edit_content(), public.can_use_media(), public.can_see_all_leads() to anon, authenticated, service_role;
+
 -- ---------- 4. Grants (the outer gate; Row Level Security below is the inner one) ----------
 grant usage on schema public to anon, authenticated, service_role;
 -- Supabase gives anon every privilege on new tables by default. Take that back (now and for future tables), then grant only what is needed.
 revoke all on all tables in schema public from anon;
 alter default privileges in schema public revoke all on tables from anon;
-grant select on public.programs, public.program_modules, public.batches, public.faqs, public.program_categories to anon;
+grant select on public.programs, public.program_modules, public.batches, public.faqs, public.program_categories,
+  public.certification_providers, public.certifications, public.program_certifications to anon;
 grant select, insert, update, delete on all tables in schema public to authenticated;
 grant all on all tables in schema public to service_role;
+-- Prisma's migration history is not app data. Supabase's default grants would let any signed-in user read and rewrite it; take them back
+-- (the owner role that runs `prisma migrate deploy` is unaffected). Guarded so it is a no-op where the table does not exist yet.
+do $$ begin
+  if to_regclass('public._prisma_migrations') is not null then
+    revoke all on table public._prisma_migrations from anon, authenticated;
+  end if;
+end $$;
 
 -- ---------- 5. Row Level Security ----------
 -- Policies are permissive and OR together, so a policy that was renamed or removed from this file would otherwise stay live.
@@ -345,41 +503,36 @@ do $$ declare r record; begin
   end loop;
 end $$;
 
-alter table public.profiles enable row level security;
-alter table public.programs enable row level security;
-alter table public.program_modules enable row level security;
-alter table public.batches enable row level security;
-alter table public.faqs enable row level security;
-alter table public.leads enable row level security;
-alter table public.lead_submissions enable row level security;
-alter table public.lead_notes enable row level security;
-alter table public.program_categories enable row level security;
-alter table public.media_assets enable row level security;
-alter table public.activity_logs enable row level security;
+-- Every table in public gets Row Level Security, so a new table can never ship open. Policies below then grant what is allowed.
+do $$ declare r record; begin
+  for r in select tablename from pg_tables where schemaname = 'public' and tablename <> '_prisma_migrations' loop
+    execute format('alter table public.%I enable row level security', r.tablename);
+  end loop;
+end $$;
 
 -- profiles: you can read your own row; Super Admin and Admissions Manager can list people (to assign leads); only Super Admin edits.
 drop policy if exists profiles_read on public.profiles;
 create policy profiles_read on public.profiles for select to authenticated
-  using (id = auth.uid() or public.app_role() in ('super_admin', 'admissions_manager'));
+  using (id = auth.uid() or public.can_see_all_leads());
 drop policy if exists profiles_update on public.profiles;
 create policy profiles_update on public.profiles for update to authenticated
-  using (public.app_role() = 'super_admin') with check (public.app_role() = 'super_admin');
+  using (public.is_super_admin()) with check (public.is_super_admin());
 
 -- programs: the public sees published ones; every active admin can read everything (leads and events point at programs).
 -- Content Manager (and Super Admin) create, edit and delete.
 drop policy if exists programs_read on public.programs;
 create policy programs_read on public.programs for select to anon, authenticated
-  using (status = 'published' or public.app_role() is not null);
+  using (status = 'published' or public.is_staff());
 drop policy if exists programs_insert on public.programs;
 create policy programs_insert on public.programs for insert to authenticated
-  with check (public.app_role() in ('super_admin', 'content_manager'));
+  with check (public.can_edit_content());
 drop policy if exists programs_update on public.programs;
 create policy programs_update on public.programs for update to authenticated
-  using (public.app_role() in ('super_admin', 'content_manager'))
-  with check (public.app_role() in ('super_admin', 'content_manager'));
+  using (public.can_edit_content())
+  with check (public.can_edit_content());
 drop policy if exists programs_delete on public.programs;
 create policy programs_delete on public.programs for delete to authenticated
-  using (public.app_role() in ('super_admin', 'content_manager'));
+  using (public.can_edit_content());
 
 -- modules and batches: visible whenever their program is visible (the subquery is itself filtered by programs_read).
 drop policy if exists modules_read on public.program_modules;
@@ -387,60 +540,88 @@ create policy modules_read on public.program_modules for select to anon, authent
   using (exists (select 1 from public.programs p where p.id = program_id));
 drop policy if exists modules_write on public.program_modules;
 create policy modules_write on public.program_modules for all to authenticated
-  using (public.app_role() in ('super_admin', 'content_manager'))
-  with check (public.app_role() in ('super_admin', 'content_manager'));
+  using (public.can_edit_content())
+  with check (public.can_edit_content());
 
 drop policy if exists batches_read on public.batches;
 create policy batches_read on public.batches for select to anon, authenticated
-  using (exists (select 1 from public.programs p where p.id = program_id));
+  using (exists (select 1 from public.programs p where p.id = program_id) and (is_published or public.is_staff()));
 drop policy if exists batches_write on public.batches;
 create policy batches_write on public.batches for all to authenticated
-  using (public.app_role() in ('super_admin', 'content_manager'))
-  with check (public.app_role() in ('super_admin', 'content_manager'));
+  using (public.can_edit_content())
+  with check (public.can_edit_content());
 
 -- faqs: the public sees published FAQs (site-wide, or on a visible program); content staff manage them.
 drop policy if exists faqs_read on public.faqs;
 create policy faqs_read on public.faqs for select to anon, authenticated
   using (
-    (is_published and (program_id is null or exists (select 1 from public.programs p where p.id = program_id)))
-    or public.app_role() in ('super_admin', 'content_manager')
+    (is_published
+      and (program_id is null or exists (select 1 from public.programs p where p.id = program_id))
+      and (certification_id is null or exists (select 1 from public.certifications c where c.id = certification_id)))
+    or public.can_edit_content()
   );
 drop policy if exists faqs_write on public.faqs;
 create policy faqs_write on public.faqs for all to authenticated
-  using (public.app_role() in ('super_admin', 'content_manager'))
-  with check (public.app_role() in ('super_admin', 'content_manager'));
+  using (public.can_edit_content())
+  with check (public.can_edit_content());
 
 -- categories: public read (the programs page filters by them); content staff manage them.
 drop policy if exists categories_read on public.program_categories;
 create policy categories_read on public.program_categories for select to anon, authenticated using (true);
 drop policy if exists categories_write on public.program_categories;
 create policy categories_write on public.program_categories for all to authenticated
-  using (public.app_role() in ('super_admin', 'content_manager'))
-  with check (public.app_role() in ('super_admin', 'content_manager'));
+  using (public.can_edit_content())
+  with check (public.can_edit_content());
+
+-- certification providers: public read; content staff manage.
+drop policy if exists providers_read on public.certification_providers;
+create policy providers_read on public.certification_providers for select to anon, authenticated using (true);
+drop policy if exists providers_write on public.certification_providers;
+create policy providers_write on public.certification_providers for all to authenticated
+  using (public.can_edit_content())
+  with check (public.can_edit_content());
+
+-- certifications: the public sees published ones; every active admin can read all (enquiries point at them).
+drop policy if exists certifications_read on public.certifications;
+create policy certifications_read on public.certifications for select to anon, authenticated
+  using (status = 'published' or public.is_staff());
+drop policy if exists certifications_write on public.certifications;
+create policy certifications_write on public.certifications for all to authenticated
+  using (public.can_edit_content())
+  with check (public.can_edit_content());
+
+-- program <-> certification links: visible when both ends are visible to the caller.
+drop policy if exists program_certs_read on public.program_certifications;
+create policy program_certs_read on public.program_certifications for select to anon, authenticated
+  using (exists (select 1 from public.programs p where p.id = program_id) and exists (select 1 from public.certifications c where c.id = certification_id));
+drop policy if exists program_certs_write on public.program_certifications;
+create policy program_certs_write on public.program_certifications for all to authenticated
+  using (public.can_edit_content())
+  with check (public.can_edit_content());
 
 -- media library rows: only the staff who may upload (the files themselves are public, see section 8).
 drop policy if exists media_all on public.media_assets;
 create policy media_all on public.media_assets for all to authenticated
-  using (public.app_role() in ('super_admin', 'content_manager', 'event_manager'))
-  with check (public.app_role() in ('super_admin', 'content_manager', 'event_manager'));
+  using (public.can_use_media())
+  with check (public.can_use_media());
 
 -- activity log: any active admin may append a row in their own name; only Super Admin reads. Nobody edits or deletes.
 drop policy if exists activity_insert on public.activity_logs;
 create policy activity_insert on public.activity_logs for insert to authenticated
-  with check (public.app_role() is not null and actor_id = auth.uid());
+  with check (public.is_staff() and actor_id = auth.uid());
 drop policy if exists activity_read on public.activity_logs;
 create policy activity_read on public.activity_logs for select to authenticated
-  using (public.app_role() = 'super_admin');
+  using (public.is_super_admin());
 
 -- leads, submissions, notes: no public access at all. The website inserts through submit_lead() with the service-role key.
 -- Super Admin and Admissions Manager see every lead. A Counsellor sees only leads assigned to them, and cannot hand them to someone else.
 drop policy if exists leads_read on public.leads;
 create policy leads_read on public.leads for select to authenticated
-  using (public.app_role() in ('super_admin', 'admissions_manager') or (public.app_role() = 'counsellor' and assigned_to = auth.uid()));
+  using (public.can_see_all_leads() or (public.app_role() = 'counsellor' and assigned_to = auth.uid()));
 drop policy if exists leads_update on public.leads;
 create policy leads_update on public.leads for update to authenticated
-  using (public.app_role() in ('super_admin', 'admissions_manager') or (public.app_role() = 'counsellor' and assigned_to = auth.uid()))
-  with check (public.app_role() in ('super_admin', 'admissions_manager') or (public.app_role() = 'counsellor' and assigned_to = auth.uid()));
+  using (public.can_see_all_leads() or (public.app_role() = 'counsellor' and assigned_to = auth.uid()))
+  with check (public.can_see_all_leads() or (public.app_role() = 'counsellor' and assigned_to = auth.uid()));
 
 -- A Counsellor may change only the status of a lead (plus the bookkeeping column updated_at). RLS cannot restrict columns,
 -- so this trigger rejects any other change made by a counsellor, even through a direct API call.
@@ -466,32 +647,41 @@ drop policy if exists notes_insert on public.lead_notes;
 create policy notes_insert on public.lead_notes for insert to authenticated
   with check (author_id = auth.uid() and exists (select 1 from public.leads l where l.id = lead_id));
 
+-- ---------- 5b. (retired) ----------
+-- A stand-alone batch_is_open() predicate was removed: a predicate alone is not race-free. The registration functions in Stage 2 check
+-- seats and deadline inside the same statement that takes the seat. The TypeScript twin batchIsOpen() is for display only.
+drop function if exists public.batch_is_open(public.batches);
+
 -- ---------- 6. submit_lead(): the one door for public enquiries ----------
+-- Takes ONE jsonb payload so adding a field never changes the function signature (no overloads left behind).
 -- Atomic and race-free: one lead per phone_normalised; a repeat enquiry adds a lead_submissions row and refreshes the lead.
 -- source and utm_* on the lead are first-touch and are never overwritten. A repeat from a lead marked not_interested or lost reopens it as new.
-create or replace function public.submit_lead(
-  p_name text, p_phone text, p_phone_normalised text, p_email text, p_program_slug text, p_enquiry_type public.enquiry_type,
-  p_organization text, p_message text, p_source text,
-  p_utm_source text, p_utm_medium text, p_utm_campaign text, p_utm_term text, p_utm_content text
-) returns jsonb
+-- The program and certification titles are copied onto the lead and the submission, so history survives later edits and deletes.
+drop function if exists public.submit_lead(text, text, text, text, text, public.enquiry_type, text, text, text, text, text, text, text, text);
+create or replace function public.submit_lead(p jsonb) returns jsonb
 language plpgsql as $$
 declare
-  v_program uuid;
-  v_title text;
-  v_lead uuid;
-  v_new boolean;
+  v_program uuid; v_ptitle text := '';
+  v_cert uuid; v_cname text := '';
+  v_type public.enquiry_type := coalesce(nullif(p ->> 'enquiry_type', ''), 'enquiry')::public.enquiry_type;
+  v_lead uuid; v_new boolean;
 begin
-  select id, title into v_program, v_title from public.programs where slug = nullif(p_program_slug, '') and status = 'published' limit 1;
+  select id, title into v_program, v_ptitle from public.programs where slug = nullif(p ->> 'program_slug', '') and status = 'published' limit 1;
+  select id, name into v_cert, v_cname from public.certifications where slug = nullif(p ->> 'certification_slug', '') and status = 'published' limit 1;
+  v_ptitle := coalesce(v_ptitle, ''); v_cname := coalesce(v_cname, '');
 
-  insert into public.leads (name, phone, phone_normalised, email, program_id, enquiry_type, source,
+  insert into public.leads (name, phone, phone_normalised, email, program_id, certification_id, program_title, certification_name, enquiry_type, source,
                             utm_source, utm_medium, utm_campaign, utm_term, utm_content, consent, consented_at)
-  values (p_name, p_phone, p_phone_normalised, p_email, v_program, p_enquiry_type, p_source,
-          p_utm_source, p_utm_medium, p_utm_campaign, p_utm_term, p_utm_content, true, now())
+  values (p ->> 'name', p ->> 'phone', p ->> 'phone_normalised', p ->> 'email', v_program, v_cert, v_ptitle, v_cname, v_type, coalesce(p ->> 'source', ''),
+          coalesce(p ->> 'utm_source', ''), coalesce(p ->> 'utm_medium', ''), coalesce(p ->> 'utm_campaign', ''), coalesce(p ->> 'utm_term', ''), coalesce(p ->> 'utm_content', ''), true, now())
   on conflict (phone_normalised) do update set
     name = excluded.name,
     phone = excluded.phone,
     email = excluded.email,
     program_id = coalesce(excluded.program_id, public.leads.program_id),
+    program_title = case when excluded.program_id is not null then excluded.program_title else public.leads.program_title end,
+    certification_id = coalesce(excluded.certification_id, public.leads.certification_id),
+    certification_name = case when excluded.certification_id is not null then excluded.certification_name else public.leads.certification_name end,
     enquiry_type = excluded.enquiry_type,
     status = case when public.leads.status in ('not_interested', 'lost') then 'new'::public.lead_status else public.leads.status end,
     consent = true,
@@ -499,20 +689,21 @@ begin
     last_submitted_at = now()
   returning id, (xmax = 0) into v_lead, v_new;
 
-  insert into public.lead_submissions (lead_id, enquiry_type, program_id, organization, message, source,
+  insert into public.lead_submissions (lead_id, enquiry_type, program_id, certification_id, program_title, certification_name, organization, message, source,
                                        utm_source, utm_medium, utm_campaign, utm_term, utm_content)
-  values (v_lead, p_enquiry_type, v_program, p_organization, p_message, p_source,
-          p_utm_source, p_utm_medium, p_utm_campaign, p_utm_term, p_utm_content);
+  values (v_lead, v_type, v_program, v_cert, v_ptitle, v_cname, coalesce(p ->> 'organization', ''), coalesce(p ->> 'message', ''), coalesce(p ->> 'source', ''),
+          coalesce(p ->> 'utm_source', ''), coalesce(p ->> 'utm_medium', ''), coalesce(p ->> 'utm_campaign', ''), coalesce(p ->> 'utm_term', ''), coalesce(p ->> 'utm_content', ''));
 
-  return jsonb_build_object('lead_id', v_lead, 'is_new', v_new, 'program_title', coalesce(v_title, ''));
+  return jsonb_build_object('lead_id', v_lead, 'is_new', v_new, 'program_title', v_ptitle, 'certification_name', v_cname);
 end $$;
-revoke all on function public.submit_lead(text, text, text, text, text, public.enquiry_type, text, text, text, text, text, text, text, text) from public, anon, authenticated;
-grant execute on function public.submit_lead(text, text, text, text, text, public.enquiry_type, text, text, text, text, text, text, text, text) to service_role;
+revoke all on function public.submit_lead(jsonb) from public, anon, authenticated;
+grant execute on function public.submit_lead(jsonb) to service_role;
 
--- ---------- 7. replace_program_children(): save a program's modules, batches and FAQs in ONE transaction ----------
--- Runs as the calling admin, so Row Level Security still decides who may change what. If anything fails, nothing changes.
-create or replace function public.replace_program_children(p_program uuid, p_modules jsonb, p_batches jsonb, p_faqs jsonb)
-returns void language plpgsql as $$
+-- ---------- 7. Saving a program or certification with its children, in ONE transaction ----------
+-- One jsonb payload each, so the signature never changes. They run as the calling admin, so Row Level Security still decides who may change
+-- what. If anything fails, nothing changes. (Batches have their own admin screen and are plain rows.)
+drop function if exists public.replace_program_children(uuid, jsonb, jsonb, jsonb);
+create or replace function public.save_program_children(p_program uuid, p jsonb) returns void language plpgsql as $$
 begin
   delete from public.program_modules where program_id = p_program;
   insert into public.program_modules (program_id, position, title, topics, tools, deliverable)
@@ -520,26 +711,94 @@ begin
          coalesce(array(select jsonb_array_elements_text(t.m -> 'topics')), '{}'),
          coalesce(array(select jsonb_array_elements_text(t.m -> 'tools')), '{}'),
          coalesce(t.m ->> 'deliverable', '')
-  from jsonb_array_elements(coalesce(p_modules, '[]'::jsonb)) with ordinality as t(m, ord);
-
-  delete from public.batches where program_id = p_program;
-  insert into public.batches (program_id, start_date, mode, fee_text, status)
-  select p_program, nullif(t.b ->> 'start_date', '')::date, nullif(t.b ->> 'mode', '')::public.delivery_mode,
-         coalesce(t.b ->> 'fee_text', ''), coalesce(nullif(t.b ->> 'status', ''), 'upcoming')::public.batch_status
-  from jsonb_array_elements(coalesce(p_batches, '[]'::jsonb)) as t(b);
+  from jsonb_array_elements(coalesce(p -> 'modules', '[]'::jsonb)) with ordinality as t(m, ord);
 
   delete from public.faqs where program_id = p_program;
   insert into public.faqs (program_id, question, answer, position, is_published)
   select p_program, t.f ->> 'question', coalesce(t.f ->> 'answer', ''), (t.ord - 1)::int, coalesce((t.f ->> 'is_published')::boolean, true)
-  from jsonb_array_elements(coalesce(p_faqs, '[]'::jsonb)) with ordinality as t(f, ord);
-end $$;
-revoke all on function public.replace_program_children(uuid, jsonb, jsonb, jsonb) from public, anon;
-grant execute on function public.replace_program_children(uuid, jsonb, jsonb, jsonb) to authenticated, service_role;
+  from jsonb_array_elements(coalesce(p -> 'faqs', '[]'::jsonb)) with ordinality as t(f, ord);
 
--- ---------- 7b. replace_global_faqs(): the same, for site-wide FAQs (program_id is null) ----------
+  delete from public.program_certifications where program_id = p_program;
+  insert into public.program_certifications (program_id, certification_id, relationship)
+  select distinct on (t.c ->> 'certification_id') p_program, (t.c ->> 'certification_id')::uuid, coalesce(nullif(t.c ->> 'relationship', ''), 'preparation')::public.cert_relationship
+  from jsonb_array_elements(coalesce(p -> 'certifications', '[]'::jsonb)) as t(c);
+end $$;
+revoke all on function public.save_program_children(uuid, jsonb) from public, anon;
+grant execute on function public.save_program_children(uuid, jsonb) to authenticated, service_role;
+
+create or replace function public.save_certification_children(p_cert uuid, p jsonb) returns void language plpgsql as $$
+begin
+  delete from public.faqs where certification_id = p_cert;
+  insert into public.faqs (certification_id, question, answer, position, is_published)
+  select p_cert, t.f ->> 'question', coalesce(t.f ->> 'answer', ''), (t.ord - 1)::int, coalesce((t.f ->> 'is_published')::boolean, true)
+  from jsonb_array_elements(coalesce(p -> 'faqs', '[]'::jsonb)) with ordinality as t(f, ord);
+end $$;
+revoke all on function public.save_certification_children(uuid, jsonb) from public, anon;
+grant execute on function public.save_certification_children(uuid, jsonb) to authenticated, service_role;
+
+-- Insert OR update ONE row from a jsonb object, touching only the columns present in the object. The caller says which (p_is_new), so a
+-- stale form for a row deleted in another tab can never re-create it. Table names are allow-listed and column names come from the
+-- catalog and are quoted, so the dynamic SQL cannot be steered; keys that are not columns are an error (a typo never saves silently).
+-- Runs as the caller, so Row Level Security decides who may write. An update that matched nothing raises 42501.
+drop function if exists public.upsert_row(text, uuid, jsonb);
+create or replace function public.upsert_row(p_table text, p_id uuid, p_row jsonb, p_is_new boolean) returns void language plpgsql as $$
+declare
+  cols text; bad text; n bigint;
+begin
+  if p_table not in ('programs', 'certifications') then raise exception 'upsert_row: table not allowed' using errcode = '42501'; end if;
+  if p_is_new is null then raise exception 'upsert_row: is_new must be true or false'; end if;
+  if jsonb_typeof(p_row) is distinct from 'object' then raise exception 'upsert_row: row must be a JSON object'; end if;
+  select string_agg(k, ', ') into bad from jsonb_object_keys(p_row) k
+  where not exists (select 1 from pg_attribute a where a.attrelid = ('public.' || quote_ident(p_table))::regclass and a.attnum > 0 and not a.attisdropped and a.attname = k);
+  if bad is not null then raise exception 'upsert_row: unknown column(s) %', bad using errcode = '42703'; end if;
+  select string_agg(quote_ident(a.attname), ', ') into cols
+  from pg_attribute a
+  where a.attrelid = ('public.' || quote_ident(p_table))::regclass and a.attnum > 0 and not a.attisdropped
+    and a.attname not in ('id', 'created_at', 'updated_at') and p_row ? a.attname;
+  if cols is null then raise exception 'upsert_row: nothing to save'; end if;
+  if p_is_new then
+    execute format('insert into public.%I (id, %s) select $1, %s from jsonb_populate_record(null::public.%I, $2)', p_table, cols, cols, p_table) using p_id, p_row;
+  else
+    execute format('update public.%I set (%s) = (select %s from jsonb_populate_record(null::public.%I, $2)) where id = $1', p_table, cols, cols, p_table) using p_id, p_row;
+    get diagnostics n = row_count;
+    if n = 0 then raise exception 'not found or not allowed' using errcode = '42501'; end if;
+  end if;
+end $$;
+revoke all on function public.upsert_row(text, uuid, jsonb, boolean) from public, anon;
+grant execute on function public.upsert_row(text, uuid, jsonb, boolean) to authenticated, service_role;
+
+-- A program and everything under it, atomically. p = { is_new, row: {...columns}, modules, faqs, certifications }.
+create or replace function public.save_program(p_id uuid, p jsonb) returns uuid language plpgsql as $$
+begin
+  perform public.upsert_row('programs', p_id, p -> 'row', (p ->> 'is_new')::boolean);
+  perform public.save_program_children(p_id, p);
+  return p_id;
+end $$;
+revoke all on function public.save_program(uuid, jsonb) from public, anon;
+grant execute on function public.save_program(uuid, jsonb) to authenticated, service_role;
+
+-- A certification and its FAQs, atomically. p = { is_new, row: {...columns}, faqs }.
+create or replace function public.save_certification(p_id uuid, p jsonb) returns uuid language plpgsql as $$
+begin
+  perform public.upsert_row('certifications', p_id, p -> 'row', (p ->> 'is_new')::boolean);
+  perform public.save_certification_children(p_id, p);
+  return p_id;
+end $$;
+revoke all on function public.save_certification(uuid, jsonb) from public, anon;
+grant execute on function public.save_certification(uuid, jsonb) to authenticated, service_role;
+
+-- A published certification must name its issuing provider. NOT VALID: enforced for every new write, without rescanning old rows.
+do $$ begin
+  if not exists (select 1 from pg_constraint where conname = 'certifications_published_needs_provider') then
+    alter table public.certifications add constraint certifications_published_needs_provider
+      check (status <> 'published' or provider_id is not null) not valid;
+  end if;
+end $$;
+
+-- Site-wide FAQs (no program, no certification).
 create or replace function public.replace_global_faqs(p_faqs jsonb) returns void language plpgsql as $$
 begin
-  delete from public.faqs where program_id is null;
+  delete from public.faqs where program_id is null and certification_id is null;
   insert into public.faqs (program_id, question, answer, position, is_published)
   select null, t.f ->> 'question', coalesce(t.f ->> 'answer', ''), (t.ord - 1)::int, coalesce((t.f ->> 'is_published')::boolean, true)
   from jsonb_array_elements(coalesce(p_faqs, '[]'::jsonb)) with ordinality as t(f, ord);
@@ -557,20 +816,19 @@ drop policy if exists "media is public" on storage.objects;
 create policy "media is public" on storage.objects for select using (bucket_id = 'media');
 drop policy if exists "media staff upload" on storage.objects;
 create policy "media staff upload" on storage.objects for insert to authenticated
-  with check (bucket_id = 'media' and public.app_role() in ('super_admin', 'content_manager', 'event_manager'));
+  with check (bucket_id = 'media' and public.can_use_media());
 drop policy if exists "media staff replace" on storage.objects;
 create policy "media staff replace" on storage.objects for update to authenticated
-  using (bucket_id = 'media' and public.app_role() in ('super_admin', 'content_manager', 'event_manager'));
+  using (bucket_id = 'media' and public.can_use_media());
 drop policy if exists "media staff delete" on storage.objects;
 create policy "media staff delete" on storage.objects for delete to authenticated
-  using (bucket_id = 'media' and public.app_role() in ('super_admin', 'content_manager', 'event_manager'));
+  using (bucket_id = 'media' and public.can_use_media());
 
--- `resumes`: PRIVATE, PDF only, 5 MB. No policy is created for anon or authenticated, so only the server (service-role key) can
+-- `resumes`: PRIVATE, PDF only, 4 MB. No policy is created for anon or authenticated, so only the server (service-role key) can
 -- write to it. Stage 2 adds a read policy for the admissions roles so admins can open files through short-lived signed links.
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
-values ('resumes', 'resumes', false, 5242880, array['application/pdf'])
-on conflict (id) do update set public = false, file_size_limit = 5242880, allowed_mime_types = array['application/pdf'];
+values ('resumes', 'resumes', false, 4194304, array['application/pdf'])
+on conflict (id) do update set public = false, file_size_limit = 4194304, allowed_mime_types = array['application/pdf'];
 
--- ---------- 9. First Super Admin (run by hand after creating the user under Authentication > Users) ----------
--- update public.profiles set role = 'super_admin', is_active = true, full_name = 'Your Name'
--- where id = (select id from auth.users where email = 'you@example.com');
+-- ---------- 9. First Super Admin ----------
+-- Done by hand once: see scripts/first-admin.sql.

@@ -9,6 +9,8 @@ export type LeadInput = {
   organization: string;
   /** program slug, or "" when the visitor has no preference */
   program: string;
+  /** certification slug, or "" */
+  certification: string;
   message: string;
   consent: boolean;
   /** honeypot: real visitors never fill this */
@@ -17,14 +19,14 @@ export type LeadInput = {
   source: string;
   utm: { source: string; medium: string; campaign: string; term: string; content: string };
 };
-export type FieldErrors = Partial<Record<"intent" | "name" | "email" | "phone" | "organization" | "program" | "message" | "consent", string>>;
+export type FieldErrors = Partial<Record<"intent" | "name" | "email" | "phone" | "organization" | "program" | "certification" | "message" | "consent", string>>;
 
 export const LIMITS = { name: 100, email: 254, organization: 120, message: 2000, program: 80, source: 200, utm: 120 } as const;
 const EMAIL_RE = /^[^\s@<>()",;:]+@[^\s@<>()",;:]+\.[^\s@<>()",;:]{2,}$/;
 const PHONE_RE = /^[+\d][\d\s\-()]{6,19}$/;
 
-export const emptyLead = (intent: Intent = "enquiry", program = ""): LeadInput => ({
-  intent, name: "", email: "", phone: "", organization: "", program, message: "", consent: false, website: "",
+export const emptyLead = (intent: Intent = "enquiry", program = "", certification = ""): LeadInput => ({
+  intent, name: "", email: "", phone: "", organization: "", program, certification, message: "", consent: false, website: "",
   source: "", utm: { source: "", medium: "", campaign: "", term: "", content: "" },
 });
 
@@ -40,6 +42,7 @@ export function validateLead(v: LeadInput): FieldErrors {
   if (v.organization.length > LIMITS.organization) e.organization = `Keep this under ${LIMITS.organization} characters.`;
   if (v.intent === "institution" && !v.organization.trim()) e.organization = "Enter your institution or company name.";
   if (v.program.length > LIMITS.program) e.program = "Choose a program from the list.";
+  if (v.certification.length > LIMITS.program) e.certification = "Choose a certification from the list.";
   if (v.message.length > LIMITS.message) e.message = `Keep your message under ${LIMITS.message} characters.`;
   if (!v.consent) e.consent = "Please confirm that we may contact you about your enquiry.";
   return e;
@@ -68,6 +71,7 @@ export function parseLead(raw: unknown): LeadInput | null {
     phone: typeof o.phone === "string" ? o.phone.trim() : "",
     organization: typeof o.organization === "string" ? o.organization.trim() : "",
     program: typeof o.program === "string" ? o.program.trim() : "",
+    certification: s(o, "certification", LIMITS.program),
     message: typeof o.message === "string" ? o.message.trim() : "",
     consent: o.consent === true,
     website: s(o, "website", 200),

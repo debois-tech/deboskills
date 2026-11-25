@@ -28,8 +28,8 @@ export const whatsappHref = (message: string) =>
 export const NAV = [
   { label: "Home", href: "/" },
   { label: "Programs", href: "/programs" },
+  { label: "Certifications", href: "/certifications" },
   { label: "About", href: "/about" },
-  { label: "FAQs", href: "/faqs" },
   { label: "Contact", href: "/contact" },
 ] as const;
 

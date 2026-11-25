@@ -1,0 +1,91 @@
+import { describe, expect, it } from "vitest";
+import { httpUrl, parseBatchForm, parseCertificationForm, parseProviderForm } from "./catalog-forms";
+import { parseProgramForm } from "./program-form";
+
+const form = (entries: Record<string, string | string[]>) => {
+  const fd = new FormData();
+  for (const [k, v] of Object.entries(entries)) for (const x of Array.isArray(v) ? v : [v]) fd.append(k, x);
+  return fd;
+};
+const ID = "11111111-1111-4111-8111-111111111111";
+const ID2 = "22222222-2222-4222-8222-222222222222";
+
+describe("program fees", () => {
+  it("reads whole rupees, with commas or the rupee sign", () => {
+    const { value, errors } = parseProgramForm(form({ title: "X", feeAmount: "₹12,500", discountedFeeAmount: "10000" }));
+    expect(errors).toEqual({});
+    expect([value.feeAmount, value.discountedFeeAmount]).toEqual([12500, 10000]);
+  });
+  it("treats an empty fee as not published", () => expect(parseProgramForm(form({ title: "X" })).value.feeAmount).toBeNull());
+  it("rejects decimals, words and a discount above the fee", () => {
+    expect(parseProgramForm(form({ title: "X", feeAmount: "12.5" })).errors.feeAmount).toBeTruthy();
+    expect(parseProgramForm(form({ title: "X", feeAmount: "free" })).errors.feeAmount).toBeTruthy();
+    expect(parseProgramForm(form({ title: "X", feeAmount: "100", discountedFeeAmount: "200" })).errors.discountedFeeAmount).toBeTruthy();
+    expect(parseProgramForm(form({ title: "X", discountedFeeAmount: "200" })).errors.feeAmount).toBeTruthy();
+  });
+});
+
+describe("program certification links", () => {
+  it("keeps ticked certifications with their relationship, ignores bad ids and unknown relationships", () => {
+    const { value } = parseProgramForm(form({ title: "X", cert: [ID, "not-an-id", ID, ID2], [`rel:${ID}`]: "exam_guidance", [`rel:${ID2}`]: "bogus" }));
+    expect(value.certifications).toEqual([{ certificationId: ID, relationship: "exam_guidance" }, { certificationId: ID2, relationship: "preparation" }]);
+  });
+  it("rejects a category that is not an id", () => expect(parseProgramForm(form({ title: "X", categoryId: "x' or 1=1" })).errors.categoryId).toBeTruthy());
+});
+
+describe("parseBatchForm", () => {
+  it("needs a program and keeps registration separate from status", () => {
+    expect(parseBatchForm(form({})).errors.programId).toBeTruthy();
+    const { value, errors } = parseBatchForm(form({ programId: ID, status: "full", registrationOpen: "on", seatsAvailable: "0" }));
+    expect(errors).toEqual({});
+    expect([value.status, value.registrationOpen, value.seatsAvailable, value.timezone]).toEqual(["full", true, 0, "Asia/Kolkata"]);
+  });
+  it("flags an end before the start, bad seats and bad time zones", () => {
+    expect(parseBatchForm(form({ programId: ID, startDate: "2027-02-01", endDate: "2027-01-01" })).errors.endDate).toBeTruthy();
+    expect(parseBatchForm(form({ programId: ID, seatsAvailable: "-3" })).errors.seatsAvailable).toBeTruthy();
+    expect(parseBatchForm(form({ programId: ID, timezone: "Mars/Base" })).errors.timezone).toBeTruthy();
+  });
+  it("falls back to upcoming and hidden for unknown input", () => {
+    const { value } = parseBatchForm(form({ programId: ID, status: "hacked" }));
+    expect([value.status, value.isPublished]).toEqual(["upcoming", false]);
+  });
+});
+
+describe("httpUrl", () => {
+  it("accepts http(s) only", () => {
+    expect(httpUrl("https://aws.amazon.com/certification/")).toContain("https://aws.amazon.com");
+    expect(httpUrl("")).toBe("");
+    expect(httpUrl("javascript:alert(1)")).toBeNull();
+    expect(httpUrl("not a url")).toBeNull();
+  });
+});
+
+describe("parseProviderForm", () => {
+  it("makes a slug and rejects a script URL", () => {
+    expect(parseProviderForm(form({ name: "Amazon Web Services" })).value.slug).toBe("amazon-web-services");
+    expect(parseProviderForm(form({ name: "X", websiteUrl: "javascript:alert(1)" })).errors.websiteUrl).toBeTruthy();
+  });
+});
+
+describe("parseCertificationForm", () => {
+  it("requires a name and rejects unsafe links", () => {
+    expect(parseCertificationForm(form({})).errors.name).toBeTruthy();
+    expect(parseCertificationForm(form({ name: "X", officialUrl: "javascript:1" })).errors.officialUrl).toBeTruthy();
+  });
+  it("keeps offering flags separate and lists one item per line", () => {
+    const { value } = parseCertificationForm(form({ name: "Cloud Practitioner", prepAvailable: "on", examDomains: "A\n\nB", providerId: ID }));
+    expect([value.slug, value.prepAvailable, value.examFeeIncluded, value.examDomains, value.providerId, value.status]).toEqual(["cloud-practitioner", true, false, ["A", "B"], ID, "draft"]);
+  });
+});
+
+describe("dates and publishing rules", () => {
+  it("rejects impossible calendar dates", () => {
+    expect(parseBatchForm(form({ programId: ID, startDate: "2027-02-30" })).errors.startDate).toBeTruthy();
+    expect(parseBatchForm(form({ programId: ID, startDate: "2027-02-28" })).errors.startDate).toBeUndefined();
+  });
+  it("will not publish a certification without its issuing provider", () => {
+    expect(parseCertificationForm(form({ name: "X", status: "published" })).errors.providerId).toBeTruthy();
+    expect(parseCertificationForm(form({ name: "X", status: "published", providerId: ID })).errors.providerId).toBeUndefined();
+    expect(parseCertificationForm(form({ name: "X", status: "draft" })).errors.providerId).toBeUndefined();
+  });
+});

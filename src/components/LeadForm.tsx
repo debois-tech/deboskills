@@ -18,8 +18,10 @@ const field = "mt-1 block min-h-11 w-full rounded-[var(--radius-sm)] border bord
 const lbl = "block text-sm font-semibold";
 
 /** The one enquiry/application form (Apply, Contact, program pages). Validation is shared with the server; typed input survives a failed send. */
-export function LeadForm({ programs, initialIntent = "enquiry", initialProgram = "" }: { programs: ProgramOption[]; initialIntent?: Intent; initialProgram?: string }) {
-  const [v, setV] = useState<LeadInput>(() => emptyLead(initialIntent, programs.some((p) => p.slug === initialProgram) ? initialProgram : ""));
+export function LeadForm({ programs, certifications = [], initialIntent = "enquiry", initialProgram = "", initialCertification = "" }: {
+  programs: ProgramOption[]; certifications?: { slug: string; name: string }[]; initialIntent?: Intent; initialProgram?: string; initialCertification?: string;
+}) {
+  const [v, setV] = useState<LeadInput>(() => emptyLead(initialIntent, programs.some((p) => p.slug === initialProgram) ? initialProgram : "", certifications.some((c) => c.slug === initialCertification) ? initialCertification : ""));
   const [errors, setErrors] = useState<FieldErrors>({});
   const [phase, setPhase] = useState<Phase>("idle");
   const [failCode, setFailCode] = useState("");
@@ -27,7 +29,7 @@ export function LeadForm({ programs, initialIntent = "enquiry", initialProgram =
   const summaryRef = useRef<HTMLDivElement>(null);
   const resultRef = useRef<HTMLDivElement>(null);
 
-  const set = (k: "intent" | "name" | "email" | "phone" | "organization" | "program" | "message" | "website" | "consent") =>
+  const set = (k: "intent" | "name" | "email" | "phone" | "organization" | "program" | "certification" | "message" | "website" | "consent") =>
     (e: ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
       const value = e.target instanceof HTMLInputElement && e.target.type === "checkbox" ? e.target.checked : e.target.value;
       setV((p) => ({ ...p, [k]: value }));
@@ -146,6 +148,15 @@ export function LeadForm({ programs, initialIntent = "enquiry", initialProgram =
             {programs.map((p) => <option key={p.slug} value={p.slug}>{p.title}</option>)}
           </select>{err("program")}
         </div>
+        {certifications.length > 0 && (
+          <div className="sm:col-span-2">
+            <label htmlFor="f-certification" className={lbl}>Certification you are interested in</label>
+            <select id="f-certification" className={field} value={v.certification} onChange={set("certification")} {...a11y("certification")}>
+              <option value="">None</option>
+              {certifications.map((c) => <option key={c.slug} value={c.slug}>{c.name}</option>)}
+            </select>{err("certification")}
+          </div>
+        )}
         <div className="sm:col-span-2">
           <label htmlFor="f-message" className={lbl}>Message</label>
           <textarea id="f-message" rows={4} className={field} value={v.message} onChange={set("message")} {...a11y("message")} />{err("message")}

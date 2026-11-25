@@ -5,21 +5,22 @@ import { serverClient } from "@/lib/supabase/server";
 import { setProgramStatus } from "../actions";
 
 export const metadata = { title: "Programs" };
-type Row = { id: string; slug: string; title: string; category: string; status: string; updated_at: string };
+type Row = { id: string; slug: string; title: string; status: string; updated_at: string; program_categories: { name: string } | null };
 
-export default async function ProgramsAdminPage({ searchParams }: { searchParams: Promise<{ saved?: string; deleted?: string }> }) {
+export default async function ProgramsAdminPage({ searchParams }: { searchParams: Promise<{ saved?: string; deleted?: string; error?: string }> }) {
   const admin = await requireRole(ACCESS.programsView);
-  const { saved, deleted } = await searchParams;
+  const { saved, deleted, error } = await searchParams;
   const canWrite = can(admin, "programsWrite");
   const canPublish = can(admin, "programsPublish");
-  const { data } = await (await serverClient()).from("programs").select("id, slug, title, category, status, updated_at").order("updated_at", { ascending: false });
-  const rows = (data ?? []) as Row[];
+  const { data } = await (await serverClient()).from("programs").select("id, slug, title, status, updated_at, program_categories(name)").order("updated_at", { ascending: false });
+  const rows = (data ?? []) as unknown as Row[];
 
   return (
     <>
       <AdminTitle title="Programs" lead="Only Published programs appear on the website." actions={canWrite ? <Link href="/admin/programs/new" className={adminButton}>New program</Link> : undefined} />
       {saved && <Notice kind="ok">Saved.</Notice>}
       {deleted && <Notice kind="ok">Program deleted.</Notice>}
+      {error && <Notice kind="error">{error}</Notice>}
       {rows.length === 0 ? (
         <p className="max-w-xl border-t-2 border-ink pt-6 text-lg text-muted">No programs yet.{canWrite ? " Create the first one to put it on the website." : ""}</p>
       ) : (
@@ -30,7 +31,7 @@ export default async function ProgramsAdminPage({ searchParams }: { searchParams
               {rows.map((p) => (
                 <tr key={p.id}>
                   <td className={td}><p className="font-semibold">{p.title}</p><p className="font-mono text-xs text-muted">/programs/{p.slug}</p></td>
-                  <td className={td}>{p.category || <span className="text-muted">None</span>}</td>
+                  <td className={td}>{p.program_categories?.name || <span className="text-muted">None</span>}</td>
                   <td className={td}><Pill tone={p.status === "published" ? "good" : "plain"}>{p.status[0].toUpperCase() + p.status.slice(1)}</Pill></td>
                   <td className={td}>{dateTime(p.updated_at)}</td>
                   <td className={`${td} whitespace-nowrap`}>

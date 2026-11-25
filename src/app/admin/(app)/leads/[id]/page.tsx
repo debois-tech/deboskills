@@ -10,9 +10,9 @@ export const metadata = { title: "Lead" };
 
 type Lead = {
   id: string; name: string; phone: string; email: string; enquiry_type: string; status: string; assigned_to: string | null; source: string;
-  utm_source: string; utm_medium: string; utm_campaign: string; utm_term: string; utm_content: string; consented_at: string | null; created_at: string; programs: { title: string } | null;
+  utm_source: string; utm_medium: string; utm_campaign: string; utm_term: string; utm_content: string; consented_at: string | null; created_at: string; program_title: string; certification_name: string; programs: { title: string } | null;
 };
-type Sub = { id: string; enquiry_type: string; organization: string; message: string; source: string; created_at: string; programs: { title: string } | null };
+type Sub = { id: string; enquiry_type: string; organization: string; message: string; source: string; created_at: string; program_title: string; certification_name: string; programs: { title: string } | null };
 type Note = { id: string; body: string; created_at: string; author: { full_name: string } | null };
 
 export default async function LeadPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ saved?: string; error?: string }> }) {
@@ -23,7 +23,7 @@ export default async function LeadPage({ params, searchParams }: { params: Promi
   const supabase = await serverClient();
   const [lead, subs, notes, team] = await Promise.all([
     supabase.from("leads").select("*, programs(title)").eq("id", id).maybeSingle(),
-    supabase.from("lead_submissions").select("id, enquiry_type, organization, message, source, created_at, programs(title)").eq("lead_id", id).order("created_at", { ascending: false }),
+    supabase.from("lead_submissions").select("id, enquiry_type, organization, message, source, created_at, program_title, certification_name, programs(title)").eq("lead_id", id).order("created_at", { ascending: false }),
     supabase.from("lead_notes").select("id, body, created_at, author:profiles!author_id(full_name)").eq("lead_id", id).order("created_at", { ascending: false }),
     canAssign ? supabase.from("profiles").select("id, full_name, email, role").eq("is_active", true).in("role", [...LEAD_OWNER_ROLES]).order("full_name") : Promise.resolve({ data: [] }),
   ]);
@@ -33,7 +33,7 @@ export default async function LeadPage({ params, searchParams }: { params: Promi
 
   return (
     <>
-      <AdminTitle title={l.name} lead={`${ENQUIRY_LABEL[l.enquiry_type] ?? l.enquiry_type}${l.programs ? ` about ${l.programs.title}` : ""}`}
+      <AdminTitle title={l.name} lead={`${ENQUIRY_LABEL[l.enquiry_type] ?? l.enquiry_type}${(l.programs?.title || l.program_title) ? ` about ${l.programs?.title || l.program_title}` : ""}${l.certification_name ? `, certification ${l.certification_name}` : ""}`}
         actions={<Link href="/admin/leads" className="text-sm font-semibold underline underline-offset-4">Back to leads</Link>} />
       {saved && <Notice kind="ok">Saved.</Notice>}
       {error && <Notice kind="error">{error}</Notice>}
@@ -94,7 +94,7 @@ export default async function LeadPage({ params, searchParams }: { params: Promi
             <ol className="mt-4 divide-y divide-line border-y border-line">
               {((subs.data ?? []) as unknown as Sub[]).map((s) => (
                 <li key={s.id} className="py-4">
-                  <p className="font-semibold">{ENQUIRY_LABEL[s.enquiry_type] ?? s.enquiry_type}{s.programs ? `, ${s.programs.title}` : ""}</p>
+                  <p className="font-semibold">{ENQUIRY_LABEL[s.enquiry_type] ?? s.enquiry_type}{(s.programs?.title || s.program_title) ? `, ${s.programs?.title || s.program_title}` : ""}{s.certification_name ? `, certification ${s.certification_name}` : ""}</p>
                   <p className="text-sm text-muted">{dateTime(s.created_at)}{s.source ? `, from ${s.source}` : ""}</p>
                   {s.organization && <p className="mt-2 text-[15px]">Organisation: {s.organization}</p>}
                   {s.message && <p className="mt-2 whitespace-pre-line">{s.message}</p>}

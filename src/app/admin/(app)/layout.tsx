@@ -22,10 +22,14 @@ export default async function AdminAppLayout({ children }: { children: React.Rea
   const items = [
     { href: "/admin", label: "Overview", ok: true },
     { href: "/admin/programs", label: "Programs", ok: can(admin, "programsView") },
+    { href: "/admin/batches", label: "Batches", ok: can(admin, "batches") },
+    { href: "/admin/certifications", label: "Certifications", ok: can(admin, "certifications") },
+    { href: "/admin/certification-providers", label: "Providers", ok: can(admin, "providers") },
     { href: "/admin/categories", label: "Categories", ok: can(admin, "categories") },
     { href: "/admin/faqs", label: "FAQs", ok: can(admin, "faqs") },
     { href: "/admin/media", label: "Media", ok: can(admin, "media") },
     { href: "/admin/leads", label: "Leads", ok: can(admin, "leads") },
+    { href: "/admin/certification-enquiries", label: "Certification enquiries", ok: can(admin, "certEnquiries") },
     { href: "/admin/users", label: "Users", ok: can(admin, "users") },
   ].filter((i) => i.ok);
 

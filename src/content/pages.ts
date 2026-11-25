@@ -120,3 +120,37 @@ export const TERMS: LegalSection[] = [
   { heading: "Content", paragraphs: ["The text, design and logos on this website belong to DeboisTech IT Solutions LLP or its licensors. Please do not copy them without permission."] },
   { heading: "Changes", paragraphs: ["We may update these terms. The version on this page is the one that applies when you use the site."] },
 ];
+
+export const PROGRAMS_PAGE = {
+  title: "Programs.",
+  lead: "Practical technology programs. Filter by category, technology, level or format, then open one to see its full curriculum, tools and schedule.",
+  openLabel: "Only programs with registration open",
+  noMatch: { title: "No program matches those filters.", body: "Try removing a filter, or tell us what you are looking for and the team will point you to the right program." },
+  empty: { title: "No programs are published yet.", body: "The first programs are being finalised. Leave your details and the team will write to you when a batch opens." },
+  why: { title: "Why choose DeboSkills." },
+  cta: { title: "Not sure which program fits?", lead: "Tell us where you are now and we will point you to the right one." },
+} as const;
+
+/** The issuer wording the Final PRD requires on every certification page: the provider awards the credential, DeboSkills provides training. */
+export const CERT_ISSUER_NOTE =
+  "DeboSkills provides training and preparation. The certification itself is awarded by its provider to candidates who meet the provider's exam requirements. Training does not automatically grant the certification.";
+
+export const CERTIFICATIONS_PAGE = {
+  title: "Certifications.",
+  lead: "Prepare for globally recognised technology certifications through structured learning and practical sessions. Each certification is issued by its provider; DeboSkills provides the training.",
+  featured: { title: "Featured certifications." },
+  all: { title: "All certifications.", providerLabel: "Provider", domainLabel: "Domain" },
+  empty: { title: "No certifications are published yet.", body: "Certification pathways are being finalised. Ask us what is planned and the team will tell you what has been decided." },
+  noMatch: { title: "No certification matches those filters.", body: "Try removing a filter, or ask the team what is being planned." },
+  programs: { title: "Preparation programs.", lead: "Programs that prepare you for one or more of these certifications." },
+  how: {
+    title: "How preparation works.",
+    steps: [
+      { name: "Choose", body: "Pick the certification and the program that prepares for it." },
+      { name: "Learn", body: "Work through the program with structured sessions and hands-on practice." },
+      { name: "Revise", body: "Use the practice material and revision the program includes." },
+      { name: "Register", body: "Book the exam with the provider when you are ready. Check whether the exam fee is included in your program." },
+    ],
+  },
+  cta: { title: "Ready to prepare?", lead: "Ask about a certification and the team will explain the preparation pathway.", primary: { label: "Ask about a certification", href: "/apply" }, secondary: { label: "Explore programs", href: "/programs" } },
+} as const;

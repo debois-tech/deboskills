@@ -11,6 +11,7 @@ import { getGlobalFaqs, getPublishedPrograms } from "@/lib/data/public";
 export default async function HomePage() {
   const [programs, faqs] = await Promise.all([getPublishedPrograms(), getGlobalFaqs()]);
   const faqItems = faqs.length ? faqs : DEFAULT_FAQS;
+  const featuredFirst = [...programs].sort((a, b) => Number(b.isFeatured) - Number(a.isFeatured));
 
   // Five sections after the hero: tones alternate white, black, white, black, white (see rhythm()).
   const sections = rhythm([
@@ -22,7 +23,7 @@ export default async function HomePage() {
           {programs.length ? (
             <InView threshold={0.1}>
               <div className="reveal grid gap-6 md:grid-cols-2">
-                {programs.slice(0, 4).map((p) => <ProgramCard key={p.slug} program={p} />)}
+                {featuredFirst.slice(0, 4).map((p) => <ProgramCard key={p.slug} program={p} />)}
               </div>
               {programs.length > 4 && <div className="mt-10"><ButtonLink href="/programs" variant="secondary">See all programs</ButtonLink></div>}
             </InView>

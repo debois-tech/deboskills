@@ -3,7 +3,14 @@ export const MEDIA_PATH = /^[0-9a-f-]{36}\.(png|jpg|webp)$/i;
 export const MAX_MEDIA_BYTES = 2 * 1024 * 1024;
 
 /** Every table column that stores a media path. A library file can be deleted only when none of these point at it. Add a row per stage. */
-export const MEDIA_REFERENCES = [{ table: "programs", column: "image_path", label: "a program" }] as const;
+export const MEDIA_REFERENCES = [
+  { table: "programs", column: "image_path", label: "a program" },
+  { table: "programs", column: "banner_path", label: "a program" },
+  { table: "programs", column: "social_image_path", label: "a program" },
+  { table: "certifications", column: "badge_path", label: "a certification" },
+  { table: "certifications", column: "banner_path", label: "a certification" },
+  { table: "certification_providers", column: "logo_path", label: "a provider" },
+] as const;
 
 /** Public URL of a file in the media library, or "" when no path is set or Supabase is not configured. */
 export function mediaUrl(path: string): string {

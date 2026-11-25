@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { AdminTitle, Notice, adminButtonQuiet } from "@/components/admin/ui";
 import { ProgramForm } from "@/components/admin/ProgramForm";
 import { ACCESS, requireRole } from "@/lib/admin/auth";
+import { programFormChoices } from "@/lib/admin/catalog-query";
 import { listMediaForPicker } from "@/lib/admin/media-query";
 import { PROGRAM_SELECT, rowToProgram } from "@/lib/data/map";
 import { isUuid } from "@/lib/ids";
@@ -18,6 +19,7 @@ export default async function EditProgramPage({ params, searchParams }: { params
   const { data } = await (await serverClient()).from("programs").select(PROGRAM_SELECT).eq("id", id).maybeSingle();
   if (!data) notFound();
   const program = rowToProgram(data);
+  const [media, choices] = await Promise.all([listMediaForPicker(), programFormChoices()]);
 
   return (
     <>
@@ -28,7 +30,7 @@ export default async function EditProgramPage({ params, searchParams }: { params
         </>} />
       {saved && <Notice kind="ok">Saved. Changes are live on the website for published programs.</Notice>}
       {error && <Notice kind="error">{error}</Notice>}
-      <ProgramForm key={`${program.id}-${saved ?? ""}`} program={program} media={await listMediaForPicker()} />
+      <ProgramForm key={`${program.id}-${saved ?? ""}`} program={program} media={media} {...choices} />
 
       <section aria-labelledby="danger" className="mt-14 max-w-4xl border-t-2 border-error pt-6">
         <h2 id="danger" className="text-xl font-extrabold text-error">Delete this program</h2>

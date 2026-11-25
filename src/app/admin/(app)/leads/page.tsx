@@ -13,7 +13,8 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
   const canExport = can(admin, "leadsExport");
   const sp = await searchParams;
   const f = parseLeadFilters(sp);
-  const page = Math.max(1, Number(Array.isArray(sp.page) ? sp.page[0] : sp.page) || 1);
+  const rawPage = Array.isArray(sp.page) ? sp.page[0] : sp.page;
+  const page = /^\d{1,6}$/.test(rawPage ?? "") ? Math.max(1, Number(rawPage)) : 1;
   const supabase = await serverClient();
 
   let q = supabase.from("leads")

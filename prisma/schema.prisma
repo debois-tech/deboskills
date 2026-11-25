@@ -43,9 +43,12 @@ enum SkillLevel {
 
 enum BatchStatus {
   upcoming
-  enrolling
-  closed
+  registration_open
+  filling_fast
+  full
+  ongoing
   completed
+  cancelled
 
   @@map("batch_status")
 }
@@ -54,6 +57,7 @@ enum EnquiryType {
   learner
   enquiry
   institution
+  certification
 
   @@map("enquiry_type")
 }
@@ -69,6 +73,17 @@ enum LeadStatus {
   lost
 
   @@map("lead_status")
+}
+
+/// How a program relates to a certification (Final PRD section 7E).
+enum CertRelationship {
+  preparation
+  exam_guidance
+  exam_included
+  certification_earned
+  completion_certificate
+
+  @@map("cert_relationship")
 }
 
 /// One row per admin user. `id` equals auth.users.id (foreign key added in appendix.sql).
@@ -96,6 +111,9 @@ model ProgramCategory {
   name      String
   position  Int      @default(0)
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  programs       Program[]
+  certifications Certification[]
 
   @@map("program_categories")
 }
@@ -138,7 +156,7 @@ model Program {
   title          String
   summary        String        @default("")
   overview       String        @default("")
-  category       String        @default("")
+  categoryId     String?       @map("category_id") @db.Uuid
   duration       String        @default("")
   mode           DeliveryMode?
   level          SkillLevel?
@@ -147,22 +165,36 @@ model Program {
   eligibility    String        @default("")
   outcomes       String[]      @default([])
   tools          String[]      @default([])
-  feeText        String        @default("") @map("fee_text")
   feeInclusions  String        @default("") @map("fee_inclusions")
+  /// Whole rupees. The discounted fee, when set, is the price to pay.
+  feeAmount      Int?          @map("fee_amount")
+  discountedFeeAmount Int?     @map("discounted_fee_amount")
+  installmentText String       @default("") @map("installment_text")
+  paymentInstructions String   @default("") @map("payment_instructions")
+  registrationDeadline DateTime? @map("registration_deadline") @db.Date
+  projects       String[]      @default([])
+  methodology    String        @default("")
+  isFeatured     Boolean       @default(false) @map("is_featured")
+  /// media library paths: thumbnail (cards), banner (page top), social sharing image
   imagePath      String        @default("") @map("image_path")
+  bannerPath     String        @default("") @map("banner_path")
+  socialImagePath String       @default("") @map("social_image_path")
   status         ProgramStatus @default(draft)
   seoTitle       String        @default("") @map("seo_title")
   seoDescription String        @default("") @map("seo_description")
   createdAt      DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt      DateTime      @default(now()) @map("updated_at") @db.Timestamptz(6)
 
-  modules     ProgramModule[]
-  batches     Batch[]
-  faqs        Faq[]
-  leads       Lead[]
-  submissions LeadSubmission[]
+  category       ProgramCategory? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  modules        ProgramModule[]
+  batches        Batch[]
+  faqs           Faq[]
+  leads          Lead[]
+  submissions    LeadSubmission[]
+  certifications ProgramCertification[]
 
   @@index([status])
+  @@index([categoryId])
   @@map("programs")
 }
 
@@ -184,9 +216,19 @@ model ProgramModule {
 model Batch {
   id        String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   programId String       @map("program_id") @db.Uuid
+  code      String       @default("")
   startDate DateTime?    @map("start_date") @db.Date
+  endDate   DateTime?    @map("end_date") @db.Date
+  schedule  String       @default("")
+  timezone  String       @default("Asia/Kolkata")
   mode      DeliveryMode?
-  feeText   String       @default("") @map("fee_text")
+  seatsAvailable Int?    @map("seats_available")
+  registrationDeadline DateTime? @map("registration_deadline") @db.Date
+  /// Opened and closed by hand, independently of `status` (Final PRD FR-04).
+  registrationOpen Boolean @default(false) @map("registration_open")
+  /// Whole rupees; overrides the program fee for this batch.
+  feeOverride Int?       @map("fee_override")
+  isPublished Boolean    @default(true) @map("is_published")
   status    BatchStatus  @default(upcoming)
 
   program Program @relation(fields: [programId], references: [id], onDelete: Cascade)
@@ -195,10 +237,11 @@ model Batch {
   @@map("batches")
 }
 
-/// program_id NULL = a site-wide FAQ.
+/// program_id and certification_id both NULL = a site-wide FAQ.
 model Faq {
   id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   programId   String?  @map("program_id") @db.Uuid
+  certificationId String? @map("certification_id") @db.Uuid
   question    String
   answer      String
   position    Int      @default(0)
@@ -206,8 +249,10 @@ model Faq {
   createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
 
   program Program? @relation(fields: [programId], references: [id], onDelete: Cascade)
+  certification Certification? @relation(fields: [certificationId], references: [id], onDelete: Cascade)
 
   @@index([programId, position])
+  @@index([certificationId, position])
   @@map("faqs")
 }
 
@@ -220,6 +265,10 @@ model Lead {
   phoneNormalised String      @unique @map("phone_normalised")
   email           String
   programId       String?     @map("program_id") @db.Uuid
+  certificationId String?     @map("certification_id") @db.Uuid
+  /// Labels copied at submit time so history survives edits and deletes of the program or certification.
+  programTitle    String      @default("") @map("program_title")
+  certificationName String    @default("") @map("certification_name")
   enquiryType     EnquiryType @map("enquiry_type")
   status          LeadStatus  @default(new)
   assignedTo      String?     @map("assigned_to") @db.Uuid
@@ -236,6 +285,7 @@ model Lead {
   lastSubmittedAt DateTime    @default(now()) @map("last_submitted_at") @db.Timestamptz(6)
 
   program     Program?         @relation(fields: [programId], references: [id], onDelete: SetNull)
+  certification Certification? @relation(fields: [certificationId], references: [id], onDelete: SetNull)
   assignee    Profile?         @relation(fields: [assignedTo], references: [id], onDelete: SetNull)
   submissions LeadSubmission[]
   notes       LeadNote[]
@@ -252,6 +302,9 @@ model LeadSubmission {
   leadId       String      @map("lead_id") @db.Uuid
   enquiryType  EnquiryType @map("enquiry_type")
   programId    String?     @map("program_id") @db.Uuid
+  certificationId String?  @map("certification_id") @db.Uuid
+  programTitle String      @default("") @map("program_title")
+  certificationName String @default("") @map("certification_name")
   organization String      @default("")
   message      String      @default("")
   source       String      @default("")
@@ -264,8 +317,10 @@ model LeadSubmission {
 
   lead    Lead     @relation(fields: [leadId], references: [id], onDelete: Cascade)
   program Program? @relation(fields: [programId], references: [id], onDelete: SetNull)
+  certification Certification? @relation(fields: [certificationId], references: [id], onDelete: SetNull)
 
   @@index([leadId, createdAt])
+  @@index([certificationId])
   @@map("lead_submissions")
 }
 
@@ -281,4 +336,84 @@ model LeadNote {
 
   @@index([leadId, createdAt])
   @@map("lead_notes")
+}
+
+/// Issuers of external credentials (AWS, Microsoft, Google ...). Never DeboSkills for an external certification.
+model CertificationProvider {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  slug       String   @unique
+  name       String
+  websiteUrl String   @default("") @map("website_url")
+  logoPath   String   @default("") @map("logo_path")
+  position   Int      @default(0)
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  certifications Certification[]
+
+  @@map("certification_providers")
+}
+
+/// An external certification (issued by its provider) and what DeboSkills offers around it. Exam facts are entered by the team, never seeded.
+model Certification {
+  id               String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  slug             String        @unique
+  name             String
+  providerId       String?       @map("provider_id") @db.Uuid
+  categoryId       String?       @map("category_id") @db.Uuid
+  summary          String        @default("")
+  description      String        @default("")
+  skills           String[]      @default([])
+  intendedAudience String        @default("") @map("intended_audience")
+  prerequisites    String        @default("")
+  badgePath        String        @default("") @map("badge_path")
+  bannerPath       String        @default("") @map("banner_path")
+  // official information
+  officialUrl      String        @default("") @map("official_url")
+  examCode         String        @default("") @map("exam_code")
+  examDuration     String        @default("") @map("exam_duration")
+  examFormat       String        @default("") @map("exam_format")
+  /// Text, because the provider sets it in its own currency.
+  officialExamFee  String        @default("") @map("official_exam_fee")
+  examDomains      String[]      @default([]) @map("exam_domains")
+  validity         String        @default("")
+  docsUrl          String        @default("") @map("docs_url")
+  // what DeboSkills offers
+  prepAvailable    Boolean       @default(false) @map("prep_available")
+  examGuidance     Boolean       @default(false) @map("exam_guidance")
+  examFeeIncluded  Boolean       @default(false) @map("exam_fee_included")
+  practiceTests    Boolean       @default(false) @map("practice_tests")
+  trainingDetails  String        @default("") @map("training_details")
+  studyResources   String        @default("") @map("study_resources")
+  isFeatured       Boolean       @default(false) @map("is_featured")
+  status           ProgramStatus @default(draft)
+  seoTitle         String        @default("") @map("seo_title")
+  seoDescription   String        @default("") @map("seo_description")
+  createdAt        DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime      @default(now()) @map("updated_at") @db.Timestamptz(6)
+
+  provider    CertificationProvider? @relation(fields: [providerId], references: [id], onDelete: SetNull)
+  category    ProgramCategory?       @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  programs    ProgramCertification[]
+  faqs        Faq[]
+  leads       Lead[]
+  submissions LeadSubmission[]
+
+  @@index([status])
+  @@index([providerId])
+  @@index([categoryId])
+  @@map("certifications")
+}
+
+/// Many-to-many, with the kind of relationship (Final PRD FR-27 to FR-30). A certification can exist with no program.
+model ProgramCertification {
+  programId       String           @map("program_id") @db.Uuid
+  certificationId String           @map("certification_id") @db.Uuid
+  relationship    CertRelationship @default(preparation)
+
+  program       Program       @relation(fields: [programId], references: [id], onDelete: Cascade)
+  certification Certification @relation(fields: [certificationId], references: [id], onDelete: Cascade)
+
+  @@id([programId, certificationId])
+  @@index([certificationId])
+  @@map("program_certifications")
 }

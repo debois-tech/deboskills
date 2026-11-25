@@ -1,13 +1,15 @@
 import Image from "next/image";
 import Link from "next/link";
-import { LEVEL_LABEL, MODE_LABEL, type Program } from "@/lib/data/types";
+import { LEVEL_LABEL, MODE_LABEL, nextBatch, type Program } from "@/lib/data/types";
 import { mediaUrl } from "@/lib/admin/media";
+import { formatDate, priceOf } from "@/lib/format";
 import { Badge, Tag } from "./ui";
 
 /** One program in the catalogue. The whole card is the link (stretched title link); nothing nests another interactive element. */
 export function ProgramCard({ program: p }: { program: Program }) {
   const img = mediaUrl(p.imagePath);
-  const next = p.batches.find((b) => b.status === "enrolling" || b.status === "upcoming");
+  const next = nextBatch(p.batches);
+  const price = priceOf(p);
   const meta = [p.duration, p.mode && MODE_LABEL[p.mode], p.level && LEVEL_LABEL[p.level]].filter(Boolean) as string[];
   return (
     <article className="group relative flex flex-col rounded-[var(--radius)] border border-line bg-wash p-6 transition-colors duration-200 hover:border-brand-text sm:p-8">
@@ -17,6 +19,7 @@ export function ProgramCard({ program: p }: { program: Program }) {
         </div>
       )}
       <div className="flex flex-wrap items-center gap-2">
+        {p.isFeatured && <Badge>Featured</Badge>}
         {p.category && <Tag>{p.category}</Tag>}
         {p.isSample && <Badge>Sample</Badge>}
       </div>
@@ -25,6 +28,8 @@ export function ProgramCard({ program: p }: { program: Program }) {
       </h3>
       {p.summary && <p className="mt-3 max-w-xl text-[15px] leading-relaxed text-muted">{p.summary}</p>}
       {meta.length > 0 && <p className="mt-6 font-mono text-[13px] text-muted">{meta.join("  /  ")}</p>}
+      {p.tools.length > 0 && <ul aria-label="Technologies" className="mt-4 flex flex-wrap gap-2">{p.tools.slice(0, 4).map((t) => <li key={t}><Tag>{t}</Tag></li>)}</ul>}
+      {price && <p className="mt-4 text-lg font-semibold">{price.pay}{price.list && <span className="ml-2 text-base font-normal text-muted line-through"><span className="sr-only">Was </span>{price.list}</span>}</p>}
       <div className="mt-auto flex items-end justify-between gap-4 pt-8">
         <p className="text-sm text-muted">{next ? `Next batch: ${next.startDate ? formatDate(next.startDate) : "date to be announced"}` : "Batches announced soon"}</p>
         <span aria-hidden className="inline-flex size-11 shrink-0 items-center justify-center rounded-full border border-line-strong text-ink transition-[background-color,color,border-color,transform] duration-200 group-hover:-translate-y-px group-hover:border-glow group-hover:bg-glow group-hover:text-forest">
@@ -34,6 +39,3 @@ export function ProgramCard({ program: p }: { program: Program }) {
     </article>
   );
 }
-
-export const formatDate = (iso: string) =>
-  new Date(iso + "T00:00:00+05:30").toLocaleDateString("en-IN", { dateStyle: "long", timeZone: "Asia/Kolkata" });

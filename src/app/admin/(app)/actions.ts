@@ -1,21 +1,18 @@
 "use server";
 import { randomUUID } from "node:crypto";
-import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { logActivity } from "@/lib/admin/activity";
+import { refreshPublic, str } from "@/lib/admin/action-kit";
 import { ACCESS, can, requireRole, ROLES } from "@/lib/admin/auth";
 import { parseProgramForm, readRows, type ProgramErrors } from "@/lib/admin/program-form";
 import { isUuid } from "@/lib/ids";
 import { LEAD_STATUS_VALUES } from "@/lib/admin/leads-query";
-import { MEDIA_PATH } from "@/lib/admin/media";
+import { missingMedia } from "@/lib/admin/media-query";
 import { PROGRAM_STATUSES } from "@/lib/data/types";
 import { serverClient } from "@/lib/supabase/server";
 
 export type FormState = { error?: string; errors?: ProgramErrors } | undefined;
 
-const str = (fd: FormData, k: string, max = 200) => { const v = fd.get(k); return typeof v === "string" ? v.trim().slice(0, max) : ""; };
-/** Public pages are cached; after any content change, refresh them all straight away. */
-const refreshPublic = () => revalidatePath("/", "layout");
 
 // ---------- programs ----------
 
@@ -29,39 +26,34 @@ export async function saveProgram(_prev: FormState, fd: FormData): Promise<FormS
   const { value: v, errors } = parseProgramForm(fd);
   if (Object.keys(errors).length) return { error: "Fix the highlighted fields and save again.", errors };
 
-  // Image: chosen from the media library (empty = none). Only a path that exists in the library is accepted.
-  const picked = str(fd, "image", 80);
-  let imagePath = "";
-  if (picked) {
-    const { data: asset } = MEDIA_PATH.test(picked) ? await supabase.from("media_assets").select("path").eq("path", picked).maybeSingle() : { data: null };
-    if (!asset) return { error: "That image is no longer in the media library. Choose another.", errors: { image: "Choose an image from the library." } };
-    imagePath = picked;
-  }
+  // Images come from the media library only.
+  const bad = await missingMedia([v.image, v.banner, v.socialImage]);
+  if (bad) return { error: bad, errors: { image: bad } };
 
   const row = {
-    slug: v.slug, title: v.title, summary: v.summary, overview: v.overview, category: v.category, duration: v.duration,
+    slug: v.slug, title: v.title, summary: v.summary, overview: v.overview, category_id: v.categoryId, duration: v.duration,
     mode: v.mode, level: v.level, target_audience: v.targetAudience, prerequisites: v.prerequisites, eligibility: v.eligibility,
-    outcomes: v.outcomes, tools: v.tools, fee_text: v.feeText, fee_inclusions: v.feeInclusions, image_path: imagePath,
+    outcomes: v.outcomes, tools: v.tools, projects: v.projects, methodology: v.methodology,
+    fee_amount: v.feeAmount, discounted_fee_amount: v.discountedFeeAmount, installment_text: v.installmentText,
+    payment_instructions: v.paymentInstructions, fee_inclusions: v.feeInclusions, registration_deadline: v.registrationDeadline, is_featured: v.isFeatured,
+    image_path: v.image, banner_path: v.banner, social_image_path: v.socialImage,
     status: v.status, seo_title: v.seoTitle, seo_description: v.seoDescription,
   };
-  const write = rawId
-    ? await supabase.from("programs").update(row).eq("id", programId).select("id")
-    : await supabase.from("programs").insert({ id: programId, ...row }).select("id");
-  if (write.error) {
-    if (write.error.code === "23505") return { error: "Fix the highlighted fields and save again.", errors: { slug: "Another program already uses that web address." } };
-    return { error: `The program could not be saved: ${write.error.message}` };
-  }
-  if (!write.data?.length) return { error: "That program was not found, or you do not have permission to change it." };
-
-  const kids = await supabase.rpc("replace_program_children", {
-    p_program: programId,
-    p_modules: v.modules,
-    p_batches: v.batches.map((b) => ({ start_date: b.startDate, mode: b.mode ?? "", fee_text: b.feeText, status: b.status })),
-    p_faqs: v.faqs.map((f) => ({ question: f.question, answer: f.answer, is_published: f.isPublished })),
+  // The program row and everything under it (modules, FAQs, certification links) are saved by ONE database call, so a failure changes nothing.
+  const saved = await supabase.rpc("save_program", {
+    p_id: programId,
+    p: {
+      is_new: !rawId,
+      row,
+      modules: v.modules,
+      faqs: v.faqs.map((f) => ({ question: f.question, answer: f.answer, is_published: f.isPublished })),
+      certifications: v.certifications.map((c) => ({ certification_id: c.certificationId, relationship: c.relationship })),
+    },
   });
-  if (kids.error) {
-    refreshPublic();
-    return { error: `The program details were saved, but its modules, batches and FAQs were not changed (${kids.error.message}). Nothing was lost; try saving again.` };
+  if (saved.error) {
+    if (saved.error.code === "23505") return { error: "Fix the highlighted fields and save again.", errors: { slug: "Another program already uses that web address." } };
+    if (saved.error.code === "42501") return { error: rawId ? "That program was not found (it may have been deleted in another tab), or you do not have permission to change it." : "You do not have permission to create programs." };
+    return { error: `The program could not be saved: ${saved.error.message}` };
   }
 
   await logActivity(admin, rawId ? "program.update" : "program.create", "program", programId, `${v.title} (${v.status})`);
@@ -87,8 +79,9 @@ export async function setProgramStatus(fd: FormData) {
   const id = str(fd, "id"), status = str(fd, "status", 20);
   if (!isUuid(id) || !(PROGRAM_STATUSES as readonly string[]).includes(status)) redirect("/admin/programs");
   const supabase = await serverClient();
-  const { error } = await supabase.from("programs").update({ status }).eq("id", id);
-  if (!error) await logActivity(admin, `program.${status}`, "program", id);
+  const { data, error } = await supabase.from("programs").update({ status }).eq("id", id).select("id");
+  if (error || !data?.length) redirect(`/admin/programs?error=${encodeURIComponent("The program could not be updated.")}`);
+  await logActivity(admin, `program.${status}`, "program", id);
   refreshPublic();
   redirect("/admin/programs?saved=1");
 }

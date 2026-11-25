@@ -18,6 +18,17 @@ export function AdminTitle({ title, lead, actions }: { title: string; lead?: str
   );
 }
 
+/** A titled block inside a long admin form. */
+export function FormGroup({ title, hint, children }: { title: string; hint?: string; children: ReactNode }) {
+  return (
+    <section className="border-t-2 border-ink pt-6">
+      <h2 className="text-xl font-extrabold">{title}</h2>
+      {hint && <p className="mt-1 max-w-2xl text-sm text-muted">{hint}</p>}
+      <div className="mt-5 space-y-5">{children}</div>
+    </section>
+  );
+}
+
 /** role="status" for good news, role="alert" for problems. */
 export function Notice({ kind, children }: { kind: "ok" | "error"; children: ReactNode }) {
   return (
@@ -44,6 +55,6 @@ export const LEAD_STATUS_LABEL: Record<string, string> = {
   new: "New", contacted: "Contacted", interested: "Interested", counselling_scheduled: "Counselling scheduled",
   application_started: "Application started", enrolled: "Enrolled", not_interested: "Not interested", lost: "Lost",
 };
-export const ENQUIRY_LABEL: Record<string, string> = { learner: "Applying as learner", enquiry: "Program enquiry", institution: "Institution or team" };
+export const ENQUIRY_LABEL: Record<string, string> = { learner: "Applying as learner", enquiry: "Program enquiry", institution: "Institution or team", certification: "Certification enquiry" };
 
 export const dateTime = (iso: string) => new Date(iso).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" });

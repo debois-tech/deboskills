@@ -1,13 +1,19 @@
-import { BATCH_STATUSES, DELIVERY_MODES, PROGRAM_STATUSES, SKILL_LEVELS, type BatchStatus, type DeliveryMode, type ProgramStatus, type SkillLevel } from "@/lib/data/types";
+import { CERT_RELATIONSHIPS, DELIVERY_MODES, PROGRAM_STATUSES, SKILL_LEVELS, type CertRelationship, type DeliveryMode, type ProgramStatus, type SkillLevel } from "@/lib/data/types";
+import { isUuid } from "@/lib/ids";
 
-/** Pure parsing and validation of the admin program form. Kept free of Next and Supabase so it can be unit tested. */
+/** Pure parsing and validation of the admin forms. Kept free of Next and Supabase so it can be unit tested. */
 export type ProgramInput = {
-  title: string; slug: string; category: string; summary: string; overview: string; duration: string;
+  title: string; slug: string; categoryId: string | null; summary: string; overview: string; duration: string;
   mode: DeliveryMode | null; level: SkillLevel | null; targetAudience: string; prerequisites: string; eligibility: string;
-  outcomes: string[]; tools: string[]; feeText: string; feeInclusions: string; status: ProgramStatus; seoTitle: string; seoDescription: string;
+  outcomes: string[]; tools: string[]; projects: string[]; methodology: string;
+  feeAmount: number | null; discountedFeeAmount: number | null; installmentText: string; paymentInstructions: string; feeInclusions: string;
+  registrationDeadline: string | null; isFeatured: boolean;
+  /** raw media paths; the action checks them against the media library */
+  image: string; banner: string; socialImage: string;
+  status: ProgramStatus; seoTitle: string; seoDescription: string;
   modules: { title: string; topics: string[]; tools: string[]; deliverable: string }[];
-  batches: { startDate: string; mode: DeliveryMode | null; feeText: string; status: BatchStatus }[];
   faqs: { question: string; answer: string; isPublished: boolean }[];
+  certifications: { certificationId: string; relationship: CertRelationship }[];
 };
 export type ProgramErrors = Partial<Record<string, string>>;
 
@@ -30,8 +36,26 @@ export function readRows(fd: FormData, prefix: string): Rows {
   return [...byIndex.entries()].sort((a, b) => a[0] - b[0]).map(([, r]) => r).slice(0, 60);
 }
 
-const pick = <T extends string>(list: readonly T[], v: string): T | null => (list as readonly string[]).includes(v) ? (v as T) : null;
-const text = (fd: FormData, k: string, max: number) => { const v = fd.get(k); return typeof v === "string" ? v.trim().slice(0, max) : ""; };
+export const pick = <T extends string>(list: readonly T[], v: string): T | null => (list as readonly string[]).includes(v) ? (v as T) : null;
+export const text = (fd: FormData, k: string, max: number) => { const v = fd.get(k); return typeof v === "string" ? v.trim().slice(0, max) : ""; };
+export const checked = (fd: FormData, k: string) => fd.get(k) === "on";
+
+/** Whole rupees from a form field ("12,500" or "₹12500"). Empty = not published (null). Anything else that is not a whole number is an error. */
+export function money(fd: FormData, k: string, errors: ProgramErrors, label: string): number | null {
+  const raw = text(fd, k, 20).replace(/[,\s₹]/g, "");
+  if (!raw) return null;
+  if (!/^\d{1,8}$/.test(raw)) { errors[k] = `${label} must be a whole number of rupees, like 12500.`; return null; }
+  return Number(raw);
+}
+
+/** A YYYY-MM-DD date from a date input. Empty = null. */
+export function isoDate(fd: FormData, k: string, errors: ProgramErrors, label: string): string | null {
+  const raw = text(fd, k, 10);
+  if (!raw) return null;
+  const d = new Date(`${raw}T00:00:00Z`);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(raw) || Number.isNaN(+d) || d.toISOString().slice(0, 10) !== raw) { errors[k] = `Enter ${label} as a full date.`; return null; }
+  return raw;
+}
 
 export function parseProgramForm(fd: FormData): { value: ProgramInput; errors: ProgramErrors } {
   const errors: ProgramErrors = {};
@@ -43,30 +67,40 @@ export function parseProgramForm(fd: FormData): { value: ProgramInput; errors: P
   const modeRaw = text(fd, "mode", 20), levelRaw = text(fd, "level", 20);
   if (modeRaw && !pick(DELIVERY_MODES, modeRaw)) errors.mode = "Choose a format from the list.";
   if (levelRaw && !pick(SKILL_LEVELS, levelRaw)) errors.level = "Choose a level from the list.";
+  const categoryRaw = text(fd, "categoryId", 40);
+  if (categoryRaw && !isUuid(categoryRaw)) errors.categoryId = "Choose a category from the list.";
+
+  const feeAmount = money(fd, "feeAmount", errors, "The fee");
+  const discountedFeeAmount = money(fd, "discountedFeeAmount", errors, "The discounted fee");
+  if (discountedFeeAmount != null && feeAmount == null) errors.feeAmount = "Enter the full fee too, so the discount has something to compare with.";
+  else if (discountedFeeAmount != null && feeAmount != null && discountedFeeAmount > feeAmount) errors.discountedFeeAmount = "The discounted fee cannot be higher than the fee.";
+  const registrationDeadline = isoDate(fd, "registrationDeadline", errors, "the registration deadline");
 
   const modules = readRows(fd, "modules")
     .map((r) => ({ title: (r.title ?? "").trim().slice(0, 160), topics: lines(r.topics ?? ""), tools: lines(r.tools ?? ""), deliverable: (r.deliverable ?? "").trim().slice(0, 300) }))
     .filter((m) => m.title || m.topics.length || m.tools.length || m.deliverable);
   if (modules.some((m) => !m.title)) errors.modules = "Every module needs a title.";
 
-  const batches = readRows(fd, "batches")
-    .map((r) => ({ startDate: (r.startDate ?? "").trim(), mode: pick(DELIVERY_MODES, r.mode ?? ""), feeText: (r.feeText ?? "").trim().slice(0, 120), status: pick(BATCH_STATUSES, r.status ?? "") ?? ("upcoming" as BatchStatus) }))
-    .filter((b) => b.startDate || b.mode || b.feeText);
-  if (batches.some((b) => b.startDate && !/^\d{4}-\d{2}-\d{2}$/.test(b.startDate))) errors.batches = "Enter batch dates as a full date.";
-
   const faqs = readRows(fd, "faqs")
     .map((r) => ({ question: (r.question ?? "").trim().slice(0, 300), answer: (r.answer ?? "").trim().slice(0, 3000), isPublished: r.isPublished === "on" }))
     .filter((f) => f.question || f.answer);
   if (faqs.some((f) => !f.question || !f.answer)) errors.faqs = "Every FAQ needs both a question and an answer.";
 
+  // Linked certifications: one ticked checkbox per certification (`cert`), each with its own relationship select (`rel:<id>`).
+  const certifications = [...new Set(fd.getAll("cert").filter((v): v is string => typeof v === "string" && isUuid(v)))]
+    .map((certificationId) => ({ certificationId, relationship: pick(CERT_RELATIONSHIPS, text(fd, `rel:${certificationId}`, 30)) ?? ("preparation" as CertRelationship) }));
+
   return {
     errors,
     value: {
-      title, slug, category: text(fd, "category", 80), summary: text(fd, "summary", 400), overview: text(fd, "overview", 8000), duration: text(fd, "duration", 60),
+      title, slug, categoryId: categoryRaw && isUuid(categoryRaw) ? categoryRaw : null, summary: text(fd, "summary", 400), overview: text(fd, "overview", 8000), duration: text(fd, "duration", 60),
       mode: pick(DELIVERY_MODES, modeRaw), level: pick(SKILL_LEVELS, levelRaw),
       targetAudience: text(fd, "targetAudience", 2000), prerequisites: text(fd, "prerequisites", 2000), eligibility: text(fd, "eligibility", 2000),
-      outcomes: lines(text(fd, "outcomes", 6000)), tools: lines(text(fd, "tools", 3000)), feeText: text(fd, "feeText", 120), feeInclusions: text(fd, "feeInclusions", 2000),
-      status, seoTitle: text(fd, "seoTitle", 70), seoDescription: text(fd, "seoDescription", 170), modules, batches, faqs,
+      outcomes: lines(text(fd, "outcomes", 6000)), tools: lines(text(fd, "tools", 3000)), projects: lines(text(fd, "projects", 4000)), methodology: text(fd, "methodology", 4000),
+      feeAmount, discountedFeeAmount, installmentText: text(fd, "installmentText", 1000), paymentInstructions: text(fd, "paymentInstructions", 2000), feeInclusions: text(fd, "feeInclusions", 2000),
+      registrationDeadline, isFeatured: checked(fd, "isFeatured"),
+      image: text(fd, "image", 80), banner: text(fd, "banner", 80), socialImage: text(fd, "socialImage", 80),
+      status, seoTitle: text(fd, "seoTitle", 70), seoDescription: text(fd, "seoDescription", 170), modules, faqs, certifications,
     },
   };
 }

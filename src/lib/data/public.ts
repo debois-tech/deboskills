@@ -1,13 +1,13 @@
 import "server-only";
 import { publicClient } from "@/lib/supabase/public";
-import { PROGRAM_SELECT, rowToProgram } from "./map";
+import { CERTIFICATION_SELECT, PROGRAM_SELECT, rowToCertification, rowToProgram } from "./map";
 import { SAMPLE, supabaseConfigured } from "./mode";
 import { SAMPLE_FAQS, SAMPLE_PROGRAMS } from "./sample";
-import type { Faq, Program, ProgramOption } from "./types";
+import { batchIsOpen, type Certification, type DeliveryMode, type Faq, type Program, type ProgramOption, type SkillLevel } from "./types";
 
 /**
- * Public reads. Sample mode returns labelled fixtures; with no Supabase config it returns nothing (pages show honest empty states);
- * otherwise it reads through the anonymous client, where Row Level Security only exposes published rows.
+ * Public reads. Sample mode returns labelled fixtures (programs and FAQs only); with no Supabase config it returns nothing (pages show honest
+ * empty states); otherwise it reads through the anonymous client, where Row Level Security only exposes published rows.
  * A database error is logged and treated as empty so one outage never breaks a whole page render.
  */
 const live = () => !SAMPLE && supabaseConfigured();
@@ -28,11 +28,11 @@ export async function getPublishedProgram(slug: string): Promise<Program | null>
   return data ? rowToProgram(data) : null;
 }
 
-/** Site-wide FAQs (not tied to a program). */
+/** Site-wide FAQs (not tied to a program or a certification). */
 export async function getGlobalFaqs(): Promise<Faq[]> {
   if (SAMPLE) return SAMPLE_FAQS;
   if (!live()) return [];
-  const { data, error } = await publicClient().from("faqs").select("*").is("program_id", null).eq("is_published", true).order("position");
+  const { data, error } = await publicClient().from("faqs").select("*").is("program_id", null).is("certification_id", null).eq("is_published", true).order("position");
   if (error) { console.error("getGlobalFaqs", error.message); return []; }
   return (data ?? []).map((f) => ({ id: f.id, question: f.question, answer: f.answer, programId: null, isPublished: true }));
 }
@@ -40,4 +40,47 @@ export async function getGlobalFaqs(): Promise<Faq[]> {
 /** Programs offered in the enquiry form's "interested program" list. */
 export async function getProgramOptions(): Promise<ProgramOption[]> {
   return (await getPublishedPrograms()).map((p) => ({ id: p.id, slug: p.slug, title: p.title }));
+}
+
+// ---------- program catalogue filters ----------
+
+export type ProgramFilters = { category: string; tech: string; level: string; mode: string; open: boolean };
+
+/** Reads ?category=&tech=&level=&mode=&open=1 from the URL. Unknown values simply match nothing (they are never trusted as markup or SQL). */
+export function parseProgramFilters(sp: Record<string, string | string[] | undefined>): ProgramFilters {
+  const one = (k: string) => { const v = sp[k]; return (Array.isArray(v) ? v[0] : v)?.slice(0, 80) ?? ""; };
+  return { category: one("category"), tech: one("tech"), level: one("level"), mode: one("mode"), open: one("open") === "1" };
+}
+
+export const hasFilters = (f: ProgramFilters) => Boolean(f.category || f.tech || f.level || f.mode || f.open);
+
+/** Filtering happens here, not in the database: a catalogue is tens of programs, so one query plus an in-memory filter is enough. */
+export function filterPrograms(programs: Program[], f: ProgramFilters): Program[] {
+  return programs.filter((p) =>
+    (!f.category || p.categorySlug === f.category) &&
+    (!f.tech || p.tools.some((t) => t.toLowerCase() === f.tech.toLowerCase())) &&
+    (!f.level || p.level === (f.level as SkillLevel)) &&
+    (!f.mode || p.mode === (f.mode as DeliveryMode) || p.batches.some((b) => b.mode === (f.mode as DeliveryMode))) &&
+    (!f.open || p.batches.some((b) => batchIsOpen(b))));
+}
+
+// ---------- certifications ----------
+
+export async function getPublishedCertifications(): Promise<Certification[]> {
+  if (!live()) return [];
+  const { data, error } = await publicClient().from("certifications").select(CERTIFICATION_SELECT).eq("status", "published").order("name");
+  if (error) { console.error("getPublishedCertifications", error.message); return []; }
+  return (data ?? []).map(rowToCertification);
+}
+
+export async function getPublishedCertification(slug: string): Promise<Certification | null> {
+  if (!live()) return null;
+  const { data, error } = await publicClient().from("certifications").select(CERTIFICATION_SELECT).eq("status", "published").eq("slug", slug).maybeSingle();
+  if (error) { console.error("getPublishedCertification", error.message); return null; }
+  return data ? rowToCertification(data) : null;
+}
+
+/** Certifications offered in the enquiry form's "interested certification" list. */
+export async function getCertificationOptions(): Promise<{ slug: string; name: string }[]> {
+  return (await getPublishedCertifications()).map((c) => ({ slug: c.slug, name: c.name }));
 }

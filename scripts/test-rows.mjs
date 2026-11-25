@@ -12,6 +12,10 @@ const TARGETS = [
   { table: "leads", column: "name" },
   { table: "programs", column: "title" },
   { table: "program_categories", column: "name" },
+  { table: "certifications", column: "name" },
+  { table: "certification_providers", column: "name" },
+  // A test batch under a REAL program needs a code starting "Sample:" (batches under a "Sample:" program are removed with it).
+  { table: "batches", column: "code" },
   { table: "media_assets", column: "alt", storage: { bucket: "media", pathColumn: "path" } },
   { table: "activity_logs", column: "summary" },
 ];
