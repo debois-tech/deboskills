@@ -31,6 +31,21 @@ CREATE TYPE "enquiry_type" AS ENUM ('learner', 'enquiry', 'institution', 'certif
 CREATE TYPE "lead_status" AS ENUM ('new', 'contacted', 'interested', 'counselling_scheduled', 'application_started', 'enrolled', 'not_interested', 'lost');
 
 -- CreateEnum
+CREATE TYPE "application_status" AS ENUM ('new', 'contacted', 'counselling_scheduled', 'follow_up_required', 'qualified', 'payment_pending', 'enrolled', 'rejected', 'closed');
+
+-- CreateEnum
+CREATE TYPE "internship_phase" AS ENUM ('upcoming', 'open', 'closed', 'completed');
+
+-- CreateEnum
+CREATE TYPE "event_type" AS ENUM ('workshop', 'webinar', 'talk', 'seminar');
+
+-- CreateEnum
+CREATE TYPE "event_phase" AS ENUM ('upcoming', 'registration_open', 'registration_closed', 'completed');
+
+-- CreateEnum
+CREATE TYPE "registration_status" AS ENUM ('registered', 'attended', 'cancelled');
+
+-- CreateEnum
 CREATE TYPE "cert_relationship" AS ENUM ('preparation', 'exam_guidance', 'exam_included', 'certification_earned', 'completion_certificate');
 
 -- CreateTable
@@ -157,6 +172,8 @@ CREATE TABLE "faqs" (
     "id" UUID NOT NULL DEFAULT gen_random_uuid(),
     "program_id" UUID,
     "certification_id" UUID,
+    "internship_id" UUID,
+    "event_id" UUID,
     "question" TEXT NOT NULL,
     "answer" TEXT NOT NULL,
     "position" INTEGER NOT NULL DEFAULT 0,
@@ -288,6 +305,178 @@ CREATE TABLE "program_certifications" (
     CONSTRAINT "program_certifications_pkey" PRIMARY KEY ("program_id","certification_id")
 );
 
+-- CreateTable
+CREATE TABLE "applications" (
+    "id" UUID NOT NULL DEFAULT gen_random_uuid(),
+    "lead_id" UUID,
+    "program_id" UUID,
+    "batch_id" UUID,
+    "program_title" TEXT NOT NULL DEFAULT '',
+    "batch_code" TEXT NOT NULL DEFAULT '',
+    "name" TEXT NOT NULL,
+    "email" TEXT NOT NULL,
+    "phone" TEXT NOT NULL,
+    "college" TEXT NOT NULL DEFAULT '',
+    "education" TEXT NOT NULL DEFAULT '',
+    "message" TEXT NOT NULL DEFAULT '',
+    "status" "application_status" NOT NULL DEFAULT 'new',
+    "assigned_to" UUID,
+    "source" TEXT NOT NULL DEFAULT '',
+    "utm_source" TEXT NOT NULL DEFAULT '',
+    "utm_medium" TEXT NOT NULL DEFAULT '',
+    "utm_campaign" TEXT NOT NULL DEFAULT '',
+    "utm_term" TEXT NOT NULL DEFAULT '',
+    "utm_content" TEXT NOT NULL DEFAULT '',
+    "consented_at" TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "created_at" TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updated_at" TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT "applications_pkey" PRIMARY KEY ("id")
+);
+
+-- CreateTable
+CREATE TABLE "application_events" (
+    "id" UUID NOT NULL DEFAULT gen_random_uuid(),
+    "application_id" UUID NOT NULL,
+    "actor_id" UUID,
+    "kind" TEXT NOT NULL,
+    "detail" TEXT NOT NULL DEFAULT '',
+    "created_at" TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT "application_events_pkey" PRIMARY KEY ("id")
+);
+
+-- CreateTable
+CREATE TABLE "internships" (
+    "id" UUID NOT NULL DEFAULT gen_random_uuid(),
+    "slug" TEXT NOT NULL,
+    "title" TEXT NOT NULL,
+    "summary" TEXT NOT NULL DEFAULT '',
+    "description" TEXT NOT NULL DEFAULT '',
+    "domain" TEXT NOT NULL DEFAULT '',
+    "duration" TEXT NOT NULL DEFAULT '',
+    "eligibility" TEXT NOT NULL DEFAULT '',
+    "mode" "delivery_mode",
+    "application_deadline" DATE,
+    "responsibilities" TEXT[] DEFAULT ARRAY[]::TEXT[],
+    "skills" TEXT[] DEFAULT ARRAY[]::TEXT[],
+    "projects" TEXT[] DEFAULT ARRAY[]::TEXT[],
+    "outcomes" TEXT[] DEFAULT ARRAY[]::TEXT[],
+    "structure" TEXT NOT NULL DEFAULT '',
+    "application_process" TEXT NOT NULL DEFAULT '',
+    "phase" "internship_phase" NOT NULL DEFAULT 'upcoming',
+    "status" "program_status" NOT NULL DEFAULT 'draft',
+    "is_featured" BOOLEAN NOT NULL DEFAULT false,
+    "seo_title" TEXT NOT NULL DEFAULT '',
+    "seo_description" TEXT NOT NULL DEFAULT '',
+    "created_at" TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updated_at" TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT "internships_pkey" PRIMARY KEY ("id")
+);
+
+-- CreateTable
+CREATE TABLE "internship_applications" (
+    "id" UUID NOT NULL DEFAULT gen_random_uuid(),
+    "internship_id" UUID,
+    "internship_title" TEXT NOT NULL DEFAULT '',
+    "name" TEXT NOT NULL,
+    "email" TEXT NOT NULL,
+    "phone" TEXT NOT NULL,
+    "college" TEXT NOT NULL DEFAULT '',
+    "education" TEXT NOT NULL DEFAULT '',
+    "skills" TEXT NOT NULL DEFAULT '',
+    "resume_path" TEXT NOT NULL DEFAULT '',
+    "linkedin_url" TEXT NOT NULL DEFAULT '',
+    "github_url" TEXT NOT NULL DEFAULT '',
+    "message" TEXT NOT NULL DEFAULT '',
+    "status" "application_status" NOT NULL DEFAULT 'new',
+    "assigned_to" UUID,
+    "source" TEXT NOT NULL DEFAULT '',
+    "utm_source" TEXT NOT NULL DEFAULT '',
+    "utm_medium" TEXT NOT NULL DEFAULT '',
+    "utm_campaign" TEXT NOT NULL DEFAULT '',
+    "utm_term" TEXT NOT NULL DEFAULT '',
+    "utm_content" TEXT NOT NULL DEFAULT '',
+    "consented_at" TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "created_at" TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updated_at" TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT "internship_applications_pkey" PRIMARY KEY ("id")
+);
+
+-- CreateTable
+CREATE TABLE "events" (
+    "id" UUID NOT NULL DEFAULT gen_random_uuid(),
+    "slug" TEXT NOT NULL,
+    "title" TEXT NOT NULL,
+    "summary" TEXT NOT NULL DEFAULT '',
+    "description" TEXT NOT NULL DEFAULT '',
+    "type" "event_type" NOT NULL DEFAULT 'workshop',
+    "mode" "delivery_mode",
+    "venue" TEXT NOT NULL DEFAULT '',
+    "starts_at" TIMESTAMPTZ(6),
+    "ends_at" TIMESTAMPTZ(6),
+    "agenda" TEXT[] DEFAULT ARRAY[]::TEXT[],
+    "registration_deadline" DATE,
+    "capacity" INTEGER,
+    "banner_path" TEXT NOT NULL DEFAULT '',
+    "is_featured" BOOLEAN NOT NULL DEFAULT false,
+    "phase" "event_phase" NOT NULL DEFAULT 'upcoming',
+    "status" "program_status" NOT NULL DEFAULT 'draft',
+    "seo_title" TEXT NOT NULL DEFAULT '',
+    "seo_description" TEXT NOT NULL DEFAULT '',
+    "created_at" TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updated_at" TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT "events_pkey" PRIMARY KEY ("id")
+);
+
+-- CreateTable
+CREATE TABLE "event_speakers" (
+    "id" UUID NOT NULL DEFAULT gen_random_uuid(),
+    "event_id" UUID NOT NULL,
+    "position" INTEGER NOT NULL DEFAULT 0,
+    "name" TEXT NOT NULL,
+    "designation" TEXT NOT NULL DEFAULT '',
+    "bio" TEXT NOT NULL DEFAULT '',
+
+    CONSTRAINT "event_speakers_pkey" PRIMARY KEY ("id")
+);
+
+-- CreateTable
+CREATE TABLE "event_resources" (
+    "id" UUID NOT NULL DEFAULT gen_random_uuid(),
+    "event_id" UUID NOT NULL,
+    "position" INTEGER NOT NULL DEFAULT 0,
+    "title" TEXT NOT NULL,
+    "url" TEXT NOT NULL,
+
+    CONSTRAINT "event_resources_pkey" PRIMARY KEY ("id")
+);
+
+-- CreateTable
+CREATE TABLE "event_registrations" (
+    "id" UUID NOT NULL DEFAULT gen_random_uuid(),
+    "event_id" UUID,
+    "event_title" TEXT NOT NULL DEFAULT '',
+    "name" TEXT NOT NULL,
+    "email" TEXT NOT NULL,
+    "phone" TEXT NOT NULL,
+    "organization" TEXT NOT NULL DEFAULT '',
+    "status" "registration_status" NOT NULL DEFAULT 'registered',
+    "source" TEXT NOT NULL DEFAULT '',
+    "utm_source" TEXT NOT NULL DEFAULT '',
+    "utm_medium" TEXT NOT NULL DEFAULT '',
+    "utm_campaign" TEXT NOT NULL DEFAULT '',
+    "utm_term" TEXT NOT NULL DEFAULT '',
+    "utm_content" TEXT NOT NULL DEFAULT '',
+    "consented_at" TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "created_at" TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT "event_registrations_pkey" PRIMARY KEY ("id")
+);
+
 -- CreateIndex
 CREATE UNIQUE INDEX "program_categories_slug_key" ON "program_categories"("slug");
 
@@ -317,6 +506,12 @@ CREATE INDEX "batches_program_id_idx" ON "batches"("program_id");
 
 -- CreateIndex
 CREATE INDEX "faqs_program_id_position_idx" ON "faqs"("program_id", "position");
+
+-- CreateIndex
+CREATE INDEX "faqs_event_id_position_idx" ON "faqs"("event_id", "position");
+
+-- CreateIndex
+CREATE INDEX "faqs_internship_id_position_idx" ON "faqs"("internship_id", "position");
 
 -- CreateIndex
 CREATE INDEX "faqs_certification_id_position_idx" ON "faqs"("certification_id", "position");
@@ -360,6 +555,63 @@ CREATE INDEX "certifications_category_id_idx" ON "certifications"("category_id")
 -- CreateIndex
 CREATE INDEX "program_certifications_certification_id_idx" ON "program_certifications"("certification_id");
 
+-- CreateIndex
+CREATE INDEX "applications_status_idx" ON "applications"("status");
+
+-- CreateIndex
+CREATE INDEX "applications_created_at_idx" ON "applications"("created_at");
+
+-- CreateIndex
+CREATE INDEX "applications_program_id_idx" ON "applications"("program_id");
+
+-- CreateIndex
+CREATE INDEX "applications_batch_id_idx" ON "applications"("batch_id");
+
+-- CreateIndex
+CREATE INDEX "applications_assigned_to_idx" ON "applications"("assigned_to");
+
+-- CreateIndex
+CREATE INDEX "application_events_application_id_created_at_idx" ON "application_events"("application_id", "created_at");
+
+-- CreateIndex
+CREATE UNIQUE INDEX "internships_slug_key" ON "internships"("slug");
+
+-- CreateIndex
+CREATE INDEX "internships_status_idx" ON "internships"("status");
+
+-- CreateIndex
+CREATE INDEX "internships_phase_idx" ON "internships"("phase");
+
+-- CreateIndex
+CREATE INDEX "internship_applications_status_idx" ON "internship_applications"("status");
+
+-- CreateIndex
+CREATE INDEX "internship_applications_created_at_idx" ON "internship_applications"("created_at");
+
+-- CreateIndex
+CREATE INDEX "internship_applications_internship_id_idx" ON "internship_applications"("internship_id");
+
+-- CreateIndex
+CREATE UNIQUE INDEX "events_slug_key" ON "events"("slug");
+
+-- CreateIndex
+CREATE INDEX "events_status_idx" ON "events"("status");
+
+-- CreateIndex
+CREATE INDEX "events_starts_at_idx" ON "events"("starts_at");
+
+-- CreateIndex
+CREATE INDEX "event_speakers_event_id_position_idx" ON "event_speakers"("event_id", "position");
+
+-- CreateIndex
+CREATE INDEX "event_resources_event_id_position_idx" ON "event_resources"("event_id", "position");
+
+-- CreateIndex
+CREATE INDEX "event_registrations_event_id_created_at_idx" ON "event_registrations"("event_id", "created_at");
+
+-- CreateIndex
+CREATE INDEX "event_registrations_created_at_idx" ON "event_registrations"("created_at");
+
 -- AddForeignKey
 ALTER TABLE "media_assets" ADD CONSTRAINT "media_assets_uploaded_by_fkey" FOREIGN KEY ("uploaded_by") REFERENCES "profiles"("id") ON DELETE SET NULL ON UPDATE CASCADE;
 
@@ -380,6 +632,12 @@ ALTER TABLE "faqs" ADD CONSTRAINT "faqs_program_id_fkey" FOREIGN KEY ("program_i
 
 -- AddForeignKey
 ALTER TABLE "faqs" ADD CONSTRAINT "faqs_certification_id_fkey" FOREIGN KEY ("certification_id") REFERENCES "certifications"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "faqs" ADD CONSTRAINT "faqs_internship_id_fkey" FOREIGN KEY ("internship_id") REFERENCES "internships"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "faqs" ADD CONSTRAINT "faqs_event_id_fkey" FOREIGN KEY ("event_id") REFERENCES "events"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
 -- AddForeignKey
 ALTER TABLE "leads" ADD CONSTRAINT "leads_program_id_fkey" FOREIGN KEY ("program_id") REFERENCES "programs"("id") ON DELETE SET NULL ON UPDATE CASCADE;
@@ -416,6 +674,39 @@ ALTER TABLE "program_certifications" ADD CONSTRAINT "program_certifications_prog
 
 -- AddForeignKey
 ALTER TABLE "program_certifications" ADD CONSTRAINT "program_certifications_certification_id_fkey" FOREIGN KEY ("certification_id") REFERENCES "certifications"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "applications" ADD CONSTRAINT "applications_lead_id_fkey" FOREIGN KEY ("lead_id") REFERENCES "leads"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "applications" ADD CONSTRAINT "applications_program_id_fkey" FOREIGN KEY ("program_id") REFERENCES "programs"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "applications" ADD CONSTRAINT "applications_batch_id_fkey" FOREIGN KEY ("batch_id") REFERENCES "batches"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "applications" ADD CONSTRAINT "applications_assigned_to_fkey" FOREIGN KEY ("assigned_to") REFERENCES "profiles"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "application_events" ADD CONSTRAINT "application_events_application_id_fkey" FOREIGN KEY ("application_id") REFERENCES "applications"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "application_events" ADD CONSTRAINT "application_events_actor_id_fkey" FOREIGN KEY ("actor_id") REFERENCES "profiles"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "internship_applications" ADD CONSTRAINT "internship_applications_internship_id_fkey" FOREIGN KEY ("internship_id") REFERENCES "internships"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "internship_applications" ADD CONSTRAINT "internship_applications_assigned_to_fkey" FOREIGN KEY ("assigned_to") REFERENCES "profiles"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "event_speakers" ADD CONSTRAINT "event_speakers_event_id_fkey" FOREIGN KEY ("event_id") REFERENCES "events"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "event_resources" ADD CONSTRAINT "event_resources_event_id_fkey" FOREIGN KEY ("event_id") REFERENCES "events"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "event_registrations" ADD CONSTRAINT "event_registrations_event_id_fkey" FOREIGN KEY ("event_id") REFERENCES "events"("id") ON DELETE SET NULL ON UPDATE CASCADE;
 
 -- =====================================================================================================================
 -- Hand-written part of the schema: everything Prisma cannot express. `npm run migrate:new` copies this whole file
@@ -455,6 +746,14 @@ drop trigger if exists programs_updated_at on public.programs;
 create trigger programs_updated_at before update on public.programs for each row execute function public.set_updated_at();
 drop trigger if exists certifications_updated_at on public.certifications;
 create trigger certifications_updated_at before update on public.certifications for each row execute function public.set_updated_at();
+drop trigger if exists events_updated_at on public.events;
+create trigger events_updated_at before update on public.events for each row execute function public.set_updated_at();
+drop trigger if exists internships_updated_at on public.internships;
+create trigger internships_updated_at before update on public.internships for each row execute function public.set_updated_at();
+drop trigger if exists internship_applications_updated_at on public.internship_applications;
+create trigger internship_applications_updated_at before update on public.internship_applications for each row execute function public.set_updated_at();
+drop trigger if exists applications_updated_at on public.applications;
+create trigger applications_updated_at before update on public.applications for each row execute function public.set_updated_at();
 drop trigger if exists leads_updated_at on public.leads;
 create trigger leads_updated_at before update on public.leads for each row execute function public.set_updated_at();
 
@@ -473,9 +772,10 @@ create or replace function public.is_staff() returns boolean language sql stable
 create or replace function public.is_super_admin() returns boolean language sql stable as $$ select coalesce(public.app_role() = 'super_admin', false) $$;
 create or replace function public.can_edit_content() returns boolean language sql stable as $$ select coalesce(public.app_role() in ('super_admin', 'content_manager'), false) $$;
 create or replace function public.can_use_media() returns boolean language sql stable as $$ select coalesce(public.app_role() in ('super_admin', 'content_manager', 'event_manager'), false) $$;
+create or replace function public.can_manage_events() returns boolean language sql stable as $$ select coalesce(public.app_role() in ('super_admin', 'event_manager'), false) $$;
 create or replace function public.can_see_all_leads() returns boolean language sql stable as $$ select coalesce(public.app_role() in ('super_admin', 'admissions_manager'), false) $$;
-revoke all on function public.is_staff(), public.is_super_admin(), public.can_edit_content(), public.can_use_media(), public.can_see_all_leads() from public;
-grant execute on function public.is_staff(), public.is_super_admin(), public.can_edit_content(), public.can_use_media(), public.can_see_all_leads() to anon, authenticated, service_role;
+revoke all on function public.is_staff(), public.is_super_admin(), public.can_edit_content(), public.can_use_media(), public.can_manage_events(), public.can_see_all_leads() from public;
+grant execute on function public.is_staff(), public.is_super_admin(), public.can_edit_content(), public.can_use_media(), public.can_manage_events(), public.can_see_all_leads() to anon, authenticated, service_role;
 
 -- ---------- 4. Grants (the outer gate; Row Level Security below is the inner one) ----------
 grant usage on schema public to anon, authenticated, service_role;
@@ -483,7 +783,7 @@ grant usage on schema public to anon, authenticated, service_role;
 revoke all on all tables in schema public from anon;
 alter default privileges in schema public revoke all on tables from anon;
 grant select on public.programs, public.program_modules, public.batches, public.faqs, public.program_categories,
-  public.certification_providers, public.certifications, public.program_certifications to anon;
+  public.certification_providers, public.certifications, public.program_certifications, public.internships, public.events, public.event_speakers, public.event_resources to anon;
 grant select, insert, update, delete on all tables in schema public to authenticated;
 grant all on all tables in schema public to service_role;
 -- Prisma's migration history is not app data. Supabase's default grants would let any signed-in user read and rewrite it; take them back
@@ -552,18 +852,28 @@ create policy batches_write on public.batches for all to authenticated
   with check (public.can_edit_content());
 
 -- faqs: the public sees published FAQs (site-wide, or on a visible program); content staff manage them.
+-- A FAQ belongs to at most one parent (program, certification, internship or event). Without this an event manager could attach an FAQ to a program page.
+do $$ begin
+  if not exists (select 1 from pg_constraint where conname = 'faqs_one_parent') then
+    alter table public.faqs add constraint faqs_one_parent check (num_nonnulls(program_id, certification_id, internship_id, event_id) <= 1) not valid;
+  end if;
+  alter table public.faqs validate constraint faqs_one_parent;
+end $$;
 drop policy if exists faqs_read on public.faqs;
 create policy faqs_read on public.faqs for select to anon, authenticated
   using (
     (is_published
       and (program_id is null or exists (select 1 from public.programs p where p.id = program_id))
-      and (certification_id is null or exists (select 1 from public.certifications c where c.id = certification_id)))
+      and (certification_id is null or exists (select 1 from public.certifications c where c.id = certification_id))
+      and (internship_id is null or exists (select 1 from public.internships i where i.id = internship_id))
+      and (event_id is null or exists (select 1 from public.events e where e.id = event_id)))
     or public.can_edit_content()
+    or (public.can_manage_events() and event_id is not null and program_id is null and certification_id is null and internship_id is null)
   );
 drop policy if exists faqs_write on public.faqs;
 create policy faqs_write on public.faqs for all to authenticated
-  using (public.can_edit_content())
-  with check (public.can_edit_content());
+  using (public.can_edit_content() or (public.can_manage_events() and event_id is not null and program_id is null and certification_id is null and internship_id is null))
+  with check (public.can_edit_content() or (public.can_manage_events() and event_id is not null and program_id is null and certification_id is null and internship_id is null));
 
 -- categories: public read (the programs page filters by them); content staff manage them.
 drop policy if exists categories_read on public.program_categories;
@@ -629,7 +939,7 @@ create or replace function public.leads_counsellor_guard() returns trigger langu
 begin
   if public.app_role() = 'counsellor'
      and (to_jsonb(new) - 'status' - 'updated_at') is distinct from (to_jsonb(old) - 'status' - 'updated_at') then
-    raise exception 'A counsellor can only change the status of a lead' using errcode = '42501';
+    raise exception 'A counsellor can only change the status' using errcode = '42501';
   end if;
   return new;
 end $$;
@@ -651,6 +961,241 @@ create policy notes_insert on public.lead_notes for insert to authenticated
 -- A stand-alone batch_is_open() predicate was removed: a predicate alone is not race-free. The registration functions in Stage 2 check
 -- seats and deadline inside the same statement that takes the seat. The TypeScript twin batchIsOpen() is for display only.
 drop function if exists public.batch_is_open(public.batches);
+
+-- ---------- 5c. Applications ----------
+-- Same shape as leads: Super Admin and Admissions Manager see every application; a Counsellor sees only the ones assigned to them and may
+-- change only the status (the same guard trigger as leads). Nobody inserts directly: submit_application() is the one door.
+drop policy if exists applications_read on public.applications;
+create policy applications_read on public.applications for select to authenticated
+  using (public.can_see_all_leads() or (public.app_role() = 'counsellor' and assigned_to = auth.uid()));
+drop policy if exists applications_update on public.applications;
+create policy applications_update on public.applications for update to authenticated
+  using (public.can_see_all_leads() or (public.app_role() = 'counsellor' and assigned_to = auth.uid()))
+  with check (public.can_see_all_leads() or (public.app_role() = 'counsellor' and assigned_to = auth.uid()));
+drop trigger if exists applications_counsellor_guard on public.applications;
+create trigger applications_counsellor_guard before update on public.applications for each row execute function public.leads_counsellor_guard();
+
+-- History: visible wherever the application is visible. Notes are added by staff in their own name; status and counsellor changes are
+-- written by the trigger below (so a direct API call cannot skip them).
+drop policy if exists application_events_read on public.application_events;
+create policy application_events_read on public.application_events for select to authenticated
+  using (exists (select 1 from public.applications a where a.id = application_id));
+drop policy if exists application_events_insert on public.application_events;
+create policy application_events_insert on public.application_events for insert to authenticated
+  with check (kind = 'note' and actor_id = auth.uid() and exists (select 1 from public.applications a where a.id = application_id));
+
+create or replace function public.applications_history() returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  if new.status is distinct from old.status then
+    insert into public.application_events (application_id, actor_id, kind, detail) values (new.id, auth.uid(), 'status', old.status::text || ' -> ' || new.status::text);
+  end if;
+  if new.assigned_to is distinct from old.assigned_to then
+    insert into public.application_events (application_id, actor_id, kind, detail)
+    values (new.id, auth.uid(), 'assign', coalesce((select full_name from public.profiles where id = new.assigned_to), 'unassigned'));
+  end if;
+  return new;
+end $$;
+drop trigger if exists applications_history on public.applications;
+create trigger applications_history after update on public.applications for each row execute function public.applications_history();
+
+-- submit_application(): the public application form. One jsonb payload. Reuses submit_lead() so the person also lands in the lead inbox
+-- (one lead per phone, repeat applications add history there), then stores the application with the program and batch labels copied.
+-- A preferred batch is kept only if it belongs to that program, is published and can still be joined; otherwise it is left blank (the
+-- team follows up) so a stale page never blocks someone from applying.
+create or replace function public.submit_application(p jsonb) returns jsonb language plpgsql as $$
+declare
+  v_lead jsonb; v_program uuid; v_ptitle text := ''; v_batch uuid; v_bcode text := ''; v_id uuid; v_dropped boolean;
+begin
+  v_lead := public.submit_lead(p || jsonb_build_object('enquiry_type', 'learner'));
+  select id, title into v_program, v_ptitle from public.programs where slug = nullif(p ->> 'program_slug', '') and status = 'published' limit 1;
+  v_ptitle := coalesce(v_ptitle, '');
+  if v_program is not null and (p ->> 'batch_id') ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' then
+    select b.id, coalesce(nullif(b.code, ''), 'Batch') into v_batch, v_bcode from public.batches b
+    where b.id = (p ->> 'batch_id')::uuid and b.program_id = v_program and b.is_published and b.registration_open
+      and b.status in ('upcoming', 'registration_open', 'filling_fast') and b.seats_available is distinct from 0
+      and (b.registration_deadline is null or b.registration_deadline >= (now() at time zone 'Asia/Kolkata')::date);
+  end if;
+  v_dropped := nullif(p ->> 'batch_id', '') is not null and v_batch is null;
+  -- The same person sending the same application again within 10 minutes (a double click, a retry) gets the existing one back.
+  select id into v_id from public.applications
+  where lead_id = (v_lead ->> 'lead_id')::uuid and program_id is not distinct from v_program and batch_id is not distinct from v_batch and created_at > now() - interval '10 minutes'
+  order by created_at desc limit 1;
+  if v_id is not null then
+    return jsonb_build_object('application_id', v_id, 'lead_id', v_lead ->> 'lead_id', 'program_title', v_ptitle, 'batch_code', coalesce(v_bcode, ''), 'batch_dropped', v_dropped, 'duplicate', true);
+  end if;
+  insert into public.applications (lead_id, program_id, batch_id, program_title, batch_code, name, email, phone, college, education, message,
+                                   source, utm_source, utm_medium, utm_campaign, utm_term, utm_content)
+  values ((v_lead ->> 'lead_id')::uuid, v_program, v_batch, v_ptitle, coalesce(v_bcode, ''), p ->> 'name', p ->> 'email', p ->> 'phone',
+          coalesce(p ->> 'organization', ''), coalesce(p ->> 'education', ''), coalesce(p ->> 'message', ''), coalesce(p ->> 'source', ''),
+          coalesce(p ->> 'utm_source', ''), coalesce(p ->> 'utm_medium', ''), coalesce(p ->> 'utm_campaign', ''), coalesce(p ->> 'utm_term', ''), coalesce(p ->> 'utm_content', ''))
+  returning id into v_id;
+  return jsonb_build_object('application_id', v_id, 'lead_id', v_lead ->> 'lead_id', 'program_title', v_ptitle, 'batch_code', coalesce(v_bcode, ''), 'batch_dropped', v_dropped, 'duplicate', false);
+end $$;
+revoke all on function public.submit_application(jsonb) from public, anon, authenticated;
+grant execute on function public.submit_application(jsonb) to service_role;
+
+-- ---------- 5d. Internships ----------
+-- The public sees published internships; every active admin can read all. Content staff manage them (the Final PRD gives internships to the content role).
+drop policy if exists internships_read on public.internships;
+create policy internships_read on public.internships for select to anon, authenticated using (status = 'published' or public.is_staff());
+drop policy if exists internships_write on public.internships;
+create policy internships_write on public.internships for all to authenticated using (public.can_edit_content()) with check (public.can_edit_content());
+
+-- Internship applications hold personal details and a resume: Super Admin and Admissions Manager only (no counsellor, no content roles).
+-- Nobody inserts directly: submit_internship_application() is the one door.
+drop policy if exists internship_applications_read on public.internship_applications;
+create policy internship_applications_read on public.internship_applications for select to authenticated using (public.can_see_all_leads());
+drop policy if exists internship_applications_update on public.internship_applications;
+create policy internship_applications_update on public.internship_applications for update to authenticated using (public.can_see_all_leads()) with check (public.can_see_all_leads());
+drop policy if exists internship_applications_delete on public.internship_applications;
+create policy internship_applications_delete on public.internship_applications for delete to authenticated using (public.can_see_all_leads());
+-- One application per person per internship (compared case-insensitively on the email address).
+create unique index if not exists internship_applications_once on public.internship_applications (internship_id, lower(email)) where internship_id is not null;
+-- A resume file can belong to only one application.
+create unique index if not exists internship_applications_resume_once on public.internship_applications (resume_path) where resume_path <> '';
+
+-- Saving an internship with its FAQs, atomically (same shape as programs and certifications).
+create or replace function public.save_internship_children(p_id uuid, p jsonb) returns void language plpgsql as $$
+begin
+  delete from public.faqs where internship_id = p_id;
+  insert into public.faqs (internship_id, question, answer, position, is_published)
+  select p_id, t.f ->> 'question', coalesce(t.f ->> 'answer', ''), (t.ord - 1)::int, coalesce((t.f ->> 'is_published')::boolean, true)
+  from jsonb_array_elements(coalesce(p -> 'faqs', '[]'::jsonb)) with ordinality as t(f, ord);
+end $$;
+revoke all on function public.save_internship_children(uuid, jsonb) from public, anon;
+grant execute on function public.save_internship_children(uuid, jsonb) to authenticated, service_role;
+
+create or replace function public.save_internship(p_id uuid, p jsonb) returns uuid language plpgsql as $$
+begin
+  perform public.upsert_row('internships', p_id, p -> 'row', (p ->> 'is_new')::boolean);
+  perform public.save_internship_children(p_id, p);
+  return p_id;
+end $$;
+revoke all on function public.save_internship(uuid, jsonb) from public, anon;
+grant execute on function public.save_internship(uuid, jsonb) to authenticated, service_role;
+
+-- submit_internship_application(): the public internship form. Only a published internship that is Open and whose deadline (inclusive,
+-- India time) has not passed takes applications; otherwise it raises 'closed'. A repeat from the same email raises 23505 (once per person).
+create or replace function public.submit_internship_application(p jsonb) returns jsonb language plpgsql as $$
+declare
+  v_internship uuid; v_title text; v_id uuid;
+begin
+  select i.id, i.title into v_internship, v_title from public.internships i
+  where i.slug = nullif(p ->> 'internship_slug', '') and i.status = 'published' and i.phase = 'open'
+    and (i.application_deadline is null or i.application_deadline >= (now() at time zone 'Asia/Kolkata')::date);
+  if v_internship is null then raise exception 'closed' using errcode = 'P0001'; end if;
+  insert into public.internship_applications (internship_id, internship_title, name, email, phone, college, education, skills, resume_path, linkedin_url, github_url, message,
+                                              source, utm_source, utm_medium, utm_campaign, utm_term, utm_content)
+  values (v_internship, v_title, p ->> 'name', p ->> 'email', p ->> 'phone', coalesce(p ->> 'college', ''), coalesce(p ->> 'education', ''), coalesce(p ->> 'skills', ''),
+          coalesce(p ->> 'resume_path', ''), coalesce(p ->> 'linkedin_url', ''), coalesce(p ->> 'github_url', ''), coalesce(p ->> 'message', ''),
+          coalesce(p ->> 'source', ''), coalesce(p ->> 'utm_source', ''), coalesce(p ->> 'utm_medium', ''), coalesce(p ->> 'utm_campaign', ''), coalesce(p ->> 'utm_term', ''), coalesce(p ->> 'utm_content', ''))
+  returning id into v_id;
+  return jsonb_build_object('application_id', v_id, 'internship_title', v_title);
+end $$;
+revoke all on function public.submit_internship_application(jsonb) from public, anon, authenticated;
+grant execute on function public.submit_internship_application(jsonb) to service_role;
+
+-- Admissions staff read resumes through short-lived signed links created with their own session, and may delete a resume.
+-- Uploads are made by the server only (signed upload URLs), so there is no insert policy for anyone.
+drop policy if exists "resumes staff read" on storage.objects;
+create policy "resumes staff read" on storage.objects for select to authenticated using (bucket_id = 'resumes' and public.can_see_all_leads());
+drop policy if exists "resumes staff delete" on storage.objects;
+create policy "resumes staff delete" on storage.objects for delete to authenticated using (bucket_id = 'resumes' and public.can_see_all_leads());
+
+-- ---------- 5e. Events ----------
+-- The public sees published events (and their speakers and resources); every active admin can read all. Super Admin and Event Manager manage them.
+drop policy if exists events_read on public.events;
+create policy events_read on public.events for select to anon, authenticated using (status = 'published' or public.is_staff());
+drop policy if exists events_write on public.events;
+create policy events_write on public.events for all to authenticated using (public.can_manage_events()) with check (public.can_manage_events());
+drop policy if exists event_speakers_read on public.event_speakers;
+create policy event_speakers_read on public.event_speakers for select to anon, authenticated using (exists (select 1 from public.events e where e.id = event_id));
+drop policy if exists event_speakers_write on public.event_speakers;
+create policy event_speakers_write on public.event_speakers for all to authenticated using (public.can_manage_events()) with check (public.can_manage_events());
+drop policy if exists event_resources_read on public.event_resources;
+create policy event_resources_read on public.event_resources for select to anon, authenticated using (exists (select 1 from public.events e where e.id = event_id));
+drop policy if exists event_resources_write on public.event_resources;
+create policy event_resources_write on public.event_resources for all to authenticated using (public.can_manage_events()) with check (public.can_manage_events());
+
+-- Registrations hold personal details: Super Admin and Event Manager only. Nobody inserts directly: submit_event_registration() is the one door.
+drop policy if exists event_registrations_read on public.event_registrations;
+create policy event_registrations_read on public.event_registrations for select to authenticated using (public.can_manage_events());
+drop policy if exists event_registrations_update on public.event_registrations;
+create policy event_registrations_update on public.event_registrations for update to authenticated using (public.can_manage_events()) with check (public.can_manage_events());
+drop policy if exists event_registrations_delete on public.event_registrations;
+create policy event_registrations_delete on public.event_registrations for delete to authenticated using (public.can_manage_events());
+-- One registration per person per event (the email, compared case-insensitively).
+-- Cancelled registrations do not hold the email, so a person who cancelled can register again.
+drop index if exists public.event_registrations_once;
+create unique index if not exists event_registrations_once on public.event_registrations (event_id, lower(email)) where event_id is not null and status <> 'cancelled';
+-- Restoring a cancelled registration takes a seat again, so it takes the same lock as a new registration and refuses when the event is full.
+create or replace function public.event_registrations_seat_guard() returns trigger language plpgsql security definer set search_path = public as $$
+declare cap int; taken int;
+begin
+  if old.status = 'cancelled' and new.status <> 'cancelled' and new.event_id is not null then
+    select capacity into cap from public.events where id = new.event_id for update;
+    if cap is not null then
+      select count(*) into taken from public.event_registrations where event_id = new.event_id and status <> 'cancelled' and id <> new.id;
+      if taken >= cap then raise exception 'full' using errcode = 'P0001'; end if;
+    end if;
+  end if;
+  return new;
+end $$;
+drop trigger if exists event_registrations_seat_guard on public.event_registrations;
+create trigger event_registrations_seat_guard before update of status on public.event_registrations for each row execute function public.event_registrations_seat_guard();
+-- A resource link must be a web address (it is rendered as a link on the public page).
+do $$ begin
+  if not exists (select 1 from pg_constraint where conname = 'event_resources_url_http') then
+    alter table public.event_resources add constraint event_resources_url_http check (url ~* '^https?://') not valid;
+  end if;
+end $$;
+
+-- An event with its speakers, resources and FAQs, atomically. p = { is_new, row: {...columns}, speakers, resources, faqs }.
+create or replace function public.save_event(p_id uuid, p jsonb) returns uuid language plpgsql as $$
+begin
+  perform public.upsert_row('events', p_id, p -> 'row', (p ->> 'is_new')::boolean);
+  delete from public.event_speakers where event_id = p_id;
+  insert into public.event_speakers (event_id, position, name, designation, bio)
+  select p_id, (t.ord - 1)::int, t.s ->> 'name', coalesce(t.s ->> 'designation', ''), coalesce(t.s ->> 'bio', '')
+  from jsonb_array_elements(coalesce(p -> 'speakers', '[]'::jsonb)) with ordinality as t(s, ord);
+  delete from public.event_resources where event_id = p_id;
+  insert into public.event_resources (event_id, position, title, url)
+  select p_id, (t.ord - 1)::int, t.r ->> 'title', t.r ->> 'url'
+  from jsonb_array_elements(coalesce(p -> 'resources', '[]'::jsonb)) with ordinality as t(r, ord);
+  delete from public.faqs where event_id = p_id;
+  insert into public.faqs (event_id, question, answer, position, is_published)
+  select p_id, t.f ->> 'question', coalesce(t.f ->> 'answer', ''), (t.ord - 1)::int, coalesce((t.f ->> 'is_published')::boolean, true)
+  from jsonb_array_elements(coalesce(p -> 'faqs', '[]'::jsonb)) with ordinality as t(f, ord);
+  return p_id;
+end $$;
+revoke all on function public.save_event(uuid, jsonb) from public, anon;
+grant execute on function public.save_event(uuid, jsonb) to authenticated, service_role;
+
+-- submit_event_registration(): the public registration form. The event row is LOCKED (for update) while seats are counted, so two people
+-- can never take the last seat together. Raises 'closed' (not published, not in the Registration open phase, or past its deadline,
+-- inclusive, India time) or 'full' (capacity reached, cancelled registrations do not count). A repeat from the same email raises 23505.
+create or replace function public.submit_event_registration(p jsonb) returns jsonb language plpgsql as $$
+declare
+  e public.events%rowtype; v_taken int; v_id uuid;
+begin
+  select * into e from public.events where slug = nullif(p ->> 'event_slug', '') and status = 'published' for update;
+  if not found or e.phase <> 'registration_open'
+     or (e.registration_deadline is not null and e.registration_deadline < (now() at time zone 'Asia/Kolkata')::date)
+     or (coalesce(e.ends_at, e.starts_at) is not null and coalesce(e.ends_at, e.starts_at) < now()) then
+    raise exception 'closed' using errcode = 'P0001';
+  end if;
+  if e.capacity is not null then
+    select count(*) into v_taken from public.event_registrations where event_id = e.id and status <> 'cancelled';
+    if v_taken >= e.capacity then raise exception 'full' using errcode = 'P0001'; end if;
+  end if;
+  insert into public.event_registrations (event_id, event_title, name, email, phone, organization, source, utm_source, utm_medium, utm_campaign, utm_term, utm_content)
+  values (e.id, e.title, p ->> 'name', p ->> 'email', p ->> 'phone', coalesce(p ->> 'organization', ''), coalesce(p ->> 'source', ''),
+          coalesce(p ->> 'utm_source', ''), coalesce(p ->> 'utm_medium', ''), coalesce(p ->> 'utm_campaign', ''), coalesce(p ->> 'utm_term', ''), coalesce(p ->> 'utm_content', ''))
+  returning id into v_id;
+  return jsonb_build_object('registration_id', v_id, 'event_title', e.title, 'starts_at', e.starts_at, 'venue', e.venue);
+end $$;
+revoke all on function public.submit_event_registration(jsonb) from public, anon, authenticated;
+grant execute on function public.submit_event_registration(jsonb) to service_role;
 
 -- ---------- 6. submit_lead(): the one door for public enquiries ----------
 -- Takes ONE jsonb payload so adding a field never changes the function signature (no overloads left behind).
@@ -745,7 +1290,7 @@ create or replace function public.upsert_row(p_table text, p_id uuid, p_row json
 declare
   cols text; bad text; n bigint;
 begin
-  if p_table not in ('programs', 'certifications') then raise exception 'upsert_row: table not allowed' using errcode = '42501'; end if;
+  if p_table not in ('programs', 'certifications', 'internships', 'events') then raise exception 'upsert_row: table not allowed' using errcode = '42501'; end if;
   if p_is_new is null then raise exception 'upsert_row: is_new must be true or false'; end if;
   if jsonb_typeof(p_row) is distinct from 'object' then raise exception 'upsert_row: row must be a JSON object'; end if;
   select string_agg(k, ', ') into bad from jsonb_object_keys(p_row) k
@@ -798,7 +1343,7 @@ end $$;
 -- Site-wide FAQs (no program, no certification).
 create or replace function public.replace_global_faqs(p_faqs jsonb) returns void language plpgsql as $$
 begin
-  delete from public.faqs where program_id is null and certification_id is null;
+  delete from public.faqs where program_id is null and certification_id is null and internship_id is null and event_id is null;
   insert into public.faqs (program_id, question, answer, position, is_published)
   select null, t.f ->> 'question', coalesce(t.f ->> 'answer', ''), (t.ord - 1)::int, coalesce((t.f ->> 'is_published')::boolean, true)
   from jsonb_array_elements(coalesce(p_faqs, '[]'::jsonb)) with ordinality as t(f, ord);

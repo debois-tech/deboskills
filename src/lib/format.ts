@@ -13,3 +13,17 @@ export function priceOf(p: { feeAmount: number | null; discountedFeeAmount: numb
   const pay = p.discountedFeeAmount ?? p.feeAmount;
   return pay == null ? null : { pay: formatInr(pay), list: p.discountedFeeAmount != null && p.feeAmount != null && p.feeAmount > p.discountedFeeAmount ? formatInr(p.feeAmount) : "" };
 }
+
+/** "12 January 2027, 10:30 am" in India time, from an ISO timestamp. */
+export const formatDateTime = (iso: string) =>
+  new Date(iso).toLocaleString("en-IN", { dateStyle: "long", timeStyle: "short", timeZone: "Asia/Kolkata" });
+
+/** A value for <input type="datetime-local"> (India time) from an ISO timestamp. */
+export const toLocalInput = (iso: string | null) => (iso ? new Date(iso).toLocaleString("sv-SE", { timeZone: "Asia/Kolkata" }).replace(" ", "T").slice(0, 16) : "");
+
+/** An ISO timestamp from a datetime-local value read as India time; null for empty or invalid. */
+export function fromLocalInput(v: string): string | null {
+  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(v)) return null;
+  const d = new Date(`${v}:00+05:30`);
+  return Number.isNaN(+d) ? null : d.toISOString();
+}

@@ -144,7 +144,7 @@ export default async function CertificationPage({ params }: Params) {
       <Section key="enquire" id="enquire" theme={theme} labelledBy="enquire-title">
         <div className="mx-auto max-w-4xl text-center">
           <h2 id="enquire-title" className="display text-5xl sm:text-7xl lg:text-8xl">Ready to prepare?</h2>
-          <p className="mx-auto mt-6 max-w-xl text-lg leading-relaxed text-muted sm:text-xl">Ask about {c.name} and the team will explain the preparation pathway.</p>
+          <p className="mx-auto mt-6 max-w-xl text-lg leading-relaxed text-muted sm:text-xl">Ask about {c.name} to find out about its preparation pathway.</p>
           <div className="mt-9 flex flex-wrap justify-center gap-3">
             <ButtonLink href={enquireHref} event="click_enquire_now" eventProps={{ cta_id: "certification_closing" }}>Ask about this certification</ButtonLink>
             <ButtonLink href="/programs" variant="secondary">Explore programs</ButtonLink>

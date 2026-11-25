@@ -8,7 +8,7 @@ export const metadata = { title: "FAQs" };
 export default async function FaqsAdminPage({ searchParams }: { searchParams: Promise<{ saved?: string }> }) {
   await requireRole(ACCESS.faqs);
   const { saved } = await searchParams;
-  const { data } = await (await serverClient()).from("faqs").select("question, answer, is_published").is("program_id", null).order("position");
+  const { data } = await (await serverClient()).from("faqs").select("question, answer, is_published").is("program_id", null).is("certification_id", null).is("internship_id", null).is("event_id", null).order("position");
   const initial = (data ?? []).map((f) => ({ question: f.question as string, answer: f.answer as string, isPublished: f.is_published === true }));
   return (
     <>

@@ -43,3 +43,16 @@ describe("parseLead", () => {
   });
   it("never treats a non-boolean consent as consent", () => expect(parseLead({ ...valid(), consent: "true" })!.consent).toBe(false));
 });
+
+describe("application fields (apply as a learner)", () => {
+  it("parseLead keeps the preferred batch and education, trimmed and capped", () => {
+    const l = parseLead({ ...valid(), batch: "  11111111-1111-4111-8111-111111111111 ", education: "BTech ".repeat(60) });
+    expect(l?.batch).toBe("11111111-1111-4111-8111-111111111111");
+    expect(l?.education.length).toBeLessThanOrEqual(120);
+  });
+  it("defaults them to empty and rejects over-long values", () => {
+    expect(parseLead(valid())?.batch).toBe("");
+    expect(validateLead({ ...valid(), batch: "x".repeat(41) }).batch).toBeTruthy();
+    expect(validateLead({ ...valid(), education: "x".repeat(121) }).education).toBeTruthy();
+  });
+});

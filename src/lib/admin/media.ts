@@ -10,6 +10,7 @@ export const MEDIA_REFERENCES = [
   { table: "certifications", column: "badge_path", label: "a certification" },
   { table: "certifications", column: "banner_path", label: "a certification" },
   { table: "certification_providers", column: "logo_path", label: "a provider" },
+  { table: "events", column: "banner_path", label: "an event" },
 ] as const;
 
 /** Public URL of a file in the media library, or "" when no path is set or Supabase is not configured. */

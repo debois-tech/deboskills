@@ -13,6 +13,7 @@
     "check:schema": "node scripts/check-schema.mjs",
     "migrate:new": "node scripts/migrate-new.mjs",
     "migrate:deploy": "node --env-file=.env.local node_modules/prisma/build/index.js migrate deploy",
+    "db:clean-resumes": "node --env-file=.env.local scripts/clean-resume-uploads.mjs",
     "db:test-rows": "node --env-file=.env.local scripts/test-rows.mjs"
   },
   "dependencies": {

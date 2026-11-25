@@ -25,11 +25,13 @@ export function LeadForm({ programs, certifications = [], initialIntent = "enqui
   const [errors, setErrors] = useState<FieldErrors>({});
   const [phase, setPhase] = useState<Phase>("idle");
   const [failCode, setFailCode] = useState("");
+  const [reference, setReference] = useState("");
+  const [batchDropped, setBatchDropped] = useState(false);
   const started = useRef(false);
   const summaryRef = useRef<HTMLDivElement>(null);
   const resultRef = useRef<HTMLDivElement>(null);
 
-  const set = (k: "intent" | "name" | "email" | "phone" | "organization" | "program" | "certification" | "message" | "website" | "consent") =>
+  const set = (k: "intent" | "name" | "email" | "phone" | "organization" | "program" | "certification" | "batch" | "education" | "message" | "website" | "consent") =>
     (e: ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
       const value = e.target instanceof HTMLInputElement && e.target.type === "checkbox" ? e.target.checked : e.target.value;
       setV((p) => ({ ...p, [k]: value }));
@@ -53,9 +55,12 @@ export function LeadForm({ programs, certifications = [], initialIntent = "enqui
       utm: { source: q.get("utm_source") ?? "", medium: q.get("utm_medium") ?? "", campaign: q.get("utm_campaign") ?? "", term: q.get("utm_term") ?? "", content: q.get("utm_content") ?? "" },
     };
     try {
-      const res = await fetch("/api/leads", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
-      const body = (await res.json().catch(() => ({}))) as { ok?: boolean; code?: string; errors?: FieldErrors };
+      // Applying as a learner makes an application (with a reference number); the other two intents are plain enquiries.
+      const res = await fetch(v.intent === "learner" ? "/api/applications" : "/api/leads", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
+      const body = (await res.json().catch(() => ({}))) as { ok?: boolean; code?: string; errors?: FieldErrors; applicationId?: string; batchDropped?: boolean };
       if (res.ok && body.ok === true) {
+        setReference(body.applicationId ?? "");
+        setBatchDropped(body.batchDropped === true);
         setPhase("success");
         track("form_submit", { cta_id: "lead", program_slug: v.program || undefined });
         requestAnimationFrame(() => resultRef.current?.focus());
@@ -73,8 +78,10 @@ export function LeadForm({ programs, certifications = [], initialIntent = "enqui
   if (phase === "success") {
     return (
       <div ref={resultRef} tabIndex={-1} role="status" className="rounded-[var(--radius-lg)] border-2 border-brand bg-wash p-8">
-        <h2 className="display text-3xl">Thanks. Your details were sent.</h2>
-        <p className="mt-3 max-w-xl text-muted">The DeboSkills team has received your enquiry and will contact you on the email address or phone number you gave.</p>
+        <h2 className="display text-3xl">{reference ? "Thanks. Your application was sent." : "Thanks. Your details were sent."}</h2>
+        <p className="mt-3 max-w-xl text-muted">DeboSkills has received your {reference ? "application" : "enquiry"}. Any follow-up uses the email address or phone number you gave.</p>
+        {batchDropped && <p className="mt-3 max-w-xl">The batch you chose is no longer open, so your application was saved without one.</p>}
+        {reference && <p className="mt-4 max-w-xl">Your application reference: <span className="break-all font-mono font-semibold">{reference}</span><span className="block text-sm text-muted">Keep it for your records. A confirmation email is sent if the address is valid.</span></p>}
         <div className="mt-6 flex flex-wrap gap-x-6 gap-y-2 text-sm font-semibold">
           <Link href="/programs" className="inline-block py-2 text-brand-text underline underline-offset-4">Browse programs</Link>
           <Link href="/faqs" className="inline-block py-2 text-brand-text underline underline-offset-4">Read the FAQs</Link>
@@ -84,6 +91,7 @@ export function LeadForm({ programs, certifications = [], initialIntent = "enqui
     );
   }
 
+  const programBatches = programs.find((p) => p.slug === v.program)?.batches ?? [];
   const errList = (Object.entries(errors) as [keyof FieldErrors, string | undefined][]).filter(([, m]) => m);
   const err = (k: keyof FieldErrors) => errors[k] ? <p id={`${k}-err`} className="mt-1 text-sm font-medium text-error">{errors[k]}</p> : null;
   const a11y = (k: keyof FieldErrors) => ({ "aria-invalid": errors[k] ? true : undefined, "aria-describedby": errors[k] ? `${k}-err` : undefined } as const);
@@ -135,10 +143,16 @@ export function LeadForm({ programs, certifications = [], initialIntent = "enqui
           <label htmlFor="f-email" className={lbl}>Email address *</label>
           <input id="f-email" type="email" inputMode="email" className={field} value={v.email} onChange={set("email")} autoComplete="email" {...a11y("email")} />{err("email")}
         </div>
-        {v.intent === "institution" && (
+        {(v.intent === "institution" || v.intent === "learner") && (
           <div className="sm:col-span-2">
-            <label htmlFor="f-organization" className={lbl}>Institution or company *</label>
+            <label htmlFor="f-organization" className={lbl}>{v.intent === "institution" ? "Institution or company *" : "College or organisation"}</label>
             <input id="f-organization" className={field} value={v.organization} onChange={set("organization")} autoComplete="organization" {...a11y("organization")} />{err("organization")}
+          </div>
+        )}
+        {v.intent === "learner" && (
+          <div className="sm:col-span-2">
+            <label htmlFor="f-education" className={lbl}>Education</label>
+            <input id="f-education" className={field} value={v.education} onChange={set("education")} maxLength={LIMITS.education + 20} placeholder="For example, BTech final year" {...a11y("education")} />{err("education")}
           </div>
         )}
         <div className="sm:col-span-2">
@@ -148,6 +162,15 @@ export function LeadForm({ programs, certifications = [], initialIntent = "enqui
             {programs.map((p) => <option key={p.slug} value={p.slug}>{p.title}</option>)}
           </select>{err("program")}
         </div>
+        {v.intent === "learner" && programBatches.length > 0 && (
+          <div className="sm:col-span-2">
+            <label htmlFor="f-batch" className={lbl}>Preferred batch</label>
+            <select id="f-batch" className={field} value={v.batch} onChange={set("batch")} {...a11y("batch")}>
+              <option value="">No preference</option>
+              {programBatches.map((b) => <option key={b.id} value={b.id}>{b.label}</option>)}
+            </select>{err("batch")}
+          </div>
+        )}
         {certifications.length > 0 && (
           <div className="sm:col-span-2">
             <label htmlFor="f-certification" className={lbl}>Certification you are interested in</label>
@@ -178,7 +201,7 @@ export function LeadForm({ programs, certifications = [], initialIntent = "enqui
       <div>
         <button type="submit" disabled={phase === "submitting"}
           className="inline-flex min-h-12 w-full items-center justify-center rounded-full bg-glow px-7 py-3 font-semibold text-forest transition-colors hover:bg-glow-hi disabled:opacity-60 sm:w-auto">
-          {phase === "submitting" ? "Sending…" : phase === "failure" ? "Try again" : "Send details"}
+          {phase === "submitting" ? "Sending…" : phase === "failure" ? "Try again" : v.intent === "learner" ? "Send application" : "Send details"}
         </button>
         <p className="mt-3 max-w-md text-sm text-muted">We use these details only to reply about your enquiry. Read how in the <Link href="/privacy-policy" className="underline underline-offset-4">privacy notice</Link>.</p>
       </div>

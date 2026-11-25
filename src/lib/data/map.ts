@@ -1,4 +1,7 @@
+import { httpUrl } from "@/lib/url";
 import type {
+  EventPhase, EventType, SiteEvent,
+  Internship, InternshipPhase,
   Batch, BatchStatus, Certification, CertRelationship, DeliveryMode, Faq, Module, Program, ProgramCertLink, ProgramStatus, Provider, SkillLevel,
 } from "./types";
 
@@ -77,5 +80,34 @@ export function rowToCertification(r: Row): Certification {
       const p = one(pc.programs);
       return p && p.status === "published" ? [{ slug: str(p.slug), title: str(p.title), relationship: pc.relationship as CertRelationship }] : [];
     }),
+  };
+}
+
+/** The nested select used wherever a full internship is read. */
+export const INTERNSHIP_SELECT = "*, faqs(*)";
+
+export function rowToInternship(r: Row): Internship {
+  return {
+    id: str(r.id), slug: str(r.slug), title: str(r.title), summary: str(r.summary), description: str(r.description), domain: str(r.domain), duration: str(r.duration),
+    eligibility: str(r.eligibility), mode: (r.mode as DeliveryMode) ?? null, applicationDeadline: r.application_deadline ? str(r.application_deadline) : null,
+    responsibilities: arr(r.responsibilities), skills: arr(r.skills), projects: arr(r.projects), outcomes: arr(r.outcomes), structure: str(r.structure),
+    applicationProcess: str(r.application_process), phase: r.phase as InternshipPhase, status: r.status as ProgramStatus, isFeatured: r.is_featured === true,
+    seoTitle: str(r.seo_title), seoDescription: str(r.seo_description), faqs: toFaqs(r.faqs, null),
+  };
+}
+
+/** The nested select used wherever a full event is read. */
+export const EVENT_SELECT = "*, event_speakers(*), event_resources(*), faqs(*)";
+
+export function rowToEvent(r: Row): SiteEvent {
+  const byPos = (a: Row, b: Row) => Number(a.position) - Number(b.position);
+  return {
+    id: str(r.id), slug: str(r.slug), title: str(r.title), summary: str(r.summary), description: str(r.description), type: r.type as EventType, mode: (r.mode as DeliveryMode) ?? null,
+    venue: str(r.venue), startsAt: r.starts_at ? str(r.starts_at) : null, endsAt: r.ends_at ? str(r.ends_at) : null, agenda: arr(r.agenda),
+    registrationDeadline: r.registration_deadline ? str(r.registration_deadline) : null, capacity: num(r.capacity), bannerPath: str(r.banner_path), isFeatured: r.is_featured === true,
+    phase: r.phase as EventPhase, status: r.status as ProgramStatus, seoTitle: str(r.seo_title), seoDescription: str(r.seo_description),
+    speakers: rows(r.event_speakers).sort(byPos).map((s) => ({ name: str(s.name), designation: str(s.designation), bio: str(s.bio) })),
+    resources: rows(r.event_resources).sort(byPos).map((x) => ({ title: str(x.title), url: httpUrl(str(x.url)) ?? "" })).filter((x) => x.url),
+    faqs: toFaqs(r.faqs, null),
   };
 }

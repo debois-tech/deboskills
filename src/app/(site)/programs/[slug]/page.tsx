@@ -134,7 +134,7 @@ export default async function ProgramPage({ params }: Params) {
     render: (theme) => (
       <Section key="schedule" id="schedule" theme={theme} labelledBy="schedule-title">
         <SectionHeader id="schedule-title" title="Schedule and fees." />
-        {p.batches.length > 0 ? <BatchList batches={p.batches} applyHref={applyHref} /> : <p className="max-w-xl text-lg text-muted">No batch dates are published yet. Apply and the team will tell you when the next one opens.</p>}
+        {p.batches.length > 0 ? <BatchList batches={p.batches} applyHref={applyHref} /> : <p className="max-w-xl text-lg text-muted">No batch dates are published yet. You can still apply and say which program you want.</p>}
         {(price || p.feeInclusions || p.installmentText || p.paymentInstructions || p.registrationDeadline) && (
           <dl className="mt-10 grid max-w-3xl gap-6 border-t-2 border-ink pt-5">
             {price && <div><dt className="font-semibold">Fee</dt><dd className="mt-1 text-lg">{price.pay}{price.list && <span className="ml-2 text-muted line-through"><span className="sr-only">Was </span>{price.list}</span>}</dd></div>}
@@ -163,7 +163,7 @@ export default async function ProgramPage({ params }: Params) {
         <InView threshold={0.2}>
           <div className="mx-auto max-w-4xl text-center">
             <h2 id="apply-title" className="reveal display text-5xl sm:text-7xl lg:text-8xl">Ready to join?</h2>
-            <p className="reveal mx-auto mt-6 max-w-xl text-lg leading-relaxed text-muted sm:text-xl" style={{ ["--d" as string]: ".1s" }}>Send your details for {p.title} and the team will get in touch.</p>
+            <p className="reveal mx-auto mt-6 max-w-xl text-lg leading-relaxed text-muted sm:text-xl" style={{ ["--d" as string]: ".1s" }}>Send your details for {p.title}.</p>
             <div className="reveal mt-9 flex flex-wrap justify-center gap-3" style={{ ["--d" as string]: ".2s" }}>
               <ButtonLink href={applyHref} event="click_apply_now" eventProps={{ cta_id: "program_closing", program_slug: p.slug }}>Apply now</ButtonLink>
               {wa

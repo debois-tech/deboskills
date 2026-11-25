@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { httpUrl, parseBatchForm, parseCertificationForm, parseProviderForm } from "./catalog-forms";
+import { httpUrl } from "@/lib/url";
+import { parseBatchForm, parseCertificationForm, parseInternshipForm, parseProviderForm } from "./catalog-forms";
 import { parseProgramForm } from "./program-form";
 
 const form = (entries: Record<string, string | string[]>) => {
@@ -87,5 +88,22 @@ describe("dates and publishing rules", () => {
     expect(parseCertificationForm(form({ name: "X", status: "published" })).errors.providerId).toBeTruthy();
     expect(parseCertificationForm(form({ name: "X", status: "published", providerId: ID })).errors.providerId).toBeUndefined();
     expect(parseCertificationForm(form({ name: "X", status: "draft" })).errors.providerId).toBeUndefined();
+  });
+});
+
+describe("parseInternshipForm", () => {
+  it("needs a title, makes a slug and defaults to a draft in the upcoming phase", () => {
+    expect(parseInternshipForm(form({})).errors.title).toBeTruthy();
+    const { value } = parseInternshipForm(form({ title: "Cloud Intern" }));
+    expect([value.slug, value.status, value.phase]).toEqual(["cloud-intern", "draft", "upcoming"]);
+  });
+  it("ignores unknown phase and status values", () => {
+    const { value } = parseInternshipForm(form({ title: "X", phase: "hacked", status: "hacked", mode: "teleport" }));
+    expect([value.phase, value.status, value.mode]).toEqual(["upcoming", "draft", null]);
+  });
+  it("reads lists one per line and real deadline dates only", () => {
+    const { value, errors } = parseInternshipForm(form({ title: "X", responsibilities: ["a", "", "b"].join("\n"), applicationDeadline: "2027-02-30" }));
+    expect(value.responsibilities).toEqual(["a", "b"]);
+    expect(errors.applicationDeadline).toBeTruthy();
   });
 });

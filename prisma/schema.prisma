@@ -75,6 +75,58 @@ enum LeadStatus {
   @@map("lead_status")
 }
 
+enum ApplicationStatus {
+  new
+  contacted
+  counselling_scheduled
+  follow_up_required
+  qualified
+  payment_pending
+  enrolled
+  rejected
+  closed
+
+  @@map("application_status")
+}
+
+/// Where an internship is in its life (Final PRD section 10). Separate from draft/published: a published internship can be upcoming, open, closed or completed.
+enum InternshipPhase {
+  upcoming
+  open
+  closed
+  completed
+
+  @@map("internship_phase")
+}
+
+enum EventType {
+  workshop
+  webinar
+  talk
+  seminar
+
+  @@map("event_type")
+}
+
+/// One state per event (Final PRD section 11). People can register only while it is `registration_open`; the team switches it to
+/// registration_closed to stop registrations and to completed afterwards. Separate from draft/published.
+enum EventPhase {
+  upcoming
+  registration_open
+  registration_closed
+  completed
+
+  @@map("event_phase")
+}
+
+enum RegistrationStatus {
+  registered
+  attended
+  cancelled
+
+  @@map("registration_status")
+}
+
 /// How a program relates to a certification (Final PRD section 7E).
 enum CertRelationship {
   preparation
@@ -100,6 +152,9 @@ model Profile {
   notes         LeadNote[]
   uploads       MediaAsset[]
   activity      ActivityLog[]
+  assignedApplications Application[]
+  assignedInternshipApplications InternshipApplication[]
+  applicationEvents    ApplicationEvent[]
 
   @@map("profiles")
 }
@@ -192,6 +247,7 @@ model Program {
   leads          Lead[]
   submissions    LeadSubmission[]
   certifications ProgramCertification[]
+  applications   Application[]
 
   @@index([status])
   @@index([categoryId])
@@ -232,6 +288,7 @@ model Batch {
   status    BatchStatus  @default(upcoming)
 
   program Program @relation(fields: [programId], references: [id], onDelete: Cascade)
+  applications Application[]
 
   @@index([programId])
   @@map("batches")
@@ -242,6 +299,8 @@ model Faq {
   id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   programId   String?  @map("program_id") @db.Uuid
   certificationId String? @map("certification_id") @db.Uuid
+  internshipId String? @map("internship_id") @db.Uuid
+  eventId String? @map("event_id") @db.Uuid
   question    String
   answer      String
   position    Int      @default(0)
@@ -250,8 +309,12 @@ model Faq {
 
   program Program? @relation(fields: [programId], references: [id], onDelete: Cascade)
   certification Certification? @relation(fields: [certificationId], references: [id], onDelete: Cascade)
+  internship Internship? @relation(fields: [internshipId], references: [id], onDelete: Cascade)
+  event Event? @relation(fields: [eventId], references: [id], onDelete: Cascade)
 
   @@index([programId, position])
+  @@index([eventId, position])
+  @@index([internshipId, position])
   @@index([certificationId, position])
   @@map("faqs")
 }
@@ -289,6 +352,7 @@ model Lead {
   assignee    Profile?         @relation(fields: [assignedTo], references: [id], onDelete: SetNull)
   submissions LeadSubmission[]
   notes       LeadNote[]
+  applications Application[]
 
   @@index([status])
   @@index([createdAt])
@@ -416,4 +480,220 @@ model ProgramCertification {
   @@id([programId, certificationId])
   @@index([certificationId])
   @@map("program_certifications")
+}
+
+/// An application to a program (Final PRD section 9). The id (a UUID for now) is the reference shown to the applicant.
+/// Linked to the person's lead, with the program and batch labels copied at submit time so history survives later edits and deletes.
+model Application {
+  id           String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  leadId       String?           @map("lead_id") @db.Uuid
+  programId    String?           @map("program_id") @db.Uuid
+  batchId      String?           @map("batch_id") @db.Uuid
+  programTitle String            @default("") @map("program_title")
+  batchCode    String            @default("") @map("batch_code")
+  name         String
+  email        String
+  phone        String
+  college      String            @default("")
+  education    String            @default("")
+  message      String            @default("")
+  status       ApplicationStatus @default(new)
+  assignedTo   String?           @map("assigned_to") @db.Uuid
+  source       String            @default("")
+  utmSource    String            @default("") @map("utm_source")
+  utmMedium    String            @default("") @map("utm_medium")
+  utmCampaign  String            @default("") @map("utm_campaign")
+  utmTerm      String            @default("") @map("utm_term")
+  utmContent   String            @default("") @map("utm_content")
+  consentedAt  DateTime          @default(now()) @map("consented_at") @db.Timestamptz(6)
+  createdAt    DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime          @default(now()) @map("updated_at") @db.Timestamptz(6)
+
+  lead     Lead?     @relation(fields: [leadId], references: [id], onDelete: SetNull)
+  program  Program?  @relation(fields: [programId], references: [id], onDelete: SetNull)
+  batch    Batch?    @relation(fields: [batchId], references: [id], onDelete: SetNull)
+  assignee Profile?  @relation(fields: [assignedTo], references: [id], onDelete: SetNull)
+  events   ApplicationEvent[]
+
+  @@index([status])
+  @@index([createdAt])
+  @@index([programId])
+  @@index([batchId])
+  @@index([assignedTo])
+  @@map("applications")
+}
+
+/// The history of one application: status and counsellor changes (written by a database trigger, so no code path can skip them) and notes.
+model ApplicationEvent {
+  id            String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  applicationId String   @map("application_id") @db.Uuid
+  actorId       String?  @map("actor_id") @db.Uuid
+  kind          String
+  detail        String   @default("")
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  application Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  actor       Profile?    @relation(fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([applicationId, createdAt])
+  @@map("application_events")
+}
+
+/// An internship opportunity. `status` is publishing (draft, published, archived); `phase` is where it is in its life.
+model Internship {
+  id               String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  slug             String          @unique
+  title            String
+  summary          String          @default("")
+  description      String          @default("")
+  domain           String          @default("")
+  duration         String          @default("")
+  eligibility      String          @default("")
+  mode             DeliveryMode?
+  applicationDeadline DateTime?    @map("application_deadline") @db.Date
+  responsibilities String[]        @default([])
+  skills           String[]        @default([])
+  projects         String[]        @default([])
+  outcomes         String[]        @default([])
+  structure        String          @default("")
+  applicationProcess String        @default("") @map("application_process")
+  phase            InternshipPhase @default(upcoming)
+  status           ProgramStatus   @default(draft)
+  isFeatured       Boolean         @default(false) @map("is_featured")
+  seoTitle         String          @default("") @map("seo_title")
+  seoDescription   String          @default("") @map("seo_description")
+  createdAt        DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime        @default(now()) @map("updated_at") @db.Timestamptz(6)
+
+  faqs         Faq[]
+  applications InternshipApplication[]
+
+  @@index([status])
+  @@index([phase])
+  @@map("internships")
+}
+
+/// An application to an internship. Stored separately from training applications and leads. The resume is a PDF in the private `resumes` bucket.
+model InternshipApplication {
+  id              String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  internshipId    String?           @map("internship_id") @db.Uuid
+  internshipTitle String            @default("") @map("internship_title")
+  name            String
+  email           String
+  phone           String
+  college         String            @default("")
+  education       String            @default("")
+  skills          String            @default("")
+  /// object name inside the private `resumes` bucket
+  resumePath      String            @default("") @map("resume_path")
+  linkedinUrl     String            @default("") @map("linkedin_url")
+  githubUrl       String            @default("") @map("github_url")
+  message         String            @default("")
+  status          ApplicationStatus @default(new)
+  assignedTo      String?           @map("assigned_to") @db.Uuid
+  source          String            @default("")
+  utmSource       String            @default("") @map("utm_source")
+  utmMedium       String            @default("") @map("utm_medium")
+  utmCampaign     String            @default("") @map("utm_campaign")
+  utmTerm         String            @default("") @map("utm_term")
+  utmContent      String            @default("") @map("utm_content")
+  consentedAt     DateTime          @default(now()) @map("consented_at") @db.Timestamptz(6)
+  createdAt       DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime          @default(now()) @map("updated_at") @db.Timestamptz(6)
+
+  internship Internship? @relation(fields: [internshipId], references: [id], onDelete: SetNull)
+  assignee   Profile?    @relation(fields: [assignedTo], references: [id], onDelete: SetNull)
+
+  @@index([status])
+  @@index([createdAt])
+  @@index([internshipId])
+  @@map("internship_applications")
+}
+
+/// A workshop, webinar, talk or seminar. Times are India time. `capacity` null means unlimited.
+model Event {
+  id                   String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  slug                 String        @unique
+  title                String
+  summary              String        @default("")
+  description          String        @default("")
+  type                 EventType     @default(workshop)
+  mode                 DeliveryMode?
+  /// the venue, or the meeting platform and how to join
+  venue                String        @default("")
+  startsAt             DateTime?     @map("starts_at") @db.Timestamptz(6)
+  endsAt               DateTime?     @map("ends_at") @db.Timestamptz(6)
+  agenda               String[]      @default([])
+  registrationDeadline DateTime?     @map("registration_deadline") @db.Date
+  capacity             Int?
+  bannerPath           String        @default("") @map("banner_path")
+  isFeatured           Boolean       @default(false) @map("is_featured")
+  phase                EventPhase    @default(upcoming)
+  status               ProgramStatus @default(draft)
+  seoTitle             String        @default("") @map("seo_title")
+  seoDescription       String        @default("") @map("seo_description")
+  createdAt            DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt            DateTime      @default(now()) @map("updated_at") @db.Timestamptz(6)
+
+  speakers      EventSpeaker[]
+  resources     EventResource[]
+  registrations EventRegistration[]
+  faqs          Faq[]
+
+  @@index([status])
+  @@index([startsAt])
+  @@map("events")
+}
+
+model EventSpeaker {
+  id          String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  eventId     String @map("event_id") @db.Uuid
+  position    Int    @default(0)
+  name        String
+  designation String @default("")
+  bio         String @default("")
+
+  event Event @relation(fields: [eventId], references: [id], onDelete: Cascade)
+
+  @@index([eventId, position])
+  @@map("event_speakers")
+}
+
+/// Recordings and resources are links (a video, a slide deck), not uploaded files.
+model EventResource {
+  id       String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  eventId  String @map("event_id") @db.Uuid
+  position Int    @default(0)
+  title    String
+  url      String
+
+  event Event @relation(fields: [eventId], references: [id], onDelete: Cascade)
+
+  @@index([eventId, position])
+  @@map("event_resources")
+}
+
+model EventRegistration {
+  id           String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  eventId      String?            @map("event_id") @db.Uuid
+  eventTitle   String             @default("") @map("event_title")
+  name         String
+  email        String
+  phone        String
+  organization String             @default("")
+  status       RegistrationStatus @default(registered)
+  source       String             @default("")
+  utmSource    String             @default("") @map("utm_source")
+  utmMedium    String             @default("") @map("utm_medium")
+  utmCampaign  String             @default("") @map("utm_campaign")
+  utmTerm      String             @default("") @map("utm_term")
+  utmContent   String             @default("") @map("utm_content")
+  consentedAt  DateTime           @default(now()) @map("consented_at") @db.Timestamptz(6)
+  createdAt    DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  event Event? @relation(fields: [eventId], references: [id], onDelete: SetNull)
+
+  @@index([eventId, createdAt])
+  @@index([createdAt])
+  @@map("event_registrations")
 }

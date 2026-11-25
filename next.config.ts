@@ -21,7 +21,7 @@ const csp = [
   "style-src 'self' 'unsafe-inline'",
   `img-src 'self' data: blob:${supabaseHost ? ` https://${supabaseHost}` : ""}${gaOn ? " https://www.google-analytics.com" : ""}`,
   "font-src 'self' data:",
-  `connect-src 'self'${gaOn ? " https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com" : ""}${isDev ? " ws://localhost:* http://localhost:*" : ""}`,
+  `connect-src 'self'${supabaseHost ? ` https://${supabaseHost}` : ""}${gaOn ? " https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com" : ""}${isDev ? " ws://localhost:* http://localhost:*" : ""}`,
   "frame-src 'none'",
   "object-src 'none'",
   "base-uri 'self'",

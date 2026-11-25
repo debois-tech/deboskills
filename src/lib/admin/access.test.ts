@@ -14,13 +14,20 @@ const sorted = (r: readonly string[]) => [...r].sort();
 
 describe("ACCESS (TypeScript) matches the SQL role helpers (database)", () => {
   it("content roles", () => {
-    for (const key of ["programsWrite", "programsPublish", "categories", "batches", "providers", "certifications", "faqs"] as const)
+    for (const key of ["programsWrite", "programsPublish", "categories", "batches", "providers", "certifications", "faqs", "internships"] as const)
       expect(sorted(ACCESS[key]), key).toEqual(sqlRoles("can_edit_content"));
   });
   it("media roles", () => expect(sorted(ACCESS.media)).toEqual(sqlRoles("can_use_media")));
   it("who sees and reassigns every lead", () => {
     expect(sorted(ACCESS.leadsAssign)).toEqual(sqlRoles("can_see_all_leads"));
     expect(sorted(ACCESS.leadsExport)).toEqual(sqlRoles("can_see_all_leads"));
+    expect(sorted(ACCESS.internshipApplications)).toEqual(sqlRoles("can_see_all_leads"));
+    expect(sorted(ACCESS.applicationsAssign)).toEqual(sqlRoles("can_see_all_leads"));
+    expect(sorted(ACCESS.applicationsExport)).toEqual(sqlRoles("can_see_all_leads"));
+  });
+  it("event roles", () => {
+    expect(sorted(ACCESS.events)).toEqual(sqlRoles("can_manage_events"));
+    expect(sorted(ACCESS.eventRegistrations)).toEqual(sqlRoles("can_manage_events"));
   });
   it("Super Admin only", () => expect(sorted(ACCESS.users)).toEqual(sqlRoles("is_super_admin")));
 });

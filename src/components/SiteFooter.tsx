@@ -23,6 +23,8 @@ export async function SiteFooter() {
             <p className={heading}>DeboSkills</p>
             <ul>
               <li><Link href="/certifications" className={linkClass}>Certifications</Link></li>
+              <li><Link href="/internships" className={linkClass}>Internships</Link></li>
+              <li><Link href="/events" className={linkClass}>Workshops and events</Link></li>
               <li><Link href="/apply" className={linkClass}>Apply</Link></li>
               <li><Link href="/about" className={linkClass}>About</Link></li>
               <li><Link href="/faqs" className={linkClass}>FAQs</Link></li>

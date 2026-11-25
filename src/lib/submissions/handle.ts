@@ -19,11 +19,17 @@ export type SubmissionSpec<T> = {
   isBot?: (v: T) => boolean;
   /** field errors by name; empty means valid. The server's answer is the authoritative one */
   validate: (v: T) => Record<string, string | undefined>;
+  /** server-only checks that need to look at something (an uploaded file); field errors by name, empty means fine */
+  check?: (v: T) => Promise<Record<string, string | undefined>>;
+  /** turn a database error into a specific, honest reply (for example 'closed' or 'already applied'); null falls back to a generic failure */
+  mapError?: (e: { code?: string; message: string }) => { status: number; code: string } | null;
   /** the database function to call (it runs with the service-role key) and its arguments */
   rpc: string;
   args: (v: T) => Record<string, unknown>;
   /** runs after the row is saved (send the email). Must not throw: a mail failure never undoes the saved record */
   after?: (v: T, result: Record<string, unknown>) => Promise<unknown>;
+  /** extra fields for the success reply (for example the application reference shown to the applicant) */
+  respond?: (result: Record<string, unknown>) => Record<string, unknown>;
 };
 
 const fail = (status: number, code: string, extra: object = {}) => NextResponse.json({ ok: false, code, ...extra }, { status });
@@ -50,12 +56,21 @@ export async function handleSubmission<T>(req: Request, spec: SubmissionSpec<T>)
   const errors = spec.validate(value);
   if (Object.values(errors).some(Boolean)) return fail(400, "invalid", { errors });
 
+  if (spec.check && !(SAMPLE || !supabaseConfigured() || !process.env.SUPABASE_SERVICE_ROLE_KEY)) {
+    const problems = await spec.check(value);
+    if (Object.values(problems).some(Boolean)) return fail(400, "invalid", { errors: problems });
+  }
+
   if (SAMPLE || !supabaseConfigured() || !process.env.SUPABASE_SERVICE_ROLE_KEY) return fail(503, "not_configured");
 
   const { data, error } = await serviceClient().rpc(spec.rpc, spec.args(value));
+  if (error) {
+    const mapped = spec.mapError?.(error);
+    if (mapped) return fail(mapped.status, mapped.code);
+  }
   if (error || !data) { console.error(spec.rpc, error?.message); return fail(502, "delivery_failed"); }
 
   // The record is saved; whatever follows (the email) must never turn that into an error for the visitor.
   try { await spec.after?.(value, data as Record<string, unknown>); } catch (e) { console.error(`${spec.rpc} after`, e instanceof Error ? e.message : e); }
-  return NextResponse.json({ ok: true });
+  return NextResponse.json({ ok: true, ...spec.respond?.(data as Record<string, unknown>) });
 }

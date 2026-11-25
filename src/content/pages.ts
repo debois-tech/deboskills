@@ -15,7 +15,7 @@ export const HOME = {
   programs: {
     title: "Choose your program.",
     lead: "Every program page lists the curriculum, tools and schedule, so you can decide before you apply.",
-    empty: { title: "Programs are being finalised.", body: "Leave your details and the team will write to you when the first batch opens." },
+    empty: { title: "Programs are being finalised.", body: "Leave your details and we will have them on record." },
   },
   method: {
     title: "How learning works here.",
@@ -38,7 +38,7 @@ export const HOME = {
   faq: { title: "Common questions." },
   cta: {
     title: "Ready to start?",
-    lead: "Tell us which program interests you and the team will get in touch.",
+    lead: "Tell us which program interests you and leave your details.",
     primary: { label: "Apply now", href: "/apply" },
     secondary: { label: "Ask a question", href: "/contact" },
   },
@@ -46,7 +46,7 @@ export const HOME = {
 
 /** Shown on the FAQ sections until the team publishes its own site-wide FAQs in the admin. */
 export const DEFAULT_FAQS = [
-  { question: "How do I apply?", answer: "Use the Apply page. Tell us who you are and which program interests you, and the team will contact you with the next steps." },
+  { question: "How do I apply?", answer: "Use the Apply page. Tell us who you are and which program interests you." },
   { question: "Do I need prior experience?", answer: "It depends on the program. Each program page lists its prerequisites and skill level." },
   { question: "What does a program cost?", answer: "Fees appear on each program page once they are confirmed. If a fee is not listed yet, ask us and we will tell you what has been decided." },
   { question: "Are programs online or in person?", answer: "Each program page shows its delivery mode and its upcoming batches." },
@@ -81,7 +81,7 @@ export const ABOUT = {
 export const CONTACT = {
   title: "Contact us.",
   lead: "Ask about a program, a batch, or training for your college or team.",
-  noDetails: "Use the form and the team will reply by email.",
+  noDetails: "Use the form to leave your message.",
 } as const;
 
 export const APPLY = {
@@ -125,8 +125,8 @@ export const PROGRAMS_PAGE = {
   title: "Programs.",
   lead: "Practical technology programs. Filter by category, technology, level or format, then open one to see its full curriculum, tools and schedule.",
   openLabel: "Only programs with registration open",
-  noMatch: { title: "No program matches those filters.", body: "Try removing a filter, or tell us what you are looking for and the team will point you to the right program." },
-  empty: { title: "No programs are published yet.", body: "The first programs are being finalised. Leave your details and the team will write to you when a batch opens." },
+  noMatch: { title: "No program matches those filters.", body: "Try removing a filter, or leave your details and tell us what you are looking for." },
+  empty: { title: "No programs are published yet.", body: "Leave your details and we will have them on record." },
   why: { title: "Why choose DeboSkills." },
   cta: { title: "Not sure which program fits?", lead: "Tell us where you are now and we will point you to the right one." },
 } as const;
@@ -140,8 +140,8 @@ export const CERTIFICATIONS_PAGE = {
   lead: "Prepare for globally recognised technology certifications through structured learning and practical sessions. Each certification is issued by its provider; DeboSkills provides the training.",
   featured: { title: "Featured certifications." },
   all: { title: "All certifications.", providerLabel: "Provider", domainLabel: "Domain" },
-  empty: { title: "No certifications are published yet.", body: "Certification pathways are being finalised. Ask us what is planned and the team will tell you what has been decided." },
-  noMatch: { title: "No certification matches those filters.", body: "Try removing a filter, or ask the team what is being planned." },
+  empty: { title: "No certifications are published yet.", body: "Ask us what is planned." },
+  noMatch: { title: "No certification matches those filters.", body: "Try removing a filter, or ask us what is planned." },
   programs: { title: "Preparation programs.", lead: "Programs that prepare you for one or more of these certifications." },
   how: {
     title: "How preparation works.",
@@ -152,5 +152,24 @@ export const CERTIFICATIONS_PAGE = {
       { name: "Register", body: "Book the exam with the provider when you are ready. Check whether the exam fee is included in your program." },
     ],
   },
-  cta: { title: "Ready to prepare?", lead: "Ask about a certification and the team will explain the preparation pathway.", primary: { label: "Ask about a certification", href: "/apply" }, secondary: { label: "Explore programs", href: "/programs" } },
+  cta: { title: "Ready to prepare?", lead: "Ask about a certification to find out about its preparation pathway.", primary: { label: "Ask about a certification", href: "/apply" }, secondary: { label: "Explore programs", href: "/programs" } },
+} as const;
+
+export const INTERNSHIPS_PAGE = {
+  title: "Internships.",
+  lead: "Practical internships with real tasks. Open one to see what you will work on, who can apply and how the process runs.",
+  empty: { title: "No internships are published yet.", body: "Ask us what is planned." },
+  cta: { title: "Looking for something else?", lead: "Programs teach you the skills; ask us if an internship could follow.", primary: { label: "Explore programs", href: "/programs" }, secondary: { label: "Ask a question", href: "/contact" } },
+  closedNote: "Applications for this internship are not open right now.",
+} as const;
+
+export const EVENTS_PAGE = {
+  title: "Workshops and events.",
+  lead: "Workshops, webinars and technical talks. Open one to see the date, the speakers and how to register.",
+  upcoming: { title: "Upcoming events." },
+  previous: { title: "Previous events." },
+  empty: { title: "No events are published yet.", body: "Ask us what is coming." },
+  closedNote: "Registration for this event is not open right now.",
+  timeNote: "Times are India time (IST).",
+  cta: { title: "Want to hear about the next one?", lead: "Tell us your interest and leave your details.", primary: { label: "Ask a question", href: "/contact" }, secondary: { label: "Explore programs", href: "/programs" } },
 } as const;

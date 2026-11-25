@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { AdminTitle, ENQUIRY_LABEL, LEAD_STATUS_LABEL, Notice, Pill, TableWrap, dateTime, td, th } from "@/components/admin/ui";
 import { can, requireRole, ROLES } from "@/lib/admin/auth";
+import { todayIst } from "@/lib/data/types";
 import { serverClient } from "@/lib/supabase/server";
 
 const sevenDaysAgo = () => new Date(Date.now() - 7 * 864e5).toISOString();
@@ -25,6 +26,19 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
     canLeads ? supabase.from("leads").select("id, name, enquiry_type, status, created_at, programs(title)").order("created_at", { ascending: false }).limit(8) : null,
   ]);
 
+  // Counts for the other modules, each shown only to the roles that manage that module. Every number comes from real records.
+  const canApps = can(admin, "applications"), canContent = can(admin, "certifications"), canEvents = can(admin, "events");
+  const [apps, newApps, enrolled, activeInternships, certs, openBatches, upcomingEvents, regs] = await Promise.all([
+    canApps ? count(supabase.from("applications").select("id", { count: "exact", head: true })) : 0,
+    canApps ? count(supabase.from("applications").select("id", { count: "exact", head: true }).eq("status", "new")) : 0,
+    canApps ? count(supabase.from("applications").select("id", { count: "exact", head: true }).eq("status", "enrolled")) : 0,
+    canContent ? count(supabase.from("internships").select("id", { count: "exact", head: true }).eq("status", "published").eq("phase", "open").or(`application_deadline.is.null,application_deadline.gte.${todayIst()}`)) : 0,
+    canContent ? count(supabase.from("certifications").select("id", { count: "exact", head: true }).eq("status", "published")) : 0,
+    canContent ? count(supabase.from("batches").select("id", { count: "exact", head: true }).eq("registration_open", true)) : 0,
+    canEvents ? count(supabase.from("events").select("id", { count: "exact", head: true }).eq("status", "published").in("phase", ["upcoming", "registration_open", "registration_closed"])) : 0,
+    canEvents ? count(supabase.from("event_registrations").select("id", { count: "exact", head: true }).neq("status", "cancelled")) : 0,
+  ]);
+
   const rows = ((leadRows?.data ?? []) as unknown as LeadLite[]);
   const byStatus = new Map<string, number>(), byProgram = new Map<string, number>();
   for (const r of rows) {
@@ -32,7 +46,11 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
     const t = r.programs?.title ?? "No program chosen";
     byProgram.set(t, (byProgram.get(t) ?? 0) + 1);
   }
-  const stats: [string, number][] = [["Published programs", published], ["Draft programs", drafts], ...(canLeads ? ([["Total enquiries", total], ["New, not yet contacted", fresh], ["Enquiries in the last 7 days", lastWeek]] as [string, number][]) : [])];
+  const stats: [string, number][] = [["Published programs", published], ["Draft programs", drafts], ...(canLeads ? ([["Total enquiries", total], ["New, not yet contacted", fresh], ["Enquiries in the last 7 days", lastWeek]] as [string, number][]) : []),
+    ...(canApps ? ([["Applications", apps], ["New applications", newApps], ["Enrolled", enrolled]] as [string, number][]) : []),
+    ...(canContent ? ([["Published certifications", certs], ["Batches open for registration", openBatches], ["Internships open", activeInternships]] as [string, number][]) : []),
+    ...(canEvents ? ([["Upcoming events", upcomingEvents], ["Event registrations", regs]] as [string, number][]) : []),
+  ];
 
   return (
     <>

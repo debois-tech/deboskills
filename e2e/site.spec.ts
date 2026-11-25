@@ -5,7 +5,7 @@ import { expect, test, type Page } from "@playwright/test";
  * The enforced contract (see docs/THEME.md section 13). Run against a production server with sample data:
  *   npm run build && SAMPLE_DATA=1 npm start -- -p 3100   (then)   npx playwright test
  */
-const ROUTES = ["/", "/programs", "/programs/sample-ai-ml", "/programs/sample-multi-cloud", "/certifications", "/about", "/apply", "/contact", "/faqs", "/privacy-policy", "/terms", "/no-such-page", "/admin/login"];
+const ROUTES = ["/", "/programs", "/programs/sample-ai-ml", "/programs/sample-multi-cloud", "/certifications", "/internships", "/events", "/about", "/apply", "/contact", "/faqs", "/privacy-policy", "/terms", "/no-such-page", "/admin/login"];
 
 for (const route of ROUTES) {
   test(`a11y + no horizontal scroll at 320px: ${route}`, async ({ page }) => {
@@ -61,11 +61,11 @@ for (const zoom of [0.8, 0.9, 1.1, 1.25]) {
   });
 }
 
-test("navigation: five labels on one line, apply CTA, glass pill under 80px", async ({ page }) => {
+test("navigation: six labels on one line, apply CTA, glass pill under 80px", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto("/");
   const nav = page.getByRole("navigation", { name: "Primary" });
-  await expect(nav.getByRole("link")).toHaveText(["Home", "Programs", "Certifications", "About", "Contact"]);
+  await expect(nav.getByRole("link")).toHaveText(["Home", "Programs", "Internships", "Certifications", "Events", "About"]);
   const tops = await nav.getByRole("link").evaluateAll((a) => a.map((x) => Math.round(x.getBoundingClientRect().top)));
   expect(new Set(tops).size).toBe(1);
   const pill = await page.locator(".glass-pill").boundingBox();
@@ -134,16 +134,16 @@ test("unknown program is a real 404 inside the site shell", async ({ page }) => 
 test("apply form: validates, keeps what was typed, and never claims success when nothing was saved", async ({ page }) => {
   await page.goto("/apply?program=sample-ai-ml");
   await expect(page.getByLabel("Program you are interested in")).toHaveValue("sample-ai-ml");
-  await page.getByRole("button", { name: "Send details" }).click();
+  await page.getByRole("button", { name: "Send application" }).click();
   await expect(page.getByRole("alert").first()).toContainText("Please fix");
   await page.getByLabel("Full name *").fill("Asha Patil");
   await page.getByLabel("Phone number *").fill("98765 43210");
   await page.getByLabel("Email address *").fill("asha@example.com");
   await page.getByLabel(/I agree that DeboSkills may contact me/).check();
-  await page.getByRole("button", { name: "Send details" }).click();
+  await page.getByRole("button", { name: "Send application" }).click();
   await expect(page.getByRole("alert").filter({ hasText: "not sent" })).toBeVisible();
   await expect(page.getByLabel("Full name *")).toHaveValue("Asha Patil");
-  await expect(page.getByText("Thanks. Your details were sent.")).toHaveCount(0);
+  await expect(page.getByText("Thanks. Your application was sent.")).toHaveCount(0);
 });
 
 test("institution intent asks for the organisation", async ({ page }) => {
@@ -225,4 +225,51 @@ test("certifications page is an honest empty state with the issuer wording on de
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Certifications.");
   await expect(page.getByRole("heading", { name: "No certifications are published yet." })).toBeVisible();
   expect((await page.request.get("/certifications/not-a-real-one")).status()).toBe(404);
+});
+
+test("apply as a learner asks for education and offers the program's open batches", async ({ page }) => {
+  await page.goto("/apply?program=sample-ai-ml");
+  await expect(page.getByLabel("Education")).toBeVisible();
+  await expect(page.getByLabel("Preferred batch")).toBeVisible();
+  await expect(page.getByLabel("Preferred batch").locator("option")).toContainText(["No preference", "SAMPLE-01"]);
+  await page.getByLabel("Ask about a program").check();
+  await expect(page.getByLabel("Education")).toHaveCount(0);
+  await expect(page.getByLabel("Preferred batch")).toHaveCount(0);
+});
+
+for (const [route, event] of [["/api/applications", "applications"], ["/api/internship-applications", "internship applications"], ["/api/event-registrations", "event registrations"]] as const) {
+  test.describe(`${event} endpoint`, () => {
+    const body = { intent: "learner", name: "Asha Patil", email: "asha@example.com", phone: "98765 43210", college: "C", resume: "uploads/11111111-1111-4111-8111-111111111111.pdf", consent: true, internship: "x", event: "x", program: "x" };
+    test("refuses cross-origin posts", async ({ request }) => {
+      expect((await request.post(route, { data: body, headers: { origin: "https://evil.example" } })).status()).toBe(403);
+    });
+    test("rejects invalid input and garbage JSON", async ({ request }) => {
+      expect((await request.post(route, { data: { ...body, email: "nope", consent: false } })).status()).toBe(400);
+      expect((await request.post(route, { data: "{not json", headers: { "content-type": "application/json" } })).status()).toBe(400);
+    });
+    test("honeypot answers ok without saving anything", async ({ request }) => {
+      expect((await (await request.post(route, { data: { ...body, website: "http://spam.example" } })).json()).ok).toBe(true);
+    });
+    test("says so honestly when no database is connected", async ({ request }) => {
+      const res = await request.post(route, { data: body });
+      expect(res.status()).toBe(503);
+      expect((await res.json()).code).toBe("not_configured");
+    });
+  });
+}
+
+test("the resume upload link is same-origin only and honest when storage is not connected", async ({ request }) => {
+  expect((await request.post("/api/internship-resume", { headers: { origin: "https://evil.example" } })).status()).toBe(403);
+  const res = await request.post("/api/internship-resume");
+  expect(res.status()).toBe(503);
+  expect((await res.json()).code).toBe("not_configured");
+});
+
+test("internships and events show honest empty states and unknown ones are real 404s", async ({ page, request }) => {
+  await page.goto("/internships");
+  await expect(page.getByRole("heading", { name: "No internships are published yet." })).toBeVisible();
+  await page.goto("/events");
+  await expect(page.getByRole("heading", { name: "No events are published yet." })).toBeVisible();
+  expect((await request.get("/internships/not-a-real-one")).status()).toBe(404);
+  expect((await request.get("/events/not-a-real-one")).status()).toBe(404);
 });

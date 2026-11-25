@@ -49,7 +49,7 @@ ok(true, "the appendix is re-runnable (every migration replays it)");
 const noRls = (await db.query(`select c.relname from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public' and c.relkind = 'r' and not c.relrowsecurity and c.relname <> '_prisma_migrations'`)).rows;
 ok(noRls.length === 0, `every public table (except Prisma's own, whose grants are revoked) has Row Level Security on${noRls.length ? ": " + noRls.map((r) => r.relname).join(", ") : ""}`);
 const anonGrants = (await db.query(`select distinct table_name from information_schema.role_table_grants where grantee = 'anon' and table_schema = 'public' order by 1`)).rows.map((r) => r.table_name).join();
-ok(anonGrants === "batches,certification_providers,certifications,faqs,program_categories,program_certifications,program_modules,programs", `anon can only touch the public catalogue tables (${anonGrants})`);
+ok(anonGrants === "batches,certification_providers,certifications,event_resources,event_speakers,events,faqs,internships,program_categories,program_certifications,program_modules,programs", `anon can only touch the public catalogue tables (${anonGrants})`);
 
 const as = async (role, sub = "") => { await db.exec(`reset role; select set_config('request.jwt.claim.sub', '${sub}', false); set role ${role};`); };
 const mk = async (email) => (await db.query(`insert into auth.users (email) values ('${email}') returning id`)).rows[0].id;
@@ -270,8 +270,236 @@ ok((await touches("delete from activity_logs")) === 0, "nobody can delete activi
   const listed = new Set([...readFileSync(new URL("../src/lib/admin/media.ts", import.meta.url), "utf8").matchAll(/table: "(\w+)", column: "(\w+)"/g)].map((m) => `${m[1]}.${m[2]}`));
   const cols = (await db.query(`select c.relname || '.' || a.attname as ref from pg_attribute a join pg_class c on c.oid = a.attrelid join pg_namespace n on n.oid = c.relnamespace
     where n.nspname = 'public' and c.relkind = 'r' and a.attnum > 0 and not a.attisdropped and a.attname like '%\\_path' and c.relname <> 'media_assets'`)).rows.map((r) => r.ref);
-  const missing = cols.filter((c) => !listed.has(c));
+  // Columns that hold a path into a PRIVATE bucket, not the public media library, so they are not media references.
+  const privatePaths = new Set(["internship_applications.resume_path"]);
+  const missing = cols.filter((c) => !listed.has(c) && !privatePaths.has(c));
   ok(missing.length === 0, `every *_path column is in MEDIA_REFERENCES${missing.length ? ": missing " + missing.join(", ") : ""}`);
+}
+
+// ---- applications (Stage 2) ----
+{
+  const n = async (q, params = []) => (await db.query(q, params)).rows[0].n;
+  await as("service_role");
+  const b1 = (await db.query("select id from batches where code = 'B1'")).rows[0].id;
+  const b2 = (await db.query("select id from batches where code = 'B2'")).rows[0].id;
+  const submitApp = (extra = {}) => db.query("select submit_application($1::jsonb) r", [JSON.stringify({
+    name: "Ravi", phone: "+91 90000 11111", phone_normalised: "9000011111", email: "r@x.com", program_slug: "pub", certification_slug: "",
+    organization: "College X", education: "BTech", message: "hi", source: "/apply", ...extra })]);
+  const a1 = (await submitApp({ batch_id: b1 })).rows[0].r;
+  ok(a1.program_title === "Published one" && a1.batch_code === "B1" && a1.application_id, "submit_application stores the application with program and batch labels");
+  ok((await submitApp({ batch_id: b2 })).rows[0].r.batch_code === "", "a batch that is not published or not open is left blank, the application still goes through");
+  ok((await submitApp({ batch_id: "not-a-uuid" })).rows[0].r.batch_code === "", "a malformed batch id is ignored, not an error");
+  ok((await submitApp({ program_slug: "draft", batch_id: b1 })).rows[0].r.batch_code === "", "a batch of a different program is never attached");
+  ok(await n("select count(*)::int n from leads where phone_normalised = '9000011111'") === 1, "the same person is one lead however many times they apply");
+  ok(await n("select count(*)::int n from lead_submissions where lead_id = (select id from leads where phone_normalised = '9000011111')") === 4, "and every application is also an enquiry in the lead history");
+  ok(await n("select count(*)::int n from applications where lead_id is not null") === 3, "each distinct application is linked to that lead (an identical resend within 10 minutes returns the existing one)");
+
+  await as("authenticated", am);
+  ok(await n("select count(*)::int n from applications") === 3, "admissions_manager sees every application");
+  const appId = a1.application_id;
+  await db.query("update applications set assigned_to = $1, status = 'contacted' where id = $2", [co, appId]);
+  const kinds = (await db.query("select kind from application_events where application_id = $1 order by kind", [appId])).rows.map((r) => r.kind);
+  ok(kinds.join() === "assign,status", "a status change and a counsellor change are written to the history by the database");
+
+  await as("authenticated", co);
+  ok(await n("select count(*)::int n from applications") === 1, "a counsellor sees only the application assigned to them");
+  await db.query("update applications set status = 'qualified' where id = $1", [appId]);
+  ok(await n("select count(*)::int n from application_events where application_id = $1 and kind = 'status'", [appId]) === 2, "a counsellor's status change is logged too");
+  await rejects(() => db.query("update applications set email = 'x@y.com' where id = $1", [appId]), "a counsellor cannot edit an application's details", "42501");
+  await rejects(() => db.query("update applications set assigned_to = $1 where id = $2", [co2, appId]), "a counsellor cannot hand an application to someone else", "42501");
+  await db.query("insert into application_events (application_id, actor_id, kind, detail) values ($1, $2, 'note', 'called')", [appId, co]);
+  await rejects(() => db.query("insert into application_events (application_id, actor_id, kind, detail) values ($1, $2, 'note', 'forged')", [appId, admin]), "a note cannot be written in someone else's name", "42501");
+  await rejects(() => db.query("insert into application_events (application_id, actor_id, kind, detail) values ($1, $2, 'status', 'fake history')", [appId, co]), "history entries cannot be forged directly (only notes can be inserted)", "42501");
+
+  await as("authenticated", co2);
+  ok(await n("select count(*)::int n from applications") === 0, "another counsellor sees none of it");
+  await rejects(() => db.query("insert into application_events (application_id, actor_id, kind, detail) values ($1, $2, 'note', 'sneaky')", [appId, co2]), "and cannot add a note to it", "42501");
+  for (const [who, name] of [[cm, "content_manager"], [ev, "event_manager"]]) {
+    await as("authenticated", who);
+    ok(await n("select count(*)::int n from applications") === 0, `${name} cannot read applications`);
+  }
+  await as("authenticated", am);
+  await rejects(() => db.query("insert into applications (name, email, phone) values ('a','a@a','1')"), "nobody inserts an application directly (only submit_application)", "42501");
+  await as("anon");
+  await rejects(() => db.query("select * from applications"), "anon cannot read applications");
+  await rejects(() => db.query("select submit_application('{}'::jsonb)"), "anon cannot call submit_application", /permission denied for function submit_application\b/);
+  await as("authenticated", am);
+  await rejects(() => db.query("select submit_application('{}'::jsonb)"), "a signed-in admin cannot call submit_application either", /permission denied for function submit_application\b/);
+}
+
+// ---- internships (Stage 2) ----
+{
+  const { randomUUID } = await import("node:crypto");
+  const n = async (q, params = []) => (await db.query(q, params)).rows[0].n;
+  const today = "(now() at time zone 'Asia/Kolkata')::date";
+  await as("authenticated", cm);
+  const mk = async (slug, row) => {
+    const id = randomUUID();
+    await db.query("select save_internship($1::uuid, $2::jsonb)", [id, JSON.stringify({ is_new: true, row: { slug, title: slug, ...row }, faqs: [{ question: "Q", answer: "A", is_published: true }] })]);
+    return id;
+  };
+  const open = await mk("int-open", { status: "published", phase: "open" });
+  await mk("int-draft", { status: "draft", phase: "open" });
+  await mk("int-closed", { status: "published", phase: "closed" });
+  await mk("int-late", { status: "published", phase: "open", application_deadline: "2020-01-01" });
+  await mk("int-today", { status: "published", phase: "open" });
+  await db.exec(`update internships set application_deadline = ${today} where slug = 'int-today'`);
+  ok(await n("select count(*)::int n from faqs where internship_id = $1", [open]) === 1, "save_internship saves the internship and its FAQs together");
+  await rejects(() => db.query("select save_internship($1::uuid, $2::jsonb)", [randomUUID(), JSON.stringify({ is_new: false, row: { title: "Ghost" } })]), "editing an internship that does not exist is refused", "42501");
+
+  await as("anon");
+  ok(await n("select count(*)::int n from internships") === 4, "anon sees published internships only");
+  ok(await n("select count(*)::int n from faqs where internship_id is not null") === 4, "and the FAQs of published internships only (the draft's FAQ stays hidden)");
+  await rejects(() => db.query("select * from internship_applications"), "anon cannot read internship applications");
+  await rejects(() => db.query("select submit_internship_application('{}'::jsonb)"), "anon cannot call submit_internship_application", /permission denied for function submit_internship_application\b/);
+  await rejects(() => db.query("insert into internships (slug, title) values ('x', 'x')"), "anon cannot create internships");
+
+  await as("service_role");
+  const apply = (slug, extra = {}) => db.query("select submit_internship_application($1::jsonb) r", [JSON.stringify({
+    internship_slug: slug, name: "Meera", email: "Meera@x.com", phone: "9000033333", college: "C", education: "BTech", skills: "Python", resume_path: `uploads/${randomUUID()}.pdf`,
+    linkedin_url: "https://www.linkedin.com/in/meera", github_url: "", message: "hi", source: "/internships/int-open", ...extra })]);
+  const ok1 = (await apply("int-open")).rows[0].r;
+  ok(ok1.application_id && ok1.internship_title === "int-open", "an open internship takes an application and returns its reference");
+  await rejects(() => apply("int-open", { email: "MEERA@x.com" }), "the same person (email, any letter case) cannot apply twice", "23505");
+  await rejects(() => apply("int-draft", { email: "a@x.com" }), "a draft internship takes no applications", /closed/);
+  await rejects(() => apply("int-closed", { email: "b@x.com" }), "a closed internship takes no applications", /closed/);
+  await rejects(() => apply("int-late", { email: "c@x.com" }), "an internship past its deadline takes no applications", /closed/);
+  ok((await apply("int-today", { email: "d@x.com" })).rows[0].r.application_id, "the deadline day itself is still open");
+  await rejects(() => apply("no-such", { email: "e@x.com" }), "an unknown internship takes no applications", /closed/);
+  const sameFile = `uploads/${randomUUID()}.pdf`;
+  await apply("int-open", { email: "f@x.com", resume_path: sameFile });
+  await rejects(() => apply("int-today", { email: "g@x.com", resume_path: sameFile }), "one resume file cannot belong to two applications", "23505");
+
+  await as("authenticated", am);
+  ok(await n("select count(*)::int n from internship_applications") === 3, "admissions_manager sees internship applications");
+  await db.query("update internship_applications set status = 'contacted' where email = 'd@x.com'");
+  ok(await n("select count(*)::int n from internship_applications where status = 'contacted'") === 1, "admissions_manager can change an internship application's status");
+  for (const [who, name] of [[co, "counsellor"], [cm, "content_manager"], [ev, "event_manager"]]) {
+    await as("authenticated", who);
+    ok(await n("select count(*)::int n from internship_applications") === 0, `${name} cannot see internship applications`);
+  }
+  await rejects(() => db.query("insert into internship_applications (name, email, phone) values ('a','a@a','1')"), "nobody inserts an internship application directly");
+  await as("authenticated", cm);
+  await rejects(() => db.query("select submit_internship_application('{}'::jsonb)"), "a signed-in admin cannot call submit_internship_application", /permission denied for function submit_internship_application\b/);
+
+  // resume files: only admissions staff can read or delete them; nobody but the server can add them
+  await db.exec("reset role");
+  await db.exec("insert into storage.objects (bucket_id, name) values ('resumes', 'uploads/seed.pdf')");
+  await as("authenticated", am);
+  ok(await n("select count(*)::int n from storage.objects where bucket_id = 'resumes'") === 1, "admissions_manager can open resume files");
+  for (const [who, name] of [[co, "counsellor"], [cm, "content_manager"]]) {
+    await as("authenticated", who);
+    ok(await n("select count(*)::int n from storage.objects where bucket_id = 'resumes'") === 0, `${name} cannot open resume files`);
+  }
+  await as("anon");
+  ok(await n("select count(*)::int n from storage.objects where bucket_id = 'resumes'") === 0, "the public cannot open resume files");
+  await as("authenticated", am);
+  await rejects(() => db.query("insert into storage.objects (bucket_id, name) values ('resumes', 'uploads/direct.pdf')"), "even admissions staff cannot upload a resume directly", "42501");
+}
+
+// ---- events (Stage 2) ----
+{
+  const { randomUUID } = await import("node:crypto");
+  const n = async (q, params = []) => (await db.query(q, params)).rows[0].n;
+  const today = "(now() at time zone 'Asia/Kolkata')::date";
+  await as("authenticated", ev);
+  const mk = async (slug, row, extra = {}) => {
+    const id = randomUUID();
+    await db.query("select save_event($1::uuid, $2::jsonb)", [id, JSON.stringify({ is_new: true, row: { slug, title: slug, ...row }, speakers: [{ name: "Dr A", designation: "Engineer" }], resources: [{ title: "Slides", url: "https://x.test/s" }], faqs: [{ question: "Q", answer: "A", is_published: true }], ...extra })]);
+    return id;
+  };
+  const evOpen = await mk("ev-open", { status: "published", phase: "registration_open", capacity: 2 });
+  await mk("ev-draft", { status: "draft", phase: "registration_open" });
+  await mk("ev-closed", { status: "published", phase: "registration_closed" });
+  await mk("ev-upcoming", { status: "published", phase: "upcoming" });
+  await mk("ev-late", { status: "published", phase: "registration_open", registration_deadline: "2020-01-01" });
+  const evToday = await mk("ev-today", { status: "published", phase: "registration_open" });
+  await db.exec(`update events set registration_deadline = ${today} where id = '${evToday}'`);
+  ok(await n("select count(*)::int n from event_speakers where event_id = $1", [evOpen]) === 1 && await n("select count(*)::int n from event_resources where event_id = $1", [evOpen]) === 1 && await n("select count(*)::int n from faqs where event_id = $1", [evOpen]) === 1, "save_event saves the event with its speakers, resources and FAQs together");
+  await db.query("select save_event($1::uuid, $2::jsonb)", [evOpen, JSON.stringify({ is_new: false, row: { title: "Renamed" }, speakers: [], resources: [], faqs: [] })]);
+  ok(await n("select count(*)::int n from event_speakers where event_id = $1", [evOpen]) === 0, "saving again replaces the children");
+  await db.query("select save_event($1::uuid, $2::jsonb)", [evOpen, JSON.stringify({ is_new: false, row: { title: "ev-open" }, speakers: [{ name: "Dr A" }], resources: [], faqs: [{ question: "Q", answer: "A", is_published: true }] })]);
+  await rejects(() => db.query("select save_event($1::uuid, $2::jsonb)", [randomUUID(), JSON.stringify({ is_new: false, row: { title: "Ghost" } })]), "editing an event that does not exist is refused", "42501");
+
+  await as("authenticated", cm);
+  await rejects(() => db.query("select save_event($1::uuid, $2::jsonb)", [randomUUID(), JSON.stringify({ is_new: true, row: { slug: "cm-made", title: "cm" } })]), "content_manager cannot create events (they belong to the event manager)", "42501");
+  ok(await n("select count(*)::int n from faqs where event_id = $1", [evOpen]) === 1, "a content manager can read the FAQs of an event");
+  await db.query("update faqs set answer = 'edited by content' where event_id = $1", [evOpen]);
+  await as("authenticated", ev);
+  await rejects(() => db.query("select replace_global_faqs('[{\"question\":\"x\",\"answer\":\"y\"}]'::jsonb)"), "event_manager cannot rewrite the site-wide FAQs", "42501");
+  ok(await n("select count(*)::int n from faqs where event_id is not null") === 6, "but the event manager sees and keeps event FAQs");
+
+  await as("anon");
+  ok(await n("select count(*)::int n from events") === 5, "anon sees published events only");
+  ok(await n("select count(*)::int n from event_speakers") === 5, "and the speakers of published events only");
+  ok(await n("select count(*)::int n from faqs where event_id is not null") === 5, "and FAQs of published events only");
+  await rejects(() => db.query("select * from event_registrations"), "anon cannot read registrations");
+  await rejects(() => db.query("select submit_event_registration('{}'::jsonb)"), "anon cannot call submit_event_registration", /permission denied for function submit_event_registration\b/);
+
+  await as("service_role");
+  const reg = (slug, extra = {}) => db.query("select submit_event_registration($1::jsonb) r", [JSON.stringify({ event_slug: slug, name: "Nia", email: "nia@x.com", phone: "9000044444", organization: "Org", source: "/events/x", ...extra })]);
+  ok((await reg("ev-open")).rows[0].r.registration_id, "an open event takes a registration and returns its reference");
+  await rejects(() => reg("ev-open", { email: "NIA@x.com" }), "the same person (any letter case) cannot register twice", "23505");
+  await reg("ev-open", { email: "b@x.com" });
+  await rejects(() => reg("ev-open", { email: "c@x.com" }), "a full event (capacity 2) takes no more registrations", /full/);
+  await db.exec("update event_registrations set status = 'cancelled' where email = 'b@x.com'");
+  ok((await reg("ev-open", { email: "c@x.com" })).rows[0].r.registration_id, "a cancelled registration frees its seat");
+  for (const [slug, why] of [["ev-draft", "a draft"], ["ev-closed", "a closed"], ["ev-upcoming", "an upcoming (not yet open)"], ["ev-late", "a past-deadline"], ["no-such", "an unknown"]])
+    await rejects(() => reg(slug, { email: `${slug}@x.com` }), `${why} event takes no registrations`, /closed/);
+  ok((await reg("ev-today", { email: "d@x.com" })).rows[0].r.registration_id, "the deadline day itself is still open");
+
+  await as("authenticated", ev);
+  ok(await n("select count(*)::int n from event_registrations") === 4, "event_manager sees registrations");
+  await db.query("update event_registrations set status = 'attended' where email = 'nia@x.com'");
+  ok(await n("select count(*)::int n from event_registrations where status = 'attended'") === 1, "and can mark someone as attended");
+  for (const [who, name] of [[cm, "content_manager"], [am, "admissions_manager"], [co, "counsellor"]]) {
+    await as("authenticated", who);
+    ok(await n("select count(*)::int n from event_registrations") === 0, `${name} cannot see event registrations`);
+  }
+  await as("authenticated", ev);
+  await rejects(() => db.query("insert into event_registrations (event_id, name, email, phone) select id, 'a', 'a@a', '1' from events limit 1"), "nobody inserts a registration directly");
+}
+
+// ---- Stage 2 audit fixes ----
+{
+  const { randomUUID } = await import("node:crypto");
+  const n = async (q, params = []) => (await db.query(q, params)).rows[0].n;
+  const evId = (await db.query("select id from events where slug = 'ev-open'")).rows[0].id;
+  const progId = (await db.query("select id from programs where slug = 'pub'")).rows[0].id;
+
+  // an FAQ has one parent; an event manager can only write pure event FAQs
+  await as("authenticated", ev);
+  await rejects(() => db.query("insert into faqs (event_id, program_id, question, answer) values ($1, $2, 'EVIL', 'x')", [evId, progId]), "an event manager cannot attach an FAQ to a program page", /faqs_one_parent|row-level security/);
+  await rejects(() => db.query("insert into faqs (program_id, question, answer) values ($1, 'EVIL', 'x')", [progId]), "nor write a program FAQ at all", "42501");
+  await as("authenticated", cm);
+  await rejects(() => db.query("insert into faqs (event_id, program_id, question, answer) values ($1, $2, 'EVIL', 'x')", [evId, progId]), "even content staff cannot give an FAQ two parents", "23514");
+  await as("anon");
+  ok(await n("select count(*)::int n from faqs where question = 'EVIL'") === 0, "and the public never sees such an FAQ");
+  ok(await n("select count(*)::int n from faqs where program_id is null and certification_id is null and internship_id is null and event_id is null") === 1, "internship and event FAQs never count as site-wide FAQs");
+
+  // a cancelled registrant can register again; restoring respects capacity
+  await as("service_role");
+  const regAgain = (email) => db.query("select submit_event_registration($1::jsonb) r", [JSON.stringify({ event_slug: "ev-open", name: "Z", email, phone: "9000099999" })]);
+  await db.exec("delete from event_registrations where event_id = '" + evId + "'");
+  await regAgain("a@x.com"); await regAgain("b@x.com");
+  await db.exec("update event_registrations set status = 'cancelled' where email = 'a@x.com'");
+  ok((await regAgain("a@x.com")).rows[0].r.registration_id, "a person who cancelled can register again");
+  await rejects(() => regAgain("c@x.com"), "the event (capacity 2) is full again", /full/);
+  await as("authenticated", ev);
+  const cancelledA = (await db.query("select id from event_registrations where email = 'a@x.com' and status = 'cancelled'")).rows[0].id;
+  await rejects(() => db.query("update event_registrations set status = 'registered' where id = $1", [cancelledA]), "restoring a cancelled registration into a full event is refused", /full|23505|unique/);
+  await db.exec("update event_registrations set status = 'cancelled' where email = 'b@x.com'");
+  await db.query("update event_registrations set status = 'registered' where email = 'b@x.com'");
+  ok(await n("select count(*)::int n from event_registrations where status <> 'cancelled' and event_id = $1", [evId]) === 2, "restoring works while seats remain");
+
+  // an event that has happened takes no registrations, a resource link must be a web address
+  await as("authenticated", ev);
+  const past = randomUUID();
+  await db.query("select save_event($1::uuid, $2::jsonb)", [past, JSON.stringify({ is_new: true, row: { slug: "ev-past", title: "ev-past", status: "published", phase: "registration_open", starts_at: "2020-01-01T10:00:00Z" } })]);
+  await as("service_role");
+  await rejects(() => db.query("select submit_event_registration($1::jsonb)", [JSON.stringify({ event_slug: "ev-past", name: "Z", email: "p@x.com", phone: "9000099999" })]), "an event whose date has passed takes no registrations even if still marked open", /closed/);
+  await as("authenticated", ev);
+  await rejects(() => db.query("select save_event($1::uuid, $2::jsonb)", [randomUUID(), JSON.stringify({ is_new: true, row: { slug: "ev-js", title: "ev-js" }, resources: [{ title: "x", url: "javascript:alert(1)" }] })]), "an event resource link must be a web address", "23514");
 }
 
 ok(fails === 0, fails === 0 ? "ALL CHECKS PASSED" : `${fails} CHECK(S) FAILED`);

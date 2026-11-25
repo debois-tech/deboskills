@@ -1,9 +1,10 @@
 import "server-only";
+import { formatDate } from "@/lib/format";
 import { publicClient } from "@/lib/supabase/public";
-import { CERTIFICATION_SELECT, PROGRAM_SELECT, rowToCertification, rowToProgram } from "./map";
+import { CERTIFICATION_SELECT, EVENT_SELECT, INTERNSHIP_SELECT, PROGRAM_SELECT, rowToCertification, rowToEvent, rowToInternship, rowToProgram } from "./map";
 import { SAMPLE, supabaseConfigured } from "./mode";
 import { SAMPLE_FAQS, SAMPLE_PROGRAMS } from "./sample";
-import { batchIsOpen, type Certification, type DeliveryMode, type Faq, type Program, type ProgramOption, type SkillLevel } from "./types";
+import { batchIsOpen, internshipIsOpen, type Certification, type Internship, type SiteEvent, type DeliveryMode, type Faq, type Program, type ProgramOption, type SkillLevel } from "./types";
 
 /**
  * Public reads. Sample mode returns labelled fixtures (programs and FAQs only); with no Supabase config it returns nothing (pages show honest
@@ -32,14 +33,17 @@ export async function getPublishedProgram(slug: string): Promise<Program | null>
 export async function getGlobalFaqs(): Promise<Faq[]> {
   if (SAMPLE) return SAMPLE_FAQS;
   if (!live()) return [];
-  const { data, error } = await publicClient().from("faqs").select("*").is("program_id", null).is("certification_id", null).eq("is_published", true).order("position");
+  const { data, error } = await publicClient().from("faqs").select("*").is("program_id", null).is("certification_id", null).is("internship_id", null).is("event_id", null).eq("is_published", true).order("position");
   if (error) { console.error("getGlobalFaqs", error.message); return []; }
   return (data ?? []).map((f) => ({ id: f.id, question: f.question, answer: f.answer, programId: null, isPublished: true }));
 }
 
 /** Programs offered in the enquiry form's "interested program" list. */
 export async function getProgramOptions(): Promise<ProgramOption[]> {
-  return (await getPublishedPrograms()).map((p) => ({ id: p.id, slug: p.slug, title: p.title }));
+  return (await getPublishedPrograms()).map((p) => ({
+    id: p.id, slug: p.slug, title: p.title,
+    batches: p.batches.filter((b) => batchIsOpen(b)).map((b) => ({ id: b.id, label: [b.code || "Batch", b.startDate && `starts ${formatDate(b.startDate)}`].filter(Boolean).join(", ") })),
+  }));
 }
 
 // ---------- program catalogue filters ----------
@@ -83,4 +87,38 @@ export async function getPublishedCertification(slug: string): Promise<Certifica
 /** Certifications offered in the enquiry form's "interested certification" list. */
 export async function getCertificationOptions(): Promise<{ slug: string; name: string }[]> {
   return (await getPublishedCertifications()).map((c) => ({ slug: c.slug, name: c.name }));
+}
+
+// ---------- internships ----------
+
+/** Published internships, those you can apply to right now first, then the rest by title. */
+export async function getPublishedInternships(): Promise<Internship[]> {
+  if (!live()) return [];
+  const { data, error } = await publicClient().from("internships").select(INTERNSHIP_SELECT).eq("status", "published").order("title");
+  if (error) { console.error("getPublishedInternships", error.message); return []; }
+  return (data ?? []).map(rowToInternship).sort((a, b) => Number(internshipIsOpen(b)) - Number(internshipIsOpen(a)) || a.title.localeCompare(b.title));
+}
+
+export async function getPublishedInternship(slug: string): Promise<Internship | null> {
+  if (!live()) return null;
+  const { data, error } = await publicClient().from("internships").select(INTERNSHIP_SELECT).eq("status", "published").eq("slug", slug).maybeSingle();
+  if (error) { console.error("getPublishedInternship", error.message); return null; }
+  return data ? rowToInternship(data) : null;
+}
+
+// ---------- events ----------
+
+/** Published events, soonest first (events without a date last). */
+export async function getPublishedEvents(): Promise<SiteEvent[]> {
+  if (!live()) return [];
+  const { data, error } = await publicClient().from("events").select(EVENT_SELECT).eq("status", "published").order("starts_at", { ascending: true, nullsFirst: false });
+  if (error) { console.error("getPublishedEvents", error.message); return []; }
+  return (data ?? []).map(rowToEvent);
+}
+
+export async function getPublishedEvent(slug: string): Promise<SiteEvent | null> {
+  if (!live()) return null;
+  const { data, error } = await publicClient().from("events").select(EVENT_SELECT).eq("status", "published").eq("slug", slug).maybeSingle();
+  if (error) { console.error("getPublishedEvent", error.message); return null; }
+  return data ? rowToEvent(data) : null;
 }

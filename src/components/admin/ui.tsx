@@ -55,6 +55,10 @@ export const LEAD_STATUS_LABEL: Record<string, string> = {
   new: "New", contacted: "Contacted", interested: "Interested", counselling_scheduled: "Counselling scheduled",
   application_started: "Application started", enrolled: "Enrolled", not_interested: "Not interested", lost: "Lost",
 };
+export const APPLICATION_STATUS_LABEL: Record<string, string> = {
+  new: "New", contacted: "Contacted", counselling_scheduled: "Counselling scheduled", follow_up_required: "Follow-up required", qualified: "Qualified",
+  payment_pending: "Payment pending", enrolled: "Enrolled", rejected: "Rejected", closed: "Closed",
+};
 export const ENQUIRY_LABEL: Record<string, string> = { learner: "Applying as learner", enquiry: "Program enquiry", institution: "Institution or team", certification: "Certification enquiry" };
 
 export const dateTime = (iso: string) => new Date(iso).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" });
