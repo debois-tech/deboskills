@@ -13,6 +13,7 @@ import { getPublishedCertification } from "@/lib/data/public";
 import { CERT_RELATIONSHIP_LABEL } from "@/lib/data/types";
 import { paragraphs } from "@/lib/format";
 import { pageMeta } from "@/lib/seo";
+import { paidPrice } from "@/lib/student/items";
 
 type Params = { params: Promise<{ slug: string }> };
 
@@ -172,7 +173,8 @@ export default async function CertificationPage({ params }: Params) {
           {banner && <Image src={banner} alt="" width={1200} height={400} priority className="mt-8 aspect-[3/1] w-full rounded-[var(--radius)] object-cover" />}
         </>}
       >
-        <ButtonLink href={enquireHref} event="click_enquire_now" eventProps={{ cta_id: "certification_hero" }}>Ask about this certification</ButtonLink>
+        {c.isPaid && c.price ? <ButtonLink href={`/checkout/certifications/${c.slug}`}>Get it for {paidPrice(c)}</ButtonLink> : null}
+        <ButtonLink href={enquireHref} variant={c.isPaid && c.price ? "secondary" : "primary"} event="click_enquire_now" eventProps={{ cta_id: "certification_hero" }}>Ask about this certification</ButtonLink>
       </PageHero>
       {rhythm(items)}
     </>

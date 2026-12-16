@@ -1,60 +1,124 @@
 import Image from "next/image";
-import type { ReactNode } from "react";
-import { DEFAULT_FAQS, HOME } from "@/content/pages";
+import Link from "next/link";
+import { DEFAULT_FAQS, HOME, HOME_DEFAULTS } from "@/content/pages";
 import { mediaUrl } from "@/lib/admin/media";
+import { getProgramOptions } from "@/lib/data/public";
 import type { HomeBundle } from "@/lib/data/homepage";
-import { eventHasEnded } from "@/lib/data/types";
-import { FALLBACK_LIMIT, pickItems, type HomeSection, type PickerKey } from "@/lib/home-sections";
-import { CertificationCard } from "./CertificationCard";
-import { EventCard } from "./EventCard";
+import { eventHasEnded, type Program, type ProgramOption } from "@/lib/data/types";
+import { FALLBACK_LIMIT, pickItems, type HomeSection } from "@/lib/home-sections";
+import { eventItem, programItem } from "@/lib/student/items";
+import { noticeKind, NOTICE_LABEL } from "@/lib/student/notices";
+import { Cover, EmptyTile, TileGrid, tileClass } from "./bento/Tiles";
 import { FAQAccordion } from "./FAQAccordion";
-import { Hero, ctaEvent } from "./Hero";
 import { InView } from "./InView";
-import { InternshipCard } from "./InternshipCard";
-import { MentorCard, ProjectCard, StoryCard } from "./PeopleCards";
-import { ProgramCard } from "./ProgramCard";
+import { LeadForm } from "./LeadForm";
 import { rhythm, type RhythmItem } from "./rhythm";
 import { StepRail } from "./StepRail";
 import { ButtonLink, Section, SectionHeader } from "./ui";
 
-const SEE_ALL: Record<Exclude<PickerKey, "faqs">, { href: string; label: string }> = {
-  programs: { href: "/programs", label: "See all programs" }, certifications: { href: "/certifications", label: "See all certifications" },
-  internships: { href: "/internships", label: "See all internships" }, projects: { href: "/projects", label: "See all projects" },
-  stories: { href: "/stories", label: "Read more stories" }, mentors: { href: "/mentors", label: "Meet all mentors" }, events: { href: "/events", label: "See all events" },
-};
+/** Which analytics event a button counts as, from where it points. */
+const ctaEvent = (href: string) => (href.startsWith("/apply") ? "click_apply_now" as const : href.startsWith("/contact") ? "click_enquire_now" as const : undefined);
 
-/** A heading, a grid of cards and an optional "see all" button. Not built at all when there is nothing to show (no placeholders). */
-function cardsSection(s: HomeSection, nodes: ReactNode[], total: number, seeAll?: { href: string; label: string }): RhythmItem | null {
-  if (!nodes.length) return null;
-  const id = `home-${s.key}`;
-  return {
-    key: s.key,
-    render: (theme) => (
-      <Section key={s.key} theme={theme} labelledBy={id}>
-        <SectionHeader id={id} title={s.content.title} lead={s.content.lead || undefined} />
-        <InView threshold={0.1}>
-          <ul className="reveal grid items-stretch gap-6 md:grid-cols-2">{nodes.map((n, i) => <li key={i} className="flex flex-col [&>*]:flex-1">{n}</li>)}</ul>
-          {seeAll && total > nodes.length && <div className="mt-10"><ButtonLink href={seeAll.href} variant="secondary">{seeAll.label}</ButtonLink></div>}
-        </InView>
-      </Section>
-    ),
-  };
+const link = "after:absolute after:inset-0 after:rounded-[var(--radius-lg)]";
+const lift = "relative transition-transform duration-300 hover:-translate-y-0.5";
+
+/** The top of the homepage: one headline, two actions and four tiles leading to the four things the site holds. */
+function BentoHero({ section, bundle }: { section?: HomeSection; bundle: HomeBundle }) {
+  const d = HOME_DEFAULTS.hero;
+  const { title = d.title, lead = d.lead, primary = d.primary, secondary = d.secondary } = section?.content ?? {};
+  const featured: Program | undefined = bundle.programs.find((p) => p.isFeatured) ?? bundle.programs[0];
+  const ahead = bundle.events.filter((e) => e.phase !== "completed" && !eventHasEnded(e));
+  const event = ahead.find((e) => noticeKind(e.startsAt, e.endsAt) === "live") ?? ahead[0];
+  const kind = event ? noticeKind(event.startsAt, event.endsAt) : null;
+  const banner = mediaUrl(section?.imagePath ?? "");
+  const count = (n: number, one: string, many: string) => (n ? `${n} ${n === 1 ? one : many}` : "");
+  return (
+    <div className="hero relative isolate overflow-hidden bg-paper text-ink on-dark">
+      <div aria-hidden className="hero-horizon" />
+      <div className="container-x pb-12 pt-12 sm:pb-20 sm:pt-16">
+        <div className="mx-auto max-w-4xl text-center">
+          <h1 className="hero-in display text-[clamp(2.3rem,5.6vw,4.25rem)]" style={{ ["--d" as string]: ".05s" }}>{title}</h1>
+          <p className="hero-in mx-auto mt-5 max-w-2xl text-lg leading-relaxed text-muted sm:text-xl" style={{ ["--d" as string]: ".12s" }}>{lead}</p>
+          <div className="hero-in mt-7 flex flex-wrap justify-center gap-3" style={{ ["--d" as string]: ".18s" }}>
+            <ButtonLink href={primary.href} event={ctaEvent(primary.href)} eventProps={{ cta_id: "hero" }}>{primary.label}</ButtonLink>
+            <ButtonLink href={secondary.href} variant="secondary" event={ctaEvent(secondary.href)} eventProps={{ cta_id: "hero" }}>{secondary.label}</ButtonLink>
+          </div>
+        </div>
+        <ul className="hero-in mt-10 grid gap-4 sm:mt-14 sm:grid-cols-2 lg:grid-cols-[2fr_1fr_1fr]" style={{ ["--d" as string]: ".24s" }}>
+          <li className={`${lift} flex min-h-72 flex-col rounded-[var(--radius-lg)] bg-glow p-3 text-forest sm:col-span-2 lg:col-span-1 lg:row-span-2`}>
+            {banner
+              ? <div aria-hidden className="relative min-h-44 flex-1 overflow-hidden rounded-[var(--radius)]"><Image src={banner} alt="" fill priority sizes="(min-width:1024px) 580px, 92vw" className="object-cover" /></div>
+              : <Cover path={featured?.imagePath || featured?.bannerPath || ""} priority className="min-h-44 flex-1 rounded-[var(--radius)]" />}
+            <div className="p-3 pt-5">
+              <h2 className="display text-3xl sm:text-4xl"><Link href="/programs" className={link}>Programs</Link></h2>
+              <p className="mt-2 text-[15px] font-semibold">{featured ? featured.title : "Online courses and in-person batches."}</p>
+            </div>
+          </li>
+          <li className={`${lift} light-surface flex min-h-40 flex-col justify-between gap-6 rounded-[var(--radius-lg)] p-6 sm:col-span-2`}>
+            <p className="text-sm font-semibold text-brand-text">{kind ? NOTICE_LABEL[kind] : "Free webinars and events"}</p>
+            <div>
+              <h2 className="display text-2xl sm:text-3xl"><Link href={event ? `/events/${event.slug}` : "/events"} className={link}>Events</Link></h2>
+              <p className="mt-2 text-[15px] text-muted">{event ? event.title : "Sessions appear here as soon as they are scheduled."}</p>
+            </div>
+          </li>
+          <li className={`${tileClass} ${lift} flex min-h-40 flex-col justify-end p-6`}>
+            <h2 className="display text-xl sm:text-2xl"><Link href="/certifications" className={link}>Certifications</Link></h2>
+            <p className="mt-2 text-sm text-muted">{count(bundle.certifications.length, "certification", "certifications") || "Recognised credentials to work toward."}</p>
+          </li>
+          <li className={`${tileClass} ${lift} flex min-h-40 flex-col justify-end p-6`}>
+            <h2 className="display text-xl sm:text-2xl"><Link href="/mentors" className={link}>Mentors</Link></h2>
+            <p className="mt-2 text-sm text-muted">{count(bundle.mentors.length, "mentor", "mentors") || "The people who teach the programs."}</p>
+          </li>
+        </ul>
+      </div>
+    </div>
+  );
 }
 
-function build(s: HomeSection, b: HomeBundle): RhythmItem | null {
-  const c = s.content, id = `home-${s.key}`, limit = (k: PickerKey) => FALLBACK_LIMIT[k];
+function build(s: HomeSection, b: HomeBundle, programOptions: ProgramOption[]): RhythmItem | null {
+  const c = s.content, id = `home-${s.key}`;
   switch (s.key) {
+    case "programs": {
+      const items = pickItems(b.programs, c.ids, 3);
+      return { key: s.key, render: (theme) => (
+        <Section key={s.key} theme={theme} labelledBy={id}>
+          <SectionHeader id={id} title={c.title} lead={c.lead || undefined} />
+          {items.length ? (
+            <InView threshold={0.1}>
+              <div className="reveal">
+                <TileGrid items={items.map(programItem)} />
+                {b.programs.length > items.length && <div className="mt-10"><ButtonLink href="/programs" variant="secondary">See all programs</ButtonLink></div>}
+              </div>
+            </InView>
+          ) : (
+            <EmptyTile as="h3" title={HOME.programs.empty.title} body={HOME.programs.empty.body}><ButtonLink href="/apply">Share your details</ButtonLink></EmptyTile>
+          )}
+        </Section>
+      ) };
+    }
+    case "events": {
+      // Shown only when the admin picked events for the homepage; the bento tile above already leads to the next one.
+      if (!c.ids.length) return null;
+      const items = pickItems(b.events, c.ids, FALLBACK_LIMIT.events);
+      if (!items.length) return null;
+      return { key: s.key, render: (theme) => (
+        <Section key={s.key} theme={theme} labelledBy={id}>
+          <SectionHeader id={id} title={c.title} lead={c.lead || undefined} />
+          <TileGrid items={items.map(eventItem)} />
+        </Section>
+      ) };
+    }
     case "trust":
       if (!c.metrics.length) return null;
       return { key: s.key, render: (theme) => (
         <Section key={s.key} theme={theme} labelledBy={id}>
           <SectionHeader id={id} title={c.title} />
           <InView threshold={0.1}>
-            <dl className="reveal grid gap-8 sm:grid-cols-2 lg:grid-cols-4">
+            <dl className="reveal grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
               {c.metrics.map((m) => (
-                <div key={m.label} className="border-t-2 border-ink pt-4">
-                  <dt className="font-mono text-xs font-semibold uppercase tracking-[0.08em] text-muted">{m.label}</dt>
-                  <dd className="mt-2"><span className="display block text-5xl sm:text-6xl">{m.value}</span>{m.description && <span className="mt-2 block text-[15px] leading-relaxed text-muted">{m.description}</span>}</dd>
+                <div key={m.label} className={`${tileClass} p-6`}>
+                  <dt className="text-sm font-semibold text-muted">{m.label}</dt>
+                  <dd className="mt-2"><span className="display block text-5xl">{m.value}</span>{m.description && <span className="mt-2 block text-[15px] leading-relaxed text-muted">{m.description}</span>}</dd>
                 </div>
               ))}
             </dl>
@@ -65,39 +129,16 @@ function build(s: HomeSection, b: HomeBundle): RhythmItem | null {
       const img = mediaUrl(s.imagePath);
       return { key: s.key, render: (theme) => (
         <Section key={s.key} theme={theme} labelledBy={id}>
-          <div className={`grid gap-10 ${img ? "lg:grid-cols-[1.1fr_0.9fr] lg:gap-16" : ""}`}>
-            <div>
+          <div className={`grid gap-4 ${img ? "lg:grid-cols-[1.2fr_0.8fr]" : ""}`}>
+            <div className={`${tileClass} p-6 sm:p-10`}>
               <SectionHeader id={id} title={c.title} />
               <div className="max-w-2xl space-y-5 text-lg leading-relaxed">{c.body.map((p, i) => <p key={i}>{p}</p>)}</div>
               {c.primary.href && <div className="mt-8"><ButtonLink href={c.primary.href} variant="secondary">{c.primary.label}</ButtonLink></div>}
             </div>
-            {img && <Image src={img} alt="" width={900} height={675} sizes="(min-width:1024px) 480px, 92vw" className="aspect-[4/3] w-full rounded-[var(--radius)] object-cover" />}
+            {img && <div className="relative min-h-64 overflow-hidden rounded-[var(--radius-lg)]"><Image src={img} alt="" fill sizes="(min-width:1024px) 480px, 92vw" className="object-cover" /></div>}
           </div>
         </Section>
       ) };
-    }
-    case "programs": {
-      if (!b.programs.length) return { key: s.key, render: (theme) => (
-        <Section key={s.key} theme={theme} labelledBy="home-programs">
-          <SectionHeader id="home-programs" title={s.content.title} lead={s.content.lead || undefined} />
-          <div className="max-w-2xl border-t-2 border-ink pt-6">
-            <h3 className="display text-3xl sm:text-4xl">{HOME.programs.empty.title}</h3>
-            <p className="mt-3 text-lg text-muted">{HOME.programs.empty.body}</p>
-            <div className="mt-6"><ButtonLink href="/apply">Share your details</ButtonLink></div>
-          </div>
-        </Section>
-      ) };
-      const items = pickItems(b.programs, c.ids, limit("programs")); return cardsSection(s, items.map((p) => <ProgramCard key={p.id} program={p} />), b.programs.length, SEE_ALL.programs); }
-    case "certifications": { const items = pickItems(b.certifications, c.ids, limit("certifications")); return cardsSection(s, items.map((x) => <CertificationCard key={x.id} cert={x} />), b.certifications.length, SEE_ALL.certifications); }
-    case "internships": { const items = pickItems(b.internships, c.ids, limit("internships")); return cardsSection(s, items.map((x) => <InternshipCard key={x.id} internship={x} />), b.internships.length, SEE_ALL.internships); }
-    case "projects": { const items = pickItems(b.projects, c.ids, limit("projects")); return cardsSection(s, items.map((x) => <ProjectCard key={x.id} project={x} />), b.projects.length, SEE_ALL.projects); }
-    case "stories": { const items = pickItems(b.stories, c.ids, limit("stories")); return cardsSection(s, items.map((x) => <StoryCard key={x.id} story={x} />), b.stories.length, SEE_ALL.stories); }
-    case "mentors": { const items = pickItems(b.mentors, c.ids, limit("mentors")); return cardsSection(s, items.map((x) => <MentorCard key={x.id} mentor={x} />), b.mentors.length, SEE_ALL.mentors); }
-    case "events": {
-      // Without picks, only events still ahead are shown; a picked event is shown even after it has ended.
-      const upcoming = b.events.filter((e) => e.phase !== "completed" && !eventHasEnded(e));
-      const items = pickItems(b.events, c.ids, limit("events"), upcoming);
-      return cardsSection(s, items.map((x) => <EventCard key={x.id} event={x} />), b.events.length, SEE_ALL.events);
     }
     case "why":
       if (!c.steps.length) return null;
@@ -109,7 +150,7 @@ function build(s: HomeSection, b: HomeBundle): RhythmItem | null {
       ) };
     case "faqs": {
       // Site-wide FAQs from the admin; until the team publishes some, the typed starter questions stand in.
-      const pool = b.faqs.length ? pickItems(b.faqs, c.ids, limit("faqs")) : DEFAULT_FAQS.slice(0, limit("faqs"));
+      const pool = b.faqs.length ? pickItems(b.faqs, c.ids, FALLBACK_LIMIT.faqs) : DEFAULT_FAQS.slice(0, FALLBACK_LIMIT.faqs);
       return { key: s.key, render: (theme) => (
         <Section key={s.key} theme={theme} labelledBy={id}>
           <SectionHeader id={id} title={c.title} />
@@ -120,33 +161,38 @@ function build(s: HomeSection, b: HomeBundle): RhythmItem | null {
     case "cta":
       return { key: s.key, render: (theme) => (
         <Section key={s.key} theme={theme} labelledBy={id}>
-          <InView threshold={0.2}>
-            <div className="mx-auto max-w-4xl text-center">
-              <h2 id={id} className="reveal display text-5xl sm:text-7xl lg:text-8xl">{c.title}</h2>
-              {c.lead && <p className="reveal mx-auto mt-6 max-w-xl text-lg leading-relaxed text-muted sm:text-xl" style={{ ["--d" as string]: ".1s" }}>{c.lead}</p>}
-              <div className="reveal mt-9 flex flex-wrap justify-center gap-3" style={{ ["--d" as string]: ".2s" }}>
-                <ButtonLink href={c.primary.href} event={ctaEvent(c.primary.href)} eventProps={{ cta_id: "closing" }}>{c.primary.label}</ButtonLink>
-                <ButtonLink href={c.secondary.href} variant="secondary" event={ctaEvent(c.secondary.href)} eventProps={{ cta_id: "closing" }}>{c.secondary.label}</ButtonLink>
+          <div className="grid items-start gap-4 lg:grid-cols-[0.9fr_1.1fr]">
+            <div className="flex h-full flex-col justify-between gap-8 rounded-[var(--radius-lg)] bg-glow p-6 text-forest sm:p-10">
+              <div>
+                <h2 id={id} className="display text-4xl sm:text-6xl">{c.title}</h2>
+                {c.lead && <p className="mt-5 max-w-md text-lg font-semibold leading-relaxed">{c.lead}</p>}
               </div>
+              <p className="text-[15px] font-semibold">Not ready to sign up? <Link href="/signup" className="underline underline-offset-4">Make a free account later</Link>, or talk to us first.</p>
             </div>
-          </InView>
+            <div className={`${tileClass} p-6 sm:p-8`}>
+              <h3 className="display mb-6 text-2xl sm:text-3xl">Talk to us</h3>
+              <LeadForm programs={programOptions} />
+            </div>
+          </div>
         </Section>
       ) };
+    // Certifications and mentors are the tiles at the top; internships, projects and stories are no longer part of the site's UI.
     default:
       return null;
   }
 }
 
 /**
- * The whole homepage from resolved sections: the hero, then every enabled section that has something to show, through rhythm() so the tones
+ * The whole homepage from resolved sections: the bento hero, then every enabled section that has something to show, through rhythm() so the tones
  * alternate and the last one is white. Used by the real home page and by the admin preview, so what you preview is what visitors get.
  */
-export function HomeView({ sections, bundle }: { sections: HomeSection[]; bundle: HomeBundle }) {
+export async function HomeView({ sections, bundle }: { sections: HomeSection[]; bundle: HomeBundle }) {
+  const options = await getProgramOptions();
   const hero = sections.find((s) => s.key === "hero");
-  const items = sections.filter((s) => s.key !== "hero" && s.isEnabled).map((s) => build(s, bundle)).filter((x): x is RhythmItem => x !== null);
+  const items = sections.filter((s) => s.key !== "hero" && s.isEnabled).map((s) => build(s, bundle, options)).filter((x): x is RhythmItem => x !== null);
   return (
     <>
-      <Hero title={hero?.content.title} lead={hero?.content.lead} primary={hero?.content.primary} secondary={hero?.content.secondary} imagePath={hero?.imagePath} />
+      <BentoHero section={hero} bundle={bundle} />
       {rhythm(items)}
     </>
   );

@@ -24,7 +24,9 @@ export function MentorForm({ mentor: m, programs, media }: { mentor?: Mentor; pr
           <div className="sm:col-span-2"><label htmlFor="bio" className={adminLabel}>Biography</label><textarea id="bio" name="bio" rows={5} defaultValue={m?.bio} maxLength={4000} className={adminField} /><p className="mt-1 text-sm text-muted">Plain text. Blank line between paragraphs.</p></div>
           <div><label htmlFor="expertise" className={adminLabel}>Expertise</label><textarea id="expertise" name="expertise" rows={4} defaultValue={m?.expertise.join("\n")} className={adminField} /><p className="mt-1 text-sm text-muted">One area per line.</p></div>
           <div><label htmlFor="experience" className={adminLabel}>Professional experience</label><textarea id="experience" name="experience" rows={4} defaultValue={m?.experience} maxLength={2000} className={adminField} /></div>
-          <div className="sm:col-span-2"><label htmlFor="linkedinUrl" className={adminLabel}>LinkedIn or profile link</label><input id="linkedinUrl" name="linkedinUrl" defaultValue={m?.linkedinUrl} maxLength={300} placeholder="https://" className={adminField} {...f("linkedinUrl")} />{err("linkedinUrl")}</div>
+          <div className="sm:col-span-2"><label htmlFor="linkedinUrl" className={adminLabel}>LinkedIn</label><input id="linkedinUrl" name="linkedinUrl" defaultValue={m?.linkedinUrl} maxLength={300} placeholder="https://" className={adminField} {...f("linkedinUrl")} />{err("linkedinUrl")}</div>
+          <div><label htmlFor="githubUrl" className={adminLabel}>GitHub</label><input id="githubUrl" name="githubUrl" defaultValue={m?.githubUrl} maxLength={300} placeholder="https://" className={adminField} {...f("githubUrl")} />{err("githubUrl")}</div>
+          <div><label htmlFor="websiteUrl" className={adminLabel}>Website or other link</label><input id="websiteUrl" name="websiteUrl" defaultValue={m?.websiteUrl} maxLength={300} placeholder="https://" className={adminField} {...f("websiteUrl")} />{err("websiteUrl")}</div>
         </div>
       </Group>
 

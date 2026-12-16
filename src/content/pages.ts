@@ -204,7 +204,7 @@ export const HOME_DEFAULTS = {
     title: "Build Skills That Go Beyond the Classroom.",
     lead: "Learn through practical training, real-world projects, expert mentorship and industry-focused programs.",
     primary: { label: "Explore programs", href: "/programs" },
-    secondary: { label: "Explore internships", href: "/internships" },
+    secondary: { label: "Sign up free", href: "/signup" },
   },
   trust: { title: "DeboSkills in numbers." },
   about: { title: "Built on Engineering. Driven by Learning.", cta: { label: "About DeboSkills", href: "/about" } },

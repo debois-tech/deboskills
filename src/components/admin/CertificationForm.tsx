@@ -5,9 +5,11 @@ import type { Certification } from "@/lib/data/types";
 import { PROGRAM_STATUSES } from "@/lib/data/types";
 import { ImagePicker } from "./ImagePicker";
 import { RowsEditor } from "./RowsEditor";
+import { CostFields, TagsField } from "./StudentFields";
 import { FormGroup as Group, adminButton, adminField, adminLabel } from "./ui";
 
 type Props = {
+  tags: import("@/lib/data/types").Tag[];
   cert?: Certification;
   media: { path: string; alt: string }[];
   categories: { id: string; name: string }[];
@@ -22,7 +24,7 @@ const Check = ({ name, label, on, hint }: { name: string; label: string; on?: bo
 );
 
 /** Create or edit a certification. Exam facts are typed in by the team from the provider's official pages; nothing is prefilled. */
-export function CertificationForm({ cert, media, categories, providers }: Props) {
+export function CertificationForm({ cert, media, categories, providers, tags }: Props) {
   const { state, pending, onSubmit, ref } = useAdminForm(saveCertification);
   const e = state?.errors ?? {};
   const f = (k: string) => ({ "aria-invalid": e[k] ? true : undefined, "aria-describedby": e[k] ? `${k}-err` : undefined } as const);
@@ -65,6 +67,14 @@ export function CertificationForm({ cert, media, categories, providers }: Props)
           {text("intendedAudience", "Who it is for", c?.intendedAudience, { rows: 2, max: 2000 })}
           {text("prerequisites", "Recommended prerequisites", c?.prerequisites, { rows: 2, max: 2000 })}
         </div>
+      </Group>
+
+      <Group title="Price" hint="Free unless you tick this.">
+        <CostFields paid={c?.isPaid} price={c?.price} error={e.price} />
+      </Group>
+
+      <Group title="Tags" hint="Students who picked one of these interests see this certification first.">
+        <TagsField tags={tags} selected={c?.tagIds ?? []} />
       </Group>
 
       <Group title="Official information" hint="Copy these from the provider's own pages and re-check them when the provider changes its requirements or pricing.">

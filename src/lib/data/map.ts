@@ -53,6 +53,7 @@ export function rowToProgram(r: Row): Program {
     feeAmount: num(r.fee_amount), discountedFeeAmount: num(r.discounted_fee_amount), installmentText: str(r.installment_text),
     paymentInstructions: str(r.payment_instructions), feeInclusions: str(r.fee_inclusions),
     registrationDeadline: r.registration_deadline ? str(r.registration_deadline) : null, isFeatured: r.is_featured === true,
+    tagIds: arr(r.tag_ids), isPaid: r.is_paid !== false, venue: str(r.venue), lessonTitles: arr(r.lesson_titles),
     imagePath: str(r.image_path), bannerPath: str(r.banner_path), socialImagePath: str(r.social_image_path),
     status: r.status as ProgramStatus, seoTitle: str(r.seo_title), seoDescription: str(r.seo_description),
     modules, batches, faqs: toFaqs(r.faqs, str(r.id)), certifications,
@@ -75,6 +76,7 @@ export function rowToCertification(r: Row): Certification {
     prepAvailable: r.prep_available === true, examGuidance: r.exam_guidance === true, examFeeIncluded: r.exam_fee_included === true,
     practiceTests: r.practice_tests === true, trainingDetails: str(r.training_details), studyResources: str(r.study_resources),
     isFeatured: r.is_featured === true, status: r.status as ProgramStatus, seoTitle: str(r.seo_title), seoDescription: str(r.seo_description),
+    tagIds: arr(r.tag_ids), isPaid: r.is_paid === true, price: num(r.price),
     faqs: toFaqs(r.faqs, null),
     programs: rows(r.program_certifications).flatMap((pc) => {
       const p = one(pc.programs);
@@ -106,6 +108,7 @@ export function rowToEvent(r: Row): SiteEvent {
     venue: str(r.venue), startsAt: r.starts_at ? str(r.starts_at) : null, endsAt: r.ends_at ? str(r.ends_at) : null, agenda: arr(r.agenda),
     registrationDeadline: r.registration_deadline ? str(r.registration_deadline) : null, capacity: num(r.capacity), bannerPath: str(r.banner_path), isFeatured: r.is_featured === true,
     phase: r.phase as EventPhase, status: r.status as ProgramStatus, seoTitle: str(r.seo_title), seoDescription: str(r.seo_description),
+    tagIds: arr(r.tag_ids), isPaid: r.is_paid === true, price: num(r.price),
     speakers: rows(r.event_speakers).sort(byPos).map((s) => ({ name: str(s.name), designation: str(s.designation), bio: str(s.bio) })),
     resources: rows(r.event_resources).sort(byPos).map((x) => ({ title: str(x.title), url: httpUrl(str(x.url)) ?? "" })).filter((x) => x.url),
     faqs: toFaqs(r.faqs, null),
@@ -122,7 +125,7 @@ const programRef = (v: unknown) => { const p = one(v); return p && str(p.slug) ?
 export function rowToMentor(r: Row): Mentor {
   return {
     id: str(r.id), name: str(r.name), designation: str(r.designation), bio: str(r.bio), expertise: arr(r.expertise), experience: str(r.experience),
-    linkedinUrl: httpUrl(str(r.linkedin_url)) ?? "", photoPath: str(r.photo_path), isFeatured: r.is_featured === true, status: r.status as ProgramStatus,
+    linkedinUrl: httpUrl(str(r.linkedin_url)) ?? "", githubUrl: httpUrl(str(r.github_url)) ?? "", websiteUrl: httpUrl(str(r.website_url)) ?? "", photoPath: str(r.photo_path), isFeatured: r.is_featured === true, status: r.status as ProgramStatus,
     programIds: rows(r.program_mentors).map((l) => str(l.program_id)).filter(Boolean),
     programs: rows(r.program_mentors).map((l) => programRef(l.programs)).filter((p): p is ProgramRef => p !== null).sort((a, b) => a.title.localeCompare(b.title)),
   };

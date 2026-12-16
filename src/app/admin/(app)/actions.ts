@@ -33,12 +33,14 @@ export async function saveProgram(_prev: FormState, fd: FormData): Promise<FormS
       payment_instructions: v.paymentInstructions, fee_inclusions: v.feeInclusions, registration_deadline: v.registrationDeadline, is_featured: v.isFeatured,
       image_path: v.image, banner_path: v.banner, social_image_path: v.socialImage,
       status: v.status, seo_title: v.seoTitle, seo_description: v.seoDescription,
+      tag_ids: v.tagIds, is_paid: v.isPaid, venue: v.venue, lesson_titles: v.content.lessons.map((l) => l.title),
     };
     // The program row and everything under it (modules, FAQs, certification links) are saved by ONE database call, so a failure changes nothing.
     return {
       rpc: "save_program",
       payload: {
         row,
+        content: v.content,
         modules: v.modules,
         faqs: v.faqs.map((f) => ({ question: f.question, answer: f.answer, is_published: f.isPublished })),
         certifications: v.certifications.map((c) => ({ certification_id: c.certificationId, relationship: c.relationship })),

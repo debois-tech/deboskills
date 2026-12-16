@@ -22,7 +22,7 @@ const csp = [
   `img-src 'self' data: blob:${supabaseHost ? ` https://${supabaseHost}` : ""} https://www.google-analytics.com`,
   "font-src 'self' data:",
   `connect-src 'self'${supabaseHost ? ` https://${supabaseHost}` : ""} https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com${isDev ? " ws://localhost:* http://localhost:*" : ""}`,
-  "frame-src 'none'",
+  "frame-src https://www.youtube-nocookie.com",
   "object-src 'none'",
   "base-uri 'self'",
   "form-action 'self'",

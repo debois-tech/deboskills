@@ -118,7 +118,7 @@ export async function saveCertification(_prev: CatalogState, fd: FormData): Prom
       exam_domains: v.examDomains, validity: v.validity, docs_url: v.docsUrl,
       prep_available: v.prepAvailable, exam_guidance: v.examGuidance, exam_fee_included: v.examFeeIncluded, practice_tests: v.practiceTests,
       training_details: v.trainingDetails, study_resources: v.studyResources, is_featured: v.isFeatured,
-      status: v.status, seo_title: v.seoTitle, seo_description: v.seoDescription,
+      status: v.status, seo_title: v.seoTitle, seo_description: v.seoDescription, tag_ids: v.tagIds, is_paid: v.isPaid, price: v.price,
     };
     // The certification row and its FAQs are saved by ONE database call, so a failure changes nothing.
     return {

@@ -16,7 +16,7 @@ export async function saveMentor(_prev: MentorState, fd: FormData): Promise<Ment
     const bad = await missingMedia([v.photo]);
     if (bad) return { error: bad, errors: { photo: bad } };
     const row = {
-      name: v.name, designation: v.designation, bio: v.bio, expertise: v.expertise, experience: v.experience, linkedin_url: v.linkedinUrl,
+      name: v.name, designation: v.designation, bio: v.bio, expertise: v.expertise, experience: v.experience, linkedin_url: v.linkedinUrl, github_url: v.githubUrl, website_url: v.websiteUrl,
       photo_path: v.photo, is_featured: v.isFeatured, status: v.status,
     };
     // The mentor and the programs they teach are saved by ONE database call, so a failure changes nothing.

@@ -49,7 +49,7 @@ ok(true, "the appendix is re-runnable (every migration replays it)");
 const noRls = (await db.query(`select c.relname from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public' and c.relkind = 'r' and not c.relrowsecurity and c.relname <> '_prisma_migrations'`)).rows;
 ok(noRls.length === 0, `every public table (except Prisma's own, whose grants are revoked) has Row Level Security on${noRls.length ? ": " + noRls.map((r) => r.relname).join(", ") : ""}`);
 const anonGrants = (await db.query(`select distinct table_name from information_schema.role_table_grants where grantee = 'anon' and table_schema = 'public' order by 1`)).rows.map((r) => r.table_name).join();
-ok(anonGrants === "batches,certification_providers,certifications,event_resources,event_speakers,events,faqs,homepage_sections,internships,mentors,nav_items,pages,program_categories,program_certifications,program_mentors,program_modules,programs,seo_overrides,site_settings,student_projects,testimonials", `anon can only touch the public catalogue tables (${anonGrants})`);
+ok(anonGrants === "batches,certification_providers,certifications,event_resources,event_speakers,events,faqs,homepage_sections,internships,mentors,nav_items,pages,program_categories,program_certifications,program_mentors,program_modules,programs,seo_overrides,site_settings,student_projects,tags,testimonials", `anon can only touch the public catalogue tables (${anonGrants})`);
 
 ok((await db.query(`select count(*)::int n from pg_tables where schemaname = 'public' and tablename <> '_prisma_migrations' and has_table_privilege('authenticated', format('%I.%I', schemaname, tablename), 'TRUNCATE')`)).rows[0].n === 0, "signed-in users cannot TRUNCATE any table");
 
@@ -730,6 +730,108 @@ ok((await touches("delete from activity_logs")) === 0, "nobody can delete activi
     agree(`event ${JSON.stringify({ phase: c.phase, dl: c.dl, startsAt: c.startsAt })}`, sqlOpen, T.eventAcceptsRegistration({ phase: c.phase, registrationDeadline: c.dl, startsAt: c.startsAt, endsAt: null }));
   }
   ok(bad.length === 0, `SQL and TypeScript agree on whether batches, internships and events are open (${rows} fixtures)${bad.length ? ": " + bad.slice(0, 5).join("; ") : ""}`);
+}
+
+// ---- students: tags, profile, enrollments, lesson content, tickets ----
+const { randomUUID } = await import("node:crypto");
+{
+  const one = async (q) => (await db.query(q)).rows[0];
+  await as("authenticated", cm);
+  await db.exec(`insert into tags (slug, name) values ('ai', 'AI'), ('web', 'Web')`);
+  const ai = (await one("select id from tags where slug = 'ai'")).id;
+  const free = randomUUID(), paid = randomUUID();
+  const lessons = [{ id: "l1", title: "One", video_url: "https://youtu.be/abcdefghijk" }];
+  await db.query("select save_program($1::uuid, $2::jsonb)", [free, JSON.stringify({ is_new: true, row: { slug: "free-one", title: "Free one", status: "published", is_paid: false, tag_ids: [ai], lesson_titles: ["One"] }, content: { lessons, booklet: "Read me", links: [] } })]);
+  await db.query("select save_program($1::uuid, $2::jsonb)", [paid, JSON.stringify({ is_new: true, row: { slug: "paid-one", title: "Paid one", status: "published" }, content: { lessons, booklet: "Paid notes", links: [] } })]);
+  ok((await one(`select tag_ids[1] t from programs where id = '${free}'`)).t === ai, "tags are saved on a program");
+
+  await as("anon");
+  ok((await sees("select * from tags")) === 2, "visitors can read tags");
+  await rejects(() => db.query("select * from program_content"), "visitors cannot read lesson content");
+  await rejects(() => db.query("select * from enrollments"), "visitors cannot read enrollments");
+  await rejects(() => db.query("select * from event_secrets"), "visitors cannot read event join links");
+  await rejects(() => db.query("select enroll_free($1)", [free]), "visitors cannot enroll");
+
+  await as("authenticated", co);
+  await rejects(() => db.query("insert into tags (slug, name) values ('x', 'x')"), "a student cannot create tags");
+  ok((await sees("select * from program_content")) === 0, "a student who is not enrolled cannot read lessons");
+  await rejects(() => db.query(`insert into enrollments (user_id, program_id) values ('${co}', '${paid}')`), "a student cannot grant themselves access");
+  await rejects(() => db.query("select enroll_free($1)", [paid]), "a student cannot self-enroll in a paid program", /closed/);
+  await db.query("select enroll_free($1)", [free]);
+  await db.query("select enroll_free($1)", [free]);
+  ok((await sees("select * from enrollments")) === 1, "a student can enroll in a free program, once");
+  ok((await db.query("select booklet from program_content")).rows.map((r) => r.booklet).join() === "Read me", "an enrolled student reads that program's content and no other");
+  await db.query("select mark_lesson($1, 'l1', true)", [free]);
+  await db.query("select mark_lesson($1, 'l1', true)", [free]);
+  ok((await one("select done_lesson_ids d from enrollments")).d.join() === "l1", "a student can tick a lesson done, without duplicates");
+  await rejects(() => db.query("select mark_lesson($1, 'nope', true)", [free]), "a lesson that is not in the program cannot be ticked", "42501");
+  await rejects(() => db.query("select mark_lesson($1, 'l1', true)", [paid]), "a lesson of a program they are not in cannot be ticked", "42501");
+  ok((await touches(`update enrollments set amount = 9`)) === 0, "a student cannot edit their enrollment row");
+
+  await db.query(`select update_my_profile($1::jsonb)`, [JSON.stringify({ city: "Pune", role: "admin", is_active: false, interest_ids: [ai, randomUUID()] })]);
+  const me = await one(`select city, role, is_active, interest_ids from profiles where id = '${co}'`);
+  ok(me.city === "Pune" && me.role === "student" && me.is_active === true, "update_my_profile changes profile fields and can never change role or is_active");
+  ok(me.interest_ids.join() === ai, "interests keep only ids of real tags");
+
+  await as("authenticated", co2);
+  ok((await sees("select * from enrollments")) === 0, "a student cannot see another student's enrollments");
+
+  await as("authenticated", admin);
+  await db.exec(`insert into enrollments (user_id, program_id, amount) values ('${co2}', '${paid}', 4999)`);
+  await as("authenticated", co2);
+  ok((await db.query("select booklet from program_content")).rows.map((r) => r.booklet).join() === "Paid notes", "access granted by an admin opens the paid content");
+
+  // tickets
+  await as("authenticated", ev);
+  const freeEv = randomUUID(), paidEv = randomUUID(), fullEv = randomUUID();
+  const save = (id, slug, row, extra = {}) => db.query("select save_event($1::uuid, $2::jsonb)", [id, JSON.stringify({ is_new: true, row: { slug, title: slug, status: "published", phase: "registration_open", starts_at: "2099-01-01T10:00:00Z", ...row }, ...extra })]);
+  await save(freeEv, "free-webinar", {}, { join_url: "https://meet.example.com/x" });
+  await save(paidEv, "paid-webinar", { is_paid: true, price: 199 });
+  await save(fullEv, "one-seat", { capacity: 1 });
+
+  await as("authenticated", co);
+  ok((await sees("select * from event_secrets")) === 0, "no ticket, no join link");
+  const t1 = (await db.query("select attend_event($1) r", [freeEv])).rows[0].r;
+  const t2 = (await db.query("select attend_event($1) r", [freeEv])).rows[0].r;
+  ok(/^DT-[0-9A-F]{10}$/.test(t1.ticket_code) && t1.is_new === true && t2.is_new === false && t1.ticket_code === t2.ticket_code, "Attend issues one ticket, and pressing it again returns the same one");
+  ok((await db.query("select join_url from event_secrets")).rows[0]?.join_url === "https://meet.example.com/x", "a ticket holder can read the join link");
+  await rejects(() => db.query("select attend_event($1)", [paidEv]), "Attend refuses a paid event", /paid/);
+  await db.query("select attend_event($1)", [fullEv]);
+  ok((await sees("select * from event_registrations")) === 2, "a student reads their own tickets");
+
+  await db.exec("reset role");
+  await rejects(() => db.query(`select submit_event_registration(jsonb_build_object('event_slug', (select slug from events where id = $1), 'name', 'X', 'email', 'x@x.com', 'phone', '1'))`, [paidEv]), "the public form cannot register for a paid event", /closed/);
+  await db.query(`insert into event_registrations (event_id, name, email, phone) select $1, 'X', email, '' from profiles where id = $2`, [paidEv, co]);
+  await as("authenticated", co);
+  await rejects(() => db.query("select attend_event($1)", [paidEv]), "an unpaid registration under the same email is not a paid ticket", /paid/);
+  await db.exec("reset role");
+  await db.query("delete from event_registrations where event_id = $1", [paidEv]);
+  await db.query("update event_registrations set status = 'cancelled' where event_id = $1 and user_id = $2", [freeEv, co]);
+  await as("authenticated", co);
+  await rejects(() => db.query("select attend_event($1)", [freeEv]), "a seat an admin cancelled cannot be taken back with Attend", /closed/);
+  await db.exec("reset role");
+  await db.query("update event_registrations set status = 'registered' where event_id = $1 and user_id = $2", [freeEv, co]);
+  const kept = (await one(`insert into programs (slug, title, status) values ('kept-after-archive', 'Kept', 'archived') returning id`)).id;
+  await db.query("insert into enrollments (user_id, program_id, amount) values ($1, $2, 4999)", [co, kept]);
+  await rejects(() => db.query("delete from programs where id = $1", [kept]), "a program with enrolled students cannot be deleted", /foreign key|violates/);
+  await as("authenticated", co);
+  ok((await sees(`select * from programs where slug = 'kept-after-archive'`)) === 1, "an enrolled student still sees an archived program");
+  await as("authenticated", co2);
+  ok((await sees(`select * from programs where slug = 'kept-after-archive'`)) === 0, "nobody else sees that archived program");
+  await as("authenticated", co);
+
+  await as("authenticated", co2);
+  ok((await sees("select * from event_registrations")) === 0, "a student cannot read other people's tickets");
+  await rejects(() => db.query("select attend_event($1)", [fullEv]), "Attend refuses when the seats are gone", /full/);
+
+  await as("authenticated", nobody);
+  await rejects(() => db.query("select attend_event($1)", [freeEv]), "a deactivated account cannot attend", "42501");
+  await rejects(() => db.query("select enroll_free($1)", [free]), "a deactivated account cannot enroll", "42501");
+  await rejects(() => db.query(`select update_my_profile('{"city":"x"}')`), "a deactivated account cannot edit its profile", "42501");
+
+  await db.exec("reset role");
+  const id = (await one(`insert into auth.users (email, raw_user_meta_data) values ('tagged@x.com', '{"interest_ids":["${ai}","not-a-tag"]}') returning id`)).id;
+  ok((await one(`select interest_ids from profiles where id = '${id}'`)).interest_ids.join() === ai, "sign-up metadata sets interests, keeping only real tags");
 }
 
 ok(fails === 0, fails === 0 ? "ALL CHECKS PASSED" : `${fails} CHECK(S) FAILED`);

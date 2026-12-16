@@ -2,7 +2,15 @@ import { BATCH_STATUSES, DELIVERY_MODES, EVENT_PHASES, EVENT_TYPES, INTERNSHIP_P
 import { isUuid } from "@/lib/ids";
 import { fromLocalInput } from "@/lib/format";
 import { httpUrl } from "@/lib/url";
-import { checked, isoDate, lines, money, pick, readRows, slugify, text, type ProgramErrors } from "./program-form";
+import { checked, isoDate, lines, money, pick, readRows, readTagIds, slugify, text, type ProgramErrors } from "./program-form";
+
+/** The "This has a cost" toggle and its price, shared by events and certifications. */
+function readCost(fd: FormData, errors: ProgramErrors) {
+  const isPaid = checked(fd, "isPaid");
+  const price = money(fd, "price", errors, "The price");
+  if (isPaid && !price && !errors.price) errors.price = "Enter the price, or untick This has a cost.";
+  return { isPaid, price, tagIds: readTagIds(fd) };
+}
 
 /** Parsing and validation for batches, certification providers and certifications. Pure, so it can be unit tested. */
 
@@ -56,6 +64,7 @@ export type CertificationInput = {
   prepAvailable: boolean; examGuidance: boolean; examFeeIncluded: boolean; practiceTests: boolean; trainingDetails: string; studyResources: string;
   isFeatured: boolean; status: ProgramStatus; seoTitle: string; seoDescription: string;
   faqs: { question: string; answer: string; isPublished: boolean }[];
+  isPaid: boolean; price: number | null; tagIds: string[];
 };
 
 export function parseCertificationForm(fd: FormData): { value: CertificationInput; errors: ProgramErrors } {
@@ -78,6 +87,7 @@ export function parseCertificationForm(fd: FormData): { value: CertificationInpu
   return {
     errors,
     value: {
+      ...readCost(fd, errors),
       name, slug, providerId, categoryId, summary: text(fd, "summary", 400), description: text(fd, "description", 8000), skills: lines(text(fd, "skills", 4000)),
       intendedAudience: text(fd, "intendedAudience", 2000), prerequisites: text(fd, "prerequisites", 2000), badge: text(fd, "badge", 80), banner: text(fd, "banner", 80),
       officialUrl: officialUrl ?? "", examCode: text(fd, "examCode", 40), examDuration: text(fd, "examDuration", 80), examFormat: text(fd, "examFormat", 200),
@@ -130,6 +140,7 @@ export type EventInput = {
   speakers: { name: string; designation: string; bio: string }[];
   resources: { title: string; url: string }[];
   faqs: { question: string; answer: string; isPublished: boolean }[];
+  isPaid: boolean; price: number | null; tagIds: string[]; joinUrl: string;
 };
 
 export function parseEventForm(fd: FormData): { value: EventInput; errors: ProgramErrors } {
@@ -168,9 +179,13 @@ export function parseEventForm(fd: FormData): { value: EventInput; errors: Progr
     .filter((f) => f.question || f.answer);
   if (faqs.some((f) => !f.question || !f.answer)) errors.faqs = "Every FAQ needs both a question and an answer.";
 
+  const joinUrl = httpUrl(text(fd, "joinUrl", 500));
+  if (joinUrl === null) errors.joinUrl = "Enter a full web address starting with https://.";
+
   return {
     errors,
     value: {
+      ...readCost(fd, errors), joinUrl: joinUrl ?? "",
       title, slug, summary: text(fd, "summary", 400), description: text(fd, "description", 8000), type: pick(EVENT_TYPES, text(fd, "type", 20)) ?? "workshop", mode: pick(DELIVERY_MODES, modeRaw),
       venue: text(fd, "venue", 600), startsAt, endsAt, agenda: lines(text(fd, "agenda", 4000)), registrationDeadline: isoDate(fd, "registrationDeadline", errors, "the registration deadline"), capacity,
       banner: text(fd, "banner", 80), isFeatured: checked(fd, "isFeatured"), phase: pick(EVENT_PHASES, text(fd, "phase", 30)) ?? "upcoming", status: pick(PROGRAM_STATUSES, text(fd, "status", 20)) ?? "draft",
@@ -182,7 +197,7 @@ export function parseEventForm(fd: FormData): { value: EventInput; errors: Progr
 
 // ---------- mentors ----------
 export type MentorInput = {
-  name: string; designation: string; bio: string; expertise: string[]; experience: string; linkedinUrl: string; photo: string;
+  name: string; designation: string; bio: string; expertise: string[]; experience: string; linkedinUrl: string; githubUrl: string; websiteUrl: string; photo: string;
   isFeatured: boolean; status: ProgramStatus; programIds: string[];
 };
 
@@ -192,13 +207,16 @@ export function parseMentorForm(fd: FormData): { value: MentorInput; errors: Pro
   if (!name) errors.name = "Enter the mentor's name.";
   const linkedinUrl = httpUrl(text(fd, "linkedinUrl", 300));
   if (linkedinUrl === null) errors.linkedinUrl = "Enter a full web address starting with https://.";
+  const githubUrl = httpUrl(text(fd, "githubUrl", 300)), websiteUrl = httpUrl(text(fd, "websiteUrl", 300));
+  if (githubUrl === null) errors.githubUrl = "Enter a full web address starting with https://.";
+  if (websiteUrl === null) errors.websiteUrl = "Enter a full web address starting with https://.";
   // Checkbox values from the program list; anything that is not a uuid is dropped, and each program counts once.
   const programIds = [...new Set(fd.getAll("programIds").filter((v): v is string => typeof v === "string" && isUuid(v)))].slice(0, 200);
   return {
     errors,
     value: {
       name, designation: text(fd, "designation", 160), bio: text(fd, "bio", 4000), expertise: lines(text(fd, "expertise", 2000)), experience: text(fd, "experience", 2000),
-      linkedinUrl: linkedinUrl ?? "", photo: text(fd, "photo", 80), isFeatured: checked(fd, "isFeatured"), status: pick(PROGRAM_STATUSES, text(fd, "status", 20)) ?? "draft", programIds,
+      linkedinUrl: linkedinUrl ?? "", githubUrl: githubUrl ?? "", websiteUrl: websiteUrl ?? "", photo: text(fd, "photo", 80), isFeatured: checked(fd, "isFeatured"), status: pick(PROGRAM_STATUSES, text(fd, "status", 20)) ?? "draft", programIds,
     },
   };
 }

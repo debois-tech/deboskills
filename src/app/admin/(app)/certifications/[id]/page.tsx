@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { AdminTitle, Notice, adminButtonQuiet, DangerZone } from "@/components/admin/ui";
 import { CertificationForm } from "@/components/admin/CertificationForm";
 import { ACCESS, requireRole } from "@/lib/admin/auth";
+import { getTags } from "@/lib/data/public";
 import { certificationFormChoices } from "@/lib/admin/catalog-query";
 import { listMediaForPicker } from "@/lib/admin/media-query";
 import { CERTIFICATION_SELECT, rowToCertification } from "@/lib/data/map";
@@ -30,9 +31,9 @@ export default async function EditCertificationPage({ params, searchParams }: { 
         </>} />
       {saved && <Notice kind="ok">Saved. Changes are live on the website for published certifications.</Notice>}
       {error && <Notice kind="error">{error}</Notice>}
-      <CertificationForm key={`${cert.id}-${saved ?? ""}`} cert={cert} media={media} {...choices} />
+      <CertificationForm key={`${cert.id}-${saved ?? ""}`} cert={cert} media={media} tags={await getTags()} {...choices} />
 
-      <DangerZone title="Delete this certification" button="Delete certification" action={deleteCertification} id={cert.id}>This removes the certification and its FAQs and unlinks it from programs. Enquiries about it keep their record and the certification name. To hide it without deleting, set its status to Archived instead.</DangerZone>
+      <DangerZone title="Delete this certification" button="Delete certification" action={deleteCertification} id={cert.id}>This removes the certification and its FAQs and unlinks it from programs. Enquiries about it keep their record and the certification name. A certification that students have access to cannot be deleted. To hide it without deleting, set its status to Archived instead.</DangerZone>
       <div className="h-20" />
     </>
   );

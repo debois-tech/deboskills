@@ -144,8 +144,15 @@ model Profile {
   phone     String   @default("")
   role      Role     @default(student)
   isActive  Boolean  @default(true) @map("is_active")
+  city      String   @default("")
+  state     String   @default("")
+  country   String   @default("")
+  /// ids of rows in `tags` the person picked; ids of deleted tags are simply ignored when read
+  interestIds String[] @default([]) @map("interest_ids") @db.Uuid
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
 
+  enrollments   Enrollment[]
+  registrations EventRegistration[]
   assignedLeads Lead[]
   notes         LeadNote[]
   uploads       MediaAsset[]
@@ -155,6 +162,17 @@ model Profile {
   applicationEvents    ApplicationEvent[]
 
   @@map("profiles")
+}
+
+/// Admin-curated topics. Students pick them as interests; programs, events and certifications carry them in `tag_ids`.
+model Tag {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  slug      String   @unique
+  name      String
+  position  Int      @default(0)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@map("tags")
 }
 
 /// Admin-managed program categories (Final PRD: /admin/categories). Stage 1 links programs to these.
@@ -228,6 +246,13 @@ model Program {
   projects       String[]      @default([])
   methodology    String        @default("")
   isFeatured     Boolean       @default(false) @map("is_featured")
+  tagIds         String[]      @default([]) @map("tag_ids") @db.Uuid
+  /// Off = anyone signed in can enroll for free. On with no fee = price on request (talk to the team).
+  isPaid         Boolean       @default(true) @map("is_paid")
+  /// Where an offline program runs.
+  venue          String        @default("")
+  /// Public curriculum: the titles of the lessons in program_content.
+  lessonTitles   String[]      @default([]) @map("lesson_titles")
   /// media library paths: thumbnail (cards), banner (page top), social sharing image
   imagePath      String        @default("") @map("image_path")
   bannerPath     String        @default("") @map("banner_path")
@@ -249,10 +274,51 @@ model Program {
   mentors        ProgramMentor[]
   testimonials   Testimonial[]
   studentProjects StudentProject[]
+  content        ProgramContent?
+  enrollments    Enrollment[]
 
   @@index([status])
   @@index([categoryId])
   @@map("programs")
+}
+
+/// What a student gets after enrolling. Kept out of `programs` because visitors can read that table.
+model ProgramContent {
+  programId String @id @map("program_id") @db.Uuid
+  /// [{ id, title, video_url }]
+  lessons   Json   @default("[]")
+  booklet   String @default("")
+  /// [{ title, url }]
+  links     Json   @default("[]")
+
+  program Program @relation(fields: [programId], references: [id], onDelete: Cascade)
+
+  @@map("program_content")
+}
+
+/// Access to one program or one certification.
+model Enrollment {
+  id              String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId          String   @map("user_id") @db.Uuid
+  programId       String?  @map("program_id") @db.Uuid
+  certificationId String?  @map("certification_id") @db.Uuid
+  /// Whole rupees paid. 0 for free.
+  amount          Int      @default(0)
+  /// free, admin, razorpay
+  source          String   @default("admin")
+  doneLessonIds   String[] @default([]) @map("done_lesson_ids")
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user          Profile        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  program       Program?       @relation(fields: [programId], references: [id], onDelete: Restrict)
+  certification Certification? @relation(fields: [certificationId], references: [id], onDelete: Restrict)
+
+  @@unique([userId, programId])
+  @@unique([userId, certificationId])
+  @@index([programId])
+  @@index([certificationId])
+  @@index([createdAt])
+  @@map("enrollments")
 }
 
 model ProgramModule {
@@ -451,6 +517,10 @@ model Certification {
   trainingDetails  String        @default("") @map("training_details")
   studyResources   String        @default("") @map("study_resources")
   isFeatured       Boolean       @default(false) @map("is_featured")
+  tagIds           String[]      @default([]) @map("tag_ids") @db.Uuid
+  isPaid           Boolean       @default(false) @map("is_paid")
+  /// Whole rupees.
+  price            Int?
   status           ProgramStatus @default(draft)
   seoTitle         String        @default("") @map("seo_title")
   seoDescription   String        @default("") @map("seo_description")
@@ -460,6 +530,7 @@ model Certification {
   provider    CertificationProvider? @relation(fields: [providerId], references: [id], onDelete: SetNull)
   category    ProgramCategory?       @relation(fields: [categoryId], references: [id], onDelete: SetNull)
   programs    ProgramCertification[]
+  enrollments Enrollment[]
   faqs        Faq[]
   leads       Lead[]
   submissions LeadSubmission[]
@@ -630,6 +701,10 @@ model Event {
   capacity             Int?
   bannerPath           String        @default("") @map("banner_path")
   isFeatured           Boolean       @default(false) @map("is_featured")
+  tagIds               String[]      @default([]) @map("tag_ids") @db.Uuid
+  isPaid               Boolean       @default(false) @map("is_paid")
+  /// Whole rupees.
+  price                Int?
   phase                EventPhase    @default(upcoming)
   status               ProgramStatus @default(draft)
   seoTitle             String        @default("") @map("seo_title")
@@ -640,11 +715,22 @@ model Event {
   speakers      EventSpeaker[]
   resources     EventResource[]
   registrations EventRegistration[]
+  secret        EventSecret?
   faqs          Faq[]
 
   @@index([status])
   @@index([startsAt])
   @@map("events")
+}
+
+/// The join link of an online event. Readable only by admins and by people with a ticket, so it is not a column of `events`.
+model EventSecret {
+  eventId String @id @map("event_id") @db.Uuid
+  joinUrl String @default("") @map("join_url")
+
+  event Event @relation(fields: [eventId], references: [id], onDelete: Cascade)
+
+  @@map("event_secrets")
 }
 
 model EventSpeaker {
@@ -678,6 +764,10 @@ model EventResource {
 model EventRegistration {
   id           String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   eventId      String?            @map("event_id") @db.Uuid
+  userId       String?            @map("user_id") @db.Uuid
+  ticketCode   String             @unique @default(dbgenerated("('DT-' || upper(substr(md5((gen_random_uuid())::text), 1, 10)))")) @map("ticket_code")
+  /// reminder emails already sent: day_before, same_day, live
+  reminded     String[]           @default([])
   eventTitle   String             @default("") @map("event_title")
   name         String
   email        String
@@ -693,8 +783,10 @@ model EventRegistration {
   consentedAt  DateTime           @default(now()) @map("consented_at") @db.Timestamptz(6)
   createdAt    DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
 
-  event Event? @relation(fields: [eventId], references: [id], onDelete: SetNull)
+  event Event?   @relation(fields: [eventId], references: [id], onDelete: SetNull)
+  user  Profile? @relation(fields: [userId], references: [id], onDelete: SetNull)
 
+  @@index([userId])
   @@index([eventId, createdAt])
   @@index([createdAt])
   @@map("event_registrations")
@@ -710,6 +802,8 @@ model Mentor {
   /// Professional experience, plain text.
   experience  String        @default("")
   linkedinUrl String        @default("") @map("linkedin_url")
+  githubUrl   String        @default("") @map("github_url")
+  websiteUrl  String        @default("") @map("website_url")
   /// media library path
   photoPath   String        @default("") @map("photo_path")
   isFeatured  Boolean       @default(false) @map("is_featured")

@@ -1,0 +1,63 @@
+"use server";
+import { logActivity } from "@/lib/admin/activity";
+import { goto, refreshPublic, str } from "@/lib/admin/action-kit";
+import { ADMIN, requireRole } from "@/lib/admin/auth";
+import { money, slugify } from "@/lib/admin/program-form";
+import { isUuid } from "@/lib/ids";
+import { serverClient } from "@/lib/supabase/server";
+
+const TAGS = "/admin/tags", PAY = "/admin/payments";
+
+export async function saveTag(fd: FormData) {
+  const admin = await requireRole(ADMIN);
+  const id = str(fd, "id", 40), name = str(fd, "name", 60), slug = slugify(name);
+  if (id && !isUuid(id)) goto(TAGS, "error", "That tag could not be found.");
+  if (!name || !slug) goto(TAGS, "error", "Enter a tag name using letters or numbers.");
+  const sb = await serverClient();
+  const res = id ? await sb.from("tags").update({ name }).eq("id", id).select("id") : await sb.from("tags").insert({ name, slug }).select("id");
+  if (res.error) goto(TAGS, "error", res.error.code === "23505" ? "That tag already exists." : "The tag could not be saved.");
+  if (!res.data?.length) goto(TAGS, "error", "That tag could not be found.");
+  await logActivity(admin, id ? "tag.update" : "tag.create", "tag", res.data![0].id as string, name);
+  refreshPublic();
+  goto(TAGS, "saved");
+}
+
+export async function deleteTag(fd: FormData) {
+  const admin = await requireRole(ADMIN);
+  const id = str(fd, "id", 40);
+  if (!isUuid(id)) goto(TAGS, "error", "That tag could not be found.");
+  const { error } = await (await serverClient()).from("tags").delete().eq("id", id);
+  if (error) goto(TAGS, "error", "The tag could not be deleted.");
+  await logActivity(admin, "tag.delete", "tag", id);
+  refreshPublic();
+  goto(TAGS, "saved");
+}
+
+/** Gives a signed-up person access to a program or certification, for payments taken outside the site. */
+export async function grantAccess(fd: FormData) {
+  const admin = await requireRole(ADMIN);
+  const email = str(fd, "email", 254).toLowerCase();
+  const [kind, target] = str(fd, "target", 60).split(":");
+  if (!email) goto(PAY, "error", "Enter the student's email.");
+  if (!["program", "certification"].includes(kind) || !isUuid(target ?? "")) goto(PAY, "error", "Choose what to give access to.");
+  const errors: Record<string, string> = {};
+  const amount = money(fd, "amount", errors, "The amount") ?? 0;
+  if (errors.amount) goto(PAY, "error", errors.amount);
+  const sb = await serverClient();
+  const { data: who } = await sb.from("profiles").select("id").eq("email", email).maybeSingle();
+  if (!who) goto(PAY, "error", "No account uses that email. Ask them to sign up first.");
+  const { data, error } = await sb.from("enrollments").insert({ user_id: who!.id, [kind === "program" ? "program_id" : "certification_id"]: target, amount, source: "admin" }).select("id");
+  if (error || !data?.length) goto(PAY, "error", error?.code === "23505" ? "They already have access to that." : "Access could not be given.");
+  await logActivity(admin, "enrollment.grant", "enrollment", data![0].id as string, email);
+  goto(PAY, "saved");
+}
+
+export async function revokeAccess(fd: FormData) {
+  const admin = await requireRole(ADMIN);
+  const id = str(fd, "id", 40);
+  if (!isUuid(id)) goto(PAY, "error", "That enrollment could not be found.");
+  const { error } = await (await serverClient()).from("enrollments").delete().eq("id", id);
+  if (error) goto(PAY, "error", "Access could not be removed.");
+  await logActivity(admin, "enrollment.revoke", "enrollment", id);
+  goto(PAY, "saved");
+}

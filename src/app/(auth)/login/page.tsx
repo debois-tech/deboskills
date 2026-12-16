@@ -17,11 +17,5 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
     const user = await getUser();
     if (user?.isActive) redirect(user.role === "admin" ? "/admin" : "/account");
   }
-  return (
-    <>
-      <h1 className="display text-4xl sm:text-5xl">Sign in.</h1>
-      {MESSAGES[error] && <p role="alert" className="mt-6 rounded-[var(--radius)] border border-line-strong p-4">{MESSAGES[error]}</p>}
-      <AuthForm mode="login" />
-    </>
-  );
+  return <AuthForm mode="login" message={MESSAGES[error]} />;
 }

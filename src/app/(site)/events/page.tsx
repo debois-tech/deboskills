@@ -1,13 +1,15 @@
-import { EventCard } from "@/components/EventCard";
-import { InView } from "@/components/InView";
+import { SearchTiles } from "@/components/bento/Catalog";
+import { EventsView } from "@/components/bento/EventsView";
+import { EmptyTile, TileGrid } from "@/components/bento/Tiles";
 import { rhythm, type RhythmItem } from "@/components/rhythm";
 import { ButtonLink, PageHero, Section, SectionHeader } from "@/components/ui";
 import { EVENTS_PAGE } from "@/content/pages";
 import { getPublishedEvents } from "@/lib/data/public";
-import { eventHasEnded } from "@/lib/data/types";
+import { eventHasEnded, todayIst } from "@/lib/data/types";
 import { seoMeta } from "@/lib/seo";
+import { eventItem } from "@/lib/student/items";
 
-export function generateMetadata() { return seoMeta("Workshops and events", "Workshops, webinars and technical talks from DeboSkills. See the date, the speakers and how to register.", "/events"); }
+export function generateMetadata() { return seoMeta("Workshops and events", "Workshops, webinars and technical talks from DeboSkills. See the date, the speakers and how to attend.", "/events"); }
 
 export default async function EventsPage() {
   const events = await getPublishedEvents();
@@ -16,34 +18,24 @@ export default async function EventsPage() {
   const upcoming = events.filter((e) => !ended(e));
   const previous = events.filter(ended).reverse();
 
-  const items: RhythmItem[] = [];
-  if (upcoming.length) items.push({
+  const items: RhythmItem[] = [{
     key: "upcoming",
     render: (theme) => (
-      <Section key="upcoming" theme={theme} labelledBy="upcoming-title">
-        <SectionHeader id="upcoming-title" title={EVENTS_PAGE.upcoming.title} lead={EVENTS_PAGE.timeNote} />
-        <InView threshold={0.05}><div className="reveal grid gap-6 md:grid-cols-2">{upcoming.map((e) => <EventCard key={e.slug} event={e} />)}</div></InView>
+      <Section key="upcoming" theme={theme} className="!pt-4">
+        {upcoming.length
+          ? <EventsView items={upcoming.map(eventItem)} today={todayIst()} dated={upcoming.flatMap((e) => (e.startsAt ? [{ slug: e.slug, title: e.title, day: todayIst(new Date(e.startsAt)) }] : []))} />
+          : events.length
+            ? <EmptyTile title="Nothing is scheduled right now." body="New sessions appear here as soon as they are announced." />
+            : <EmptyTile title={EVENTS_PAGE.empty.title} body={EVENTS_PAGE.empty.body}><ButtonLink href="/contact">Ask a question</ButtonLink></EmptyTile>}
       </Section>
     ),
-  });
+  }];
   if (previous.length) items.push({
     key: "previous",
     render: (theme) => (
       <Section key="previous" theme={theme} labelledBy="previous-title">
         <SectionHeader id="previous-title" title={EVENTS_PAGE.previous.title} />
-        <InView threshold={0.05}><div className="reveal grid gap-6 md:grid-cols-2">{previous.map((e) => <EventCard key={e.slug} event={e} />)}</div></InView>
-      </Section>
-    ),
-  });
-  if (!items.length) items.push({
-    key: "empty",
-    render: (theme) => (
-      <Section key="empty" theme={theme} labelledBy="empty-title">
-        <div className="max-w-2xl border-t-2 border-ink pt-6">
-          <h2 id="empty-title" className="display text-3xl sm:text-4xl">{EVENTS_PAGE.empty.title}</h2>
-          <p className="mt-3 text-lg text-muted">{EVENTS_PAGE.empty.body}</p>
-          <div className="mt-6"><ButtonLink href="/contact">Ask a question</ButtonLink></div>
-        </div>
+        <TileGrid items={previous.map(eventItem)} />
       </Section>
     ),
   });
@@ -51,10 +43,10 @@ export default async function EventsPage() {
     key: "cta",
     render: (theme) => (
       <Section key="cta" theme={theme} labelledBy="cta">
-        <div className="mx-auto max-w-4xl text-center">
-          <h2 id="cta" className="display text-5xl sm:text-7xl lg:text-8xl">{EVENTS_PAGE.cta.title}</h2>
-          <p className="mx-auto mt-6 max-w-xl text-lg leading-relaxed text-muted sm:text-xl">{EVENTS_PAGE.cta.lead}</p>
-          <div className="mt-9 flex flex-wrap justify-center gap-3">
+        <div className="rounded-[var(--radius-lg)] border border-line bg-wash p-6 sm:p-12">
+          <h2 id="cta" className="display text-4xl sm:text-6xl">{EVENTS_PAGE.cta.title}</h2>
+          <p className="mt-4 max-w-xl text-lg leading-relaxed text-muted">{EVENTS_PAGE.cta.lead}</p>
+          <div className="mt-8 flex flex-wrap gap-3">
             <ButtonLink href={EVENTS_PAGE.cta.primary.href}>{EVENTS_PAGE.cta.primary.label}</ButtonLink>
             <ButtonLink href={EVENTS_PAGE.cta.secondary.href} variant="secondary">{EVENTS_PAGE.cta.secondary.label}</ButtonLink>
           </div>
@@ -65,7 +57,7 @@ export default async function EventsPage() {
 
   return (
     <>
-      <PageHero title={EVENTS_PAGE.title} lead={EVENTS_PAGE.lead} />
+      <PageHero title={EVENTS_PAGE.title} lead={EVENTS_PAGE.lead}>{events.length > 0 && <SearchTiles items={events.map(eventItem)} />}</PageHero>
       {rhythm(items)}
     </>
   );

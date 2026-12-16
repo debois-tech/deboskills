@@ -3,6 +3,8 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { SITE } from "@/content/site";
 import { supabaseConfigured } from "@/lib/data/mode";
+import { getTags } from "@/lib/data/public";
+import { isUuid } from "@/lib/ids";
 import { clientIp } from "@/lib/request";
 import { isEmail, normalisePhone } from "@/lib/submissions/fields";
 import { allow } from "@/lib/submissions/limit";
@@ -46,12 +48,15 @@ export async function signUp(_prev: AuthState, fd: FormData): Promise<AuthState>
   if (!isEmail(email)) return { error: "Enter a valid email address.", values };
   if (password.length < 8 || new TextEncoder().encode(password).length > 72) return { error: "Use a password of 8 to 72 characters.", values };
   if (password !== confirm) return { error: "The two passwords do not match.", values };
+  const tags = await getTags();
+  const interests = [...new Set(fd.getAll("interest_ids").map(String).filter((id) => isUuid(id) && tags.some((t) => t.id === id)))];
+  if (interests.length < Math.min(3, tags.length)) return { error: "Pick at least three interests.", values };
   if (!(await allow(`signup:${await ip()}`, 5))) return { error: "Too many attempts. Wait a few minutes and try again.", values };
 
   const supabase = await serverClient();
   const { data, error } = await supabase.auth.signUp({
     email, password,
-    options: { data: { full_name: name, phone }, emailRedirectTo: `${SITE.url}/auth/callback` },
+    options: { data: { full_name: name, phone, interest_ids: interests }, emailRedirectTo: `${SITE.url}/auth/callback` },
   });
   if (error?.code === "weak_password") return { error: "That password is too easy to guess. Choose a longer one.", values };
   if (error) {

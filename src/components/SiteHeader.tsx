@@ -4,8 +4,36 @@ import { usePathname } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
 import { track } from "@/lib/analytics";
 import { Logo } from "./Logo";
+import { useMe } from "./bento/useMe";
+import type { Me } from "@/lib/student/me";
+import { NOTICE_LABEL } from "@/lib/student/notices";
 import type { NavLink } from "@/lib/site-settings";
 import { buttonClass } from "./ui";
+
+/** The bell: events the person holds a ticket for, soonest first. A native <details>, so it works with the keyboard as it is. */
+function Bell({ notices }: { notices: Extract<Me, { signedIn: true }>["notices"] }) {
+  return (
+    <details className="group relative">
+      <summary className="glass-link inline-flex size-11 cursor-pointer list-none items-center justify-center rounded-full [&::-webkit-details-marker]:hidden">
+        <span className="sr-only">Notifications{notices.length ? `, ${notices.length} new` : ""}</span>
+        <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 0 1-3.4 0" /></svg>
+        {notices.length > 0 && <span aria-hidden className="absolute right-2.5 top-2.5 size-2.5 rounded-full bg-[var(--g-accent)]" />}
+      </summary>
+      <div className="absolute right-0 top-[3.25rem] w-72 rounded-[var(--radius-lg)] border border-[#262626] bg-[#141414] p-2 text-[#fafafa] shadow-xl">
+        {notices.length === 0
+          ? <p className="p-3 text-sm text-[#a3a3a3]">Nothing yet. Events you attend show up here.</p>
+          : <ul>{notices.map((n) => (
+              <li key={n.href}>
+                <Link href={n.href} className="block rounded-[var(--radius)] p-3 hover:bg-[#1f1f1f]">
+                  <span className="block text-xs font-semibold text-[#4aae5e]">{NOTICE_LABEL[n.kind]}</span>
+                  <span className="mt-0.5 block text-sm font-semibold">{n.title}</span>
+                </Link>
+              </li>
+            ))}</ul>}
+      </div>
+    </details>
+  );
+}
 
 /**
  * Liquid-glass navigation (a web approximation of the material; there is no official Apple CSS for it). The pill reads what is
@@ -13,6 +41,8 @@ import { buttonClass } from "./ui";
  */
 export function SiteHeader({ items, cta, logoSrc = "" }: { items: NavLink[]; cta: NavLink; logoSrc?: string }) {
   const pathname = usePathname();
+  const me = useMe();
+  const account: NavLink = !me?.signedIn ? { label: "Log in", href: "/login", external: false } : me.role === "admin" ? { label: "Admin", href: "/admin", external: false } : { label: "My learning", href: "/account", external: false };
   const [openAt, setOpenAt] = useState<string | null>(null);
   const open = openAt === pathname; // closes automatically on navigation
   const setOpen = (v: boolean | ((o: boolean) => boolean)) => setOpenAt((cur) => ((typeof v === "function" ? v(cur === pathname) : v) ? pathname : null));
@@ -76,8 +106,9 @@ export function SiteHeader({ items, cta, logoSrc = "" }: { items: NavLink[]; cta
         </nav>
 
         <div className="flex items-center gap-2">
-          <Link href="/login" className="glass-link hidden rounded-full px-3.5 py-2 text-[13.5px] font-semibold lg:inline-flex">Log in</Link>
-          <span className="hidden sm:block">
+          {me?.signedIn && <Bell notices={me.notices} />}
+          <Link href={account.href} className="glass-link hidden whitespace-nowrap rounded-full px-3.5 py-2 text-[13.5px] font-semibold lg:inline-flex">{account.label}</Link>
+          <span className={me?.signedIn ? "hidden" : "hidden sm:block"}>
             <Link href={cta.href} onClick={() => track("click_apply_now", { cta_id: "header", destination: cta.href })}
                   className={`${buttonClass("primary")} !min-h-9 !px-4 !py-1.5 !text-[13.5px]`}>
               {cta.label}
@@ -98,7 +129,7 @@ export function SiteHeader({ items, cta, logoSrc = "" }: { items: NavLink[]; cta
       <div id={panelId} hidden={!open} className="glass-panel pointer-events-auto absolute inset-x-3 top-[4.25rem] rounded-3xl p-3 sm:inset-x-5 lg:hidden">
         <nav aria-label="Mobile primary" className="flex flex-col">
           {items.map((n) => link(n, true))}
-          {link({ label: "Log in", href: "/login", external: false }, true)}
+          {link(account, true)}
           <Link href={cta.href} onClick={() => track("click_apply_now", { cta_id: "mobile_menu", destination: cta.href })} className={`${buttonClass("primary")} mt-3`}>{cta.label}</Link>
         </nav>
       </div>

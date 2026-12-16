@@ -3,8 +3,8 @@ import { formatDate } from "@/lib/format";
 import { publicClient } from "@/lib/supabase/public";
 import { CERTIFICATION_SELECT, EVENT_SELECT, INTERNSHIP_SELECT, MENTOR_SELECT, PROGRAM_SELECT, PROJECT_SELECT, STORY_SELECT, rowToCertification, rowToEvent, rowToInternship, rowToMentor, rowToProgram, rowToProject, rowToStory } from "./map";
 import { SAMPLE, supabaseConfigured } from "./mode";
-import { SAMPLE_FAQS, SAMPLE_PROGRAMS } from "./sample";
-import { batchIsOpen, internshipIsOpen, type Certification, type Internship, type Mentor, type SiteEvent, type Story, type StudentProject, type DeliveryMode, type Faq, type Program, type ProgramOption, type SkillLevel } from "./types";
+import { SAMPLE_FAQS, SAMPLE_PROGRAMS, SAMPLE_TAGS } from "./sample";
+import { batchIsOpen, internshipIsOpen, type Certification, type Internship, type Mentor, type SiteEvent, type Story, type StudentProject, type DeliveryMode, type Faq, type Program, type ProgramOption, type SkillLevel, type Tag } from "./types";
 
 /**
  * Public reads. Sample mode returns labelled fixtures (programs and FAQs only); with no Supabase config it returns nothing (pages show honest
@@ -12,6 +12,15 @@ import { batchIsOpen, internshipIsOpen, type Certification, type Internship, typ
  * A database error is logged and treated as empty so one outage never breaks a whole page render.
  */
 const live = () => !SAMPLE && supabaseConfigured();
+
+/** The admin-curated topics, in the admin's order. */
+export async function getTags(): Promise<Tag[]> {
+  if (SAMPLE) return SAMPLE_TAGS;
+  if (!live()) return [];
+  const { data, error } = await publicClient().from("tags").select("id, slug, name").order("position").order("name");
+  if (error) { console.error("getTags", error.message); return []; }
+  return data ?? [];
+}
 
 export async function getPublishedPrograms(): Promise<Program[]> {
   if (SAMPLE) return SAMPLE_PROGRAMS;

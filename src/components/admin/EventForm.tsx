@@ -5,12 +5,14 @@ import { DELIVERY_MODES, EVENT_PHASES, EVENT_PHASE_LABEL, EVENT_TYPES, EVENT_TYP
 import { toLocalInput } from "@/lib/format";
 import { ImagePicker } from "./ImagePicker";
 import { RowsEditor } from "./RowsEditor";
+import { CostFields, TagsField } from "./StudentFields";
+import type { Tag } from "@/lib/data/types";
 import { FormGroup as Group, adminButton, adminField, adminLabel } from "./ui";
 
 const modeOptions = [{ value: "", label: "Not set" }, ...DELIVERY_MODES.map((m) => ({ value: m, label: MODE_LABEL[m] }))];
 
 /** Create or edit an event. Times are India time. */
-export function EventForm({ event: ev, media }: { event?: SiteEvent; media: { path: string; alt: string }[] }) {
+export function EventForm({ event: ev, media, tags, joinUrl = "" }: { event?: SiteEvent; media: { path: string; alt: string }[]; tags: Tag[]; joinUrl?: string }) {
   const { state, pending, onSubmit, ref } = useAdminForm(saveEvent);
   const e = state?.errors ?? {};
   const f = (k: string) => ({ "aria-invalid": e[k] ? true : undefined, "aria-describedby": e[k] ? `${k}-err` : undefined } as const);
@@ -30,13 +32,25 @@ export function EventForm({ event: ev, media }: { event?: SiteEvent; media: { pa
           <div><label htmlFor="slug" className={adminLabel}>Web address</label><input id="slug" name="slug" defaultValue={ev?.slug} maxLength={120} className={adminField} {...f("slug")} /><p className="mt-1 text-sm text-muted">Appears as /events/your-address. Leave blank to make it from the title.</p>{err("slug")}</div>
           <div><label htmlFor="type" className={adminLabel}>Type</label><select id="type" name="type" defaultValue={ev?.type ?? "workshop"} className={adminField}>{EVENT_TYPES.map((t) => <option key={t} value={t}>{EVENT_TYPE_LABEL[t]}</option>)}</select></div>
           <div><label htmlFor="mode" className={adminLabel}>Mode</label><select id="mode" name="mode" defaultValue={ev?.mode ?? ""} className={adminField} {...f("mode")}>{modeOptions.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</select>{err("mode")}</div>
-          <div><label htmlFor="venue" className={adminLabel}>Venue or meeting details</label><input id="venue" name="venue" defaultValue={ev?.venue} maxLength={600} className={adminField} /><p className="mt-1 text-sm text-muted">Shown on the page and in the confirmation email. For an online event, how to join.</p></div>
+          <div><label htmlFor="venue" className={adminLabel}>Venue or meeting details</label><input id="venue" name="venue" defaultValue={ev?.venue} maxLength={600} className={adminField} /><p className="mt-1 text-sm text-muted">Shown on the page and in the ticket email. Put a private join link in Join link instead.</p></div>
           <div><label htmlFor="startsAt" className={adminLabel}>Starts (India time)</label><input id="startsAt" name="startsAt" type="datetime-local" defaultValue={toLocalInput(ev?.startsAt ?? null)} className={adminField} {...f("startsAt")} />{err("startsAt")}</div>
           <div><label htmlFor="endsAt" className={adminLabel}>Ends (India time)</label><input id="endsAt" name="endsAt" type="datetime-local" defaultValue={toLocalInput(ev?.endsAt ?? null)} className={adminField} {...f("endsAt")} />{err("endsAt")}</div>
           {area("summary", "Short description", ev?.summary, 2, "One or two sentences, shown on cards.")}
           {area("description", "Description", ev?.description, 6, "Plain text. Blank line between paragraphs.")}
           {area("agenda", "Agenda", ev?.agenda.join("\n"), 4, "One item per line.")}
         </div>
+      </Group>
+
+      <Group title="Price" hint="Events are free unless you tick this.">
+        <CostFields paid={ev?.isPaid} price={ev?.price} error={e.price} />
+      </Group>
+
+      <Group title="Join link" hint="Zoom, Meet or YouTube Live. Only people holding a ticket for this event can see it.">
+        <div><label htmlFor="joinUrl" className={adminLabel}>Join link</label><input id="joinUrl" name="joinUrl" defaultValue={joinUrl} maxLength={500} placeholder="https://" className={adminField} {...f("joinUrl")} />{err("joinUrl")}</div>
+      </Group>
+
+      <Group title="Tags" hint="Students who picked one of these interests see this event first.">
+        <TagsField tags={tags} selected={ev?.tagIds ?? []} />
       </Group>
 
       <Group title="Speakers">
