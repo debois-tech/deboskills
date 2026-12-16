@@ -77,7 +77,6 @@ export async function updateLead(fd: FormData) {
   const admin = await requireRole(ACCESS.leads);
   const id = str(fd, "id"), status = str(fd, "status", 40), assignee = str(fd, "assignedTo", 40);
   if (!isUuid(id) || !(LEAD_STATUS_VALUES as readonly string[]).includes(status) || (assignee && !isUuid(assignee))) redirect("/admin/leads");
-  // Only Super Admin and Admissions Manager may reassign; a Counsellor changes status only (the database also refuses a hand-off).
   const canAssign = can(admin, "leadsAssign");
   const { error } = await (await serverClient()).from("leads").update(canAssign ? { status, assigned_to: assignee || null } : { status }).eq("id", id);
   if (!error) await logActivity(admin, canAssign ? "lead.update" : "lead.status", "lead", id, canAssign && assignee ? `${status}, assigned` : status);
@@ -99,8 +98,8 @@ export async function updateMember(fd: FormData) {
   const admin = await requireRole(ACCESS.users);
   const id = str(fd, "id"), role = str(fd, "role", 30), active = fd.get("isActive") === "on";
   if (!isUuid(id) || !(ROLES as readonly string[]).includes(role)) redirect("/admin/users");
-  // A Super Admin cannot lock themselves out.
-  if (id === admin.userId && (role !== "super_admin" || !active)) redirect(`/admin/users?error=${encodeURIComponent("You cannot remove your own Super Admin access.")}`);
+  // An admin cannot lock themselves out.
+  if (id === admin.userId && (role !== "admin" || !active)) redirect(`/admin/users?error=${encodeURIComponent("You cannot remove your own admin access.")}`);
   const { data: changed, error } = await (await serverClient()).from("profiles").update({ role, is_active: active }).eq("id", id).select("id");
   if (!error && changed?.length) await logActivity(admin, "user.permission", "user", id, `${role}, ${active ? "active" : "inactive"}`);
   redirect(`/admin/users?${error || !changed?.length ? `error=${encodeURIComponent("The change could not be saved.")}` : "saved=1"}`);

@@ -41,7 +41,7 @@ export async function uploadMedia(fd: FormData) {
 export async function deleteMedia(fd: FormData) {
   const admin = await requireRole(ACCESS.media);
   // The in-use check reads as the signed-in user. Only content roles can see every place an image is used (a homepage draft, for one), so only they may delete.
-  if (!can(admin, "programsWrite")) back("error", "Only a Super Admin or Content Manager can delete images, because an image may be used somewhere you cannot see.");
+  if (!can(admin, "programsWrite")) back("error", "Only an admin can delete images, because an image may be used somewhere you cannot see.");
   const id = String(fd.get("id") ?? "");
   if (!isUuid(id)) back("error", "That image could not be found.");
   const supabase = await serverClient();

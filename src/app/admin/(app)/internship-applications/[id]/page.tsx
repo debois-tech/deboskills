@@ -71,7 +71,7 @@ export default async function InternshipApplicationPage({ params, searchParams }
                 <select id="status" name="status" defaultValue={a.status} className={adminField}>{APPLICATION_STATUS_VALUES.map((s) => <option key={s} value={s}>{APPLICATION_STATUS_LABEL[s]}</option>)}</select></div>
               <div><label htmlFor="assignedTo" className={adminLabel}>Owner</label>
                 <select id="assignedTo" name="assignedTo" defaultValue={a.assigned_to ?? ""} className={adminField}><option value="">Unassigned</option>
-                  {(team.data ?? []).map((p) => <option key={p.id} value={p.id}>{p.full_name || p.email} ({ROLE_LABEL[p.role as keyof typeof ROLE_LABEL]})</option>)}</select></div>
+                  {a.assigned_to && !(team.data ?? []).some((p) => p.id === a.assigned_to) && <option value={a.assigned_to}>Current owner (no longer an admin)</option>}{(team.data ?? []).map((p) => <option key={p.id} value={p.id}>{p.full_name || p.email} ({ROLE_LABEL[p.role as keyof typeof ROLE_LABEL]})</option>)}</select></div>
               <div className="sm:col-span-2"><button type="submit" className={adminButton}>Save</button></div>
             </form>
           </section>

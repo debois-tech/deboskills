@@ -14,12 +14,13 @@ do $$ begin
   end if;
 end $$;
 
--- A new auth user gets an INACTIVE profile. It cannot see or change anything until a Super Admin activates it and sets a role.
+-- A new auth user is a STUDENT (the column defaults). Only name and phone are read from the sign-up metadata, which the visitor controls:
+-- the role is never taken from it. `name` is what Google and GitHub send.
 create or replace function public.handle_new_user() returns trigger
 language plpgsql security definer set search_path = public as $$
 begin
-  insert into public.profiles (id, email, full_name)
-  values (new.id, coalesce(new.email, ''), coalesce(new.raw_user_meta_data ->> 'full_name', ''))
+  insert into public.profiles (id, email, full_name, phone)
+  values (new.id, coalesce(new.email, ''), left(coalesce(new.raw_user_meta_data ->> 'full_name', new.raw_user_meta_data ->> 'name', ''), 120), left(coalesce(new.raw_user_meta_data ->> 'phone', ''), 20))
   on conflict (id) do nothing;
   return new;
 end $$;
@@ -65,8 +66,9 @@ create trigger homepage_sections_updated_at before update on public.homepage_sec
 drop trigger if exists homepage_drafts_updated_at on public.homepage_drafts;
 create trigger homepage_drafts_updated_at before update on public.homepage_drafts for each row execute function public.set_updated_at();
 
--- ---------- 3. Current admin role (SECURITY DEFINER so policies on profiles cannot recurse) ----------
--- Roles: super_admin, content_manager, admissions_manager, counsellor, event_manager. NULL = not an active admin.
+-- ---------- 3. Current role (SECURITY DEFINER so policies on profiles cannot recurse) ----------
+-- Roles: admin, student. NULL = signed out or deactivated. Anyone on the internet can become a student, so "signed in" grants nothing:
+-- every staff permission goes through the helpers below, and every one of them means "active admin".
 create or replace function public.app_role() returns text
 language sql stable security definer set search_path = public as $$
   select role::text from public.profiles where id = auth.uid() and is_active
@@ -74,14 +76,14 @@ $$;
 revoke all on function public.app_role() from public;
 grant execute on function public.app_role() to anon, authenticated, service_role;
 
--- Role sets, defined ONCE here and mirrored by the ACCESS map in src/lib/admin/access.ts (a unit test compares the two).
--- Policies below call these helpers instead of repeating role lists.
-create or replace function public.is_staff() returns boolean language sql stable as $$ select public.app_role() is not null $$;
-create or replace function public.is_super_admin() returns boolean language sql stable as $$ select coalesce(public.app_role() = 'super_admin', false) $$;
-create or replace function public.can_edit_content() returns boolean language sql stable as $$ select coalesce(public.app_role() in ('super_admin', 'content_manager'), false) $$;
-create or replace function public.can_use_media() returns boolean language sql stable as $$ select coalesce(public.app_role() in ('super_admin', 'content_manager', 'event_manager'), false) $$;
-create or replace function public.can_manage_events() returns boolean language sql stable as $$ select coalesce(public.app_role() in ('super_admin', 'event_manager'), false) $$;
-create or replace function public.can_see_all_leads() returns boolean language sql stable as $$ select coalesce(public.app_role() in ('super_admin', 'admissions_manager'), false) $$;
+-- Defined ONCE here and mirrored by the ACCESS map in src/lib/admin/access.ts (a unit test compares the two).
+-- Policies below call these helpers instead of repeating the role. They stay separate so one area can be opened up later without touching policies.
+create or replace function public.is_staff() returns boolean language sql stable as $$ select coalesce(public.app_role() = 'admin', false) $$;
+create or replace function public.is_super_admin() returns boolean language sql stable as $$ select coalesce(public.app_role() = 'admin', false) $$;
+create or replace function public.can_edit_content() returns boolean language sql stable as $$ select coalesce(public.app_role() = 'admin', false) $$;
+create or replace function public.can_use_media() returns boolean language sql stable as $$ select coalesce(public.app_role() = 'admin', false) $$;
+create or replace function public.can_manage_events() returns boolean language sql stable as $$ select coalesce(public.app_role() = 'admin', false) $$;
+create or replace function public.can_see_all_leads() returns boolean language sql stable as $$ select coalesce(public.app_role() = 'admin', false) $$;
 revoke all on function public.is_staff(), public.is_super_admin(), public.can_edit_content(), public.can_use_media(), public.can_manage_events(), public.can_see_all_leads() from public;
 grant execute on function public.is_staff(), public.is_super_admin(), public.can_edit_content(), public.can_use_media(), public.can_manage_events(), public.can_see_all_leads() to anon, authenticated, service_role;
 
@@ -95,6 +97,9 @@ grant select on public.programs, public.program_modules, public.batches, public.
   public.mentors, public.program_mentors, public.testimonials, public.student_projects,
   public.site_settings, public.nav_items, public.pages, public.seo_overrides, public.homepage_sections to anon;
 grant select, insert, update, delete on all tables in schema public to authenticated;
+-- "authenticated" includes every student, and Row Level Security does not apply to TRUNCATE, so take back what Supabase grants by default.
+revoke truncate, references, trigger on all tables in schema public from authenticated;
+alter default privileges in schema public revoke truncate, references, trigger on tables from authenticated;
 grant all on all tables in schema public to service_role;
 -- Prisma's migration history is not app data. Supabase's default grants would let any signed-in user read and rewrite it; take them back
 -- (the owner role that runs `prisma migrate deploy` is unaffected). Guarded so it is a no-op where the table does not exist yet.
@@ -120,7 +125,7 @@ do $$ declare r record; begin
   end loop;
 end $$;
 
--- profiles: you can read your own row; Super Admin and Admissions Manager can list people (to assign leads); only Super Admin edits.
+-- profiles: you can read your own row; admins list and edit people. A student cannot update their row, so they cannot change their role.
 drop policy if exists profiles_read on public.profiles;
 create policy profiles_read on public.profiles for select to authenticated
   using (id = auth.uid() or public.can_see_all_leads());
@@ -233,28 +238,19 @@ drop policy if exists activity_read on public.activity_logs;
 create policy activity_read on public.activity_logs for select to authenticated
   using (public.is_super_admin());
 
--- leads, submissions, notes: no public access at all. The website inserts through submit_lead() with the service-role key.
--- Super Admin and Admissions Manager see every lead. A Counsellor sees only leads assigned to them, and cannot hand them to someone else.
+-- leads, submissions, notes: admins only. The website inserts through submit_lead() with the service-role key.
 drop policy if exists leads_read on public.leads;
 create policy leads_read on public.leads for select to authenticated
-  using (public.can_see_all_leads() or (public.app_role() = 'counsellor' and assigned_to = auth.uid()));
+  using (public.can_see_all_leads());
 drop policy if exists leads_update on public.leads;
 create policy leads_update on public.leads for update to authenticated
-  using (public.can_see_all_leads() or (public.app_role() = 'counsellor' and assigned_to = auth.uid()))
-  with check (public.can_see_all_leads() or (public.app_role() = 'counsellor' and assigned_to = auth.uid()));
+  using (public.can_see_all_leads())
+  with check (public.can_see_all_leads());
 
--- A Counsellor may change only the status of a lead (plus the bookkeeping column updated_at). RLS cannot restrict columns,
--- so this trigger rejects any other change made by a counsellor, even through a direct API call.
-create or replace function public.leads_counsellor_guard() returns trigger language plpgsql as $$
-begin
-  if public.app_role() = 'counsellor'
-     and (to_jsonb(new) - 'status' - 'updated_at') is distinct from (to_jsonb(old) - 'status' - 'updated_at') then
-    raise exception 'A counsellor can only change the status' using errcode = '42501';
-  end if;
-  return new;
-end $$;
+-- Retired with the counsellor role.
 drop trigger if exists leads_counsellor_guard on public.leads;
-create trigger leads_counsellor_guard before update on public.leads for each row execute function public.leads_counsellor_guard();
+drop trigger if exists applications_counsellor_guard on public.applications;
+drop function if exists public.leads_counsellor_guard();
 
 drop policy if exists submissions_read on public.lead_submissions;
 create policy submissions_read on public.lead_submissions for select to authenticated
@@ -273,17 +269,14 @@ create policy notes_insert on public.lead_notes for insert to authenticated
 drop function if exists public.batch_is_open(public.batches);
 
 -- ---------- 5c. Applications ----------
--- Same shape as leads: Super Admin and Admissions Manager see every application; a Counsellor sees only the ones assigned to them and may
--- change only the status (the same guard trigger as leads). Nobody inserts directly: submit_application() is the one door.
+-- Same shape as leads: admins only. Nobody inserts directly: submit_application() is the one door.
 drop policy if exists applications_read on public.applications;
 create policy applications_read on public.applications for select to authenticated
-  using (public.can_see_all_leads() or (public.app_role() = 'counsellor' and assigned_to = auth.uid()));
+  using (public.can_see_all_leads());
 drop policy if exists applications_update on public.applications;
 create policy applications_update on public.applications for update to authenticated
-  using (public.can_see_all_leads() or (public.app_role() = 'counsellor' and assigned_to = auth.uid()))
-  with check (public.can_see_all_leads() or (public.app_role() = 'counsellor' and assigned_to = auth.uid()));
-drop trigger if exists applications_counsellor_guard on public.applications;
-create trigger applications_counsellor_guard before update on public.applications for each row execute function public.leads_counsellor_guard();
+  using (public.can_see_all_leads())
+  with check (public.can_see_all_leads());
 
 -- History: visible wherever the application is visible. Notes are added by staff in their own name; status and counsellor changes are
 -- written by the trigger below (so a direct API call cannot skip them).

@@ -39,7 +39,7 @@ export default async function ApplicationPage({ params, searchParams }: { params
   return (
     <>
       <AdminTitle title={a.name} lead={`Application ${a.id}`} actions={<>
-        {a.lead_id && can(admin, "leads") && admin.role !== "counsellor" && <Link href={`/admin/leads/${a.lead_id}`} className="text-sm font-semibold underline underline-offset-4">Open the lead</Link>}
+        {a.lead_id && can(admin, "leads") && <Link href={`/admin/leads/${a.lead_id}`} className="text-sm font-semibold underline underline-offset-4">Open the lead</Link>}
         <Link href="/admin/applications" className="text-sm font-semibold underline underline-offset-4">Back to applications</Link>
       </>} />
       {saved && <Notice kind="ok">Saved.</Notice>}
@@ -68,7 +68,7 @@ export default async function ApplicationPage({ params, searchParams }: { params
                 <div><label htmlFor="assignedTo" className={adminLabel}>Counsellor</label>
                   <select id="assignedTo" name="assignedTo" defaultValue={a.assigned_to ?? ""} className={adminField}>
                     <option value="">Unassigned</option>
-                    {(team.data ?? []).map((p) => <option key={p.id} value={p.id}>{p.full_name || p.email} ({ROLE_LABEL[p.role as keyof typeof ROLE_LABEL]})</option>)}
+                    {a.assigned_to && !(team.data ?? []).some((p) => p.id === a.assigned_to) && <option value={a.assigned_to}>Current owner (no longer an admin)</option>}{(team.data ?? []).map((p) => <option key={p.id} value={p.id}>{p.full_name || p.email} ({ROLE_LABEL[p.role as keyof typeof ROLE_LABEL]})</option>)}
                   </select></div>
               )}
               <div className="sm:col-span-2"><button type="submit" className={adminButton}>Save</button></div>

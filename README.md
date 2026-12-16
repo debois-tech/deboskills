@@ -18,12 +18,13 @@ npm run dev          # http://localhost:3000, with SAMPLE_DATA=1 from .env.local
 1. Create a Supabase project. Copy `.env.example` to `.env.local` and fill the Supabase variables (project URL, anon key, service-role key). Remove `SAMPLE_DATA`.
 2. Supabase dashboard, **SQL Editor**, paste all of [`schema.sql`](./schema.sql), run it **once** on the fresh project.
 3. **Authentication > Users**: create your admin user (email and password).
-4. In the SQL editor, make that user the first Super Admin (the same snippet is at the end of `schema.sql`):
+4. In the SQL editor, make that user the first admin:
    ```sql
-   update public.profiles set role = 'super_admin', is_active = true, full_name = 'Your Name'
+   update public.profiles set role = 'admin', is_active = true, full_name = 'Your Name'
    where id = (select id from auth.users where email = 'you@example.com');
    ```
-5. Sign in at `/admin/login`. Create further users in Supabase, then activate them and set roles under **Admin > Team**. New users stay inactive until a Super Admin activates them.
+5. Sign in at `/login` (admins and students share it). Anyone who signs up at `/signup` is a student; make someone an admin under **Admin > Users**.
+   In Supabase, under **Authentication > URL Configuration**, set the Site URL and add `<site url>/auth/callback` to the redirect URLs, or confirmation emails will not return to the site. Keep **Confirm email** on (otherwise anyone can sign up with someone else's address), only make an account an admin when you know who created it, and set up custom SMTP before launch (the built-in mailer is heavily rate limited).
 6. Add programs under **Admin > Programs**. Set a program to **Published** and it appears on the site within seconds.
 
 ### Lead emails (Resend)
@@ -36,10 +37,8 @@ Set `RESEND_API_KEY`, `LEAD_EMAIL_FROM` (an address on a domain verified in Rese
 
 | Role | Can |
 |---|---|
-| Super Admin | Everything, including Team |
-| Program Manager | Create, edit, publish, archive and delete programs, batches, FAQs, images |
-| Content Manager | Publish or unpublish programs, edit site-wide FAQs |
-| Lead Manager | View, filter, assign, note, export leads |
+| Admin | Everything under `/admin` |
+| Student | Sign up, log in, see their own account |
 
 Rules are enforced twice: in the app (`src/lib/admin/auth.ts`) and in the database by Row Level Security.
 

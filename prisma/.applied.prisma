@@ -8,11 +8,8 @@ datasource db {
 }
 
 enum Role {
-  super_admin
-  content_manager
-  admissions_manager
-  counsellor
-  event_manager
+  admin
+  student
 
   @@map("role")
 }
@@ -144,8 +141,9 @@ model Profile {
   id        String   @id @db.Uuid
   email     String   @default("")
   fullName  String   @default("") @map("full_name")
-  role      Role     @default(counsellor)
-  isActive  Boolean  @default(false) @map("is_active")
+  phone     String   @default("")
+  role      Role     @default(student)
+  isActive  Boolean  @default(true) @map("is_active")
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
 
   assignedLeads Lead[]

@@ -48,12 +48,16 @@ const nextConfig: NextConfig = {
   images: { remotePatterns: supabaseHost ? [{ protocol: "https", hostname: supabaseHost, pathname: "/storage/v1/object/public/**" }] : [] },
   // The Final PRD names the legal page /privacy-policy; keep the old address working for anyone who bookmarked it.
   async redirects() {
-    return [{ source: "/privacy", destination: "/privacy-policy", permanent: true }];
+    return [
+      { source: "/privacy", destination: "/privacy-policy", permanent: true },
+      // Admins and students share one login page.
+      { source: "/admin/login", destination: "/login", permanent: false },
+    ];
   },
   async headers() {
     return [
       { source: "/:path*", headers: securityHeaders },
-      { source: "/admin/:path*", headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow, noarchive" }, { key: "Cache-Control", value: "no-store" }] },
+      ...["/admin/:path*", "/login", "/signup", "/account", "/auth/:path*"].map((source) => ({ source, headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow, noarchive" }, { key: "Cache-Control", value: "no-store" }] })),
     ];
   },
   turbopack: { root: __dirname },

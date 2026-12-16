@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { AdminTitle, ENQUIRY_LABEL, LEAD_STATUS_LABEL, Notice, Pill, TableWrap, dateTime, td, th } from "@/components/admin/ui";
-import { can, requireRole, ROLES } from "@/lib/admin/auth";
+import { can, requireRole, ADMIN } from "@/lib/admin/auth";
 import { todayIst } from "@/lib/data/types";
 import { serverClient } from "@/lib/supabase/server";
 
@@ -9,7 +9,7 @@ type LeadLite ={ status: string; program_id: string | null; programs: { title: s
 type Recent = { id: string; name: string; enquiry_type: string; status: string; created_at: string; programs: { title: string } | null };
 
 export default async function OverviewPage({ searchParams }: { searchParams: Promise<{ denied?: string }> }) {
-  const admin = await requireRole(ROLES);
+  const admin = await requireRole(ADMIN);
   const { denied } = await searchParams;
   const supabase = await serverClient();
   const canLeads = can(admin, "leads");

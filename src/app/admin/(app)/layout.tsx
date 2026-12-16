@@ -2,9 +2,9 @@ import Link from "next/link";
 import { AdminNav } from "@/components/admin/AdminNav";
 import { adminButtonQuiet } from "@/components/admin/ui";
 import { Logo } from "@/components/Logo";
-import { can, requireRole, ROLE_LABEL, ROLES } from "@/lib/admin/auth";
+import { can, requireRole, ROLE_LABEL, ADMIN } from "@/lib/admin/auth";
 import { supabaseConfigured } from "@/lib/data/mode";
-import { signOut } from "../login/actions";
+import { signOut } from "@/app/(auth)/actions";
 
 // Every admin page reads the session cookie, so nothing here is ever cached or prerendered.
 export const dynamic = "force-dynamic";
@@ -18,7 +18,7 @@ export default async function AdminAppLayout({ children }: { children: React.Rea
       </main>
     );
   }
-  const admin = await requireRole(ROLES);
+  const admin = await requireRole(ADMIN);
   const items = [
     { href: "/admin", label: "Overview", ok: true },
     { href: "/admin/programs", label: "Programs", ok: can(admin, "programsView") },

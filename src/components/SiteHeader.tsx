@@ -76,6 +76,7 @@ export function SiteHeader({ items, cta, logoSrc = "" }: { items: NavLink[]; cta
         </nav>
 
         <div className="flex items-center gap-2">
+          <Link href="/login" className="glass-link hidden rounded-full px-3.5 py-2 text-[13.5px] font-semibold lg:inline-flex">Log in</Link>
           <span className="hidden sm:block">
             <Link href={cta.href} onClick={() => track("click_apply_now", { cta_id: "header", destination: cta.href })}
                   className={`${buttonClass("primary")} !min-h-9 !px-4 !py-1.5 !text-[13.5px]`}>
@@ -97,6 +98,7 @@ export function SiteHeader({ items, cta, logoSrc = "" }: { items: NavLink[]; cta
       <div id={panelId} hidden={!open} className="glass-panel pointer-events-auto absolute inset-x-3 top-[4.25rem] rounded-3xl p-3 sm:inset-x-5 lg:hidden">
         <nav aria-label="Mobile primary" className="flex flex-col">
           {items.map((n) => link(n, true))}
+          {link({ label: "Log in", href: "/login", external: false }, true)}
           <Link href={cta.href} onClick={() => track("click_apply_now", { cta_id: "mobile_menu", destination: cta.href })} className={`${buttonClass("primary")} mt-3`}>{cta.label}</Link>
         </nav>
       </div>

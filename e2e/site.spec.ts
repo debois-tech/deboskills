@@ -5,7 +5,7 @@ import { expect, test, type Page } from "@playwright/test";
  * The enforced contract (see docs/THEME.md section 13). Run against a production server with sample data:
  *   npm run build && SAMPLE_DATA=1 npm start -- -p 3100   (then)   npx playwright test
  */
-const ROUTES = ["/", "/programs", "/programs/sample-ai-ml", "/programs/sample-multi-cloud", "/certifications", "/internships", "/events", "/stories", "/projects", "/mentors", "/about", "/apply", "/contact", "/faqs", "/privacy-policy", "/terms", "/no-such-page", "/admin/login"];
+const ROUTES = ["/", "/programs", "/programs/sample-ai-ml", "/programs/sample-multi-cloud", "/certifications", "/internships", "/events", "/stories", "/projects", "/mentors", "/about", "/apply", "/contact", "/faqs", "/privacy-policy", "/terms", "/no-such-page", "/login", "/signup"];
 
 for (const route of ROUTES) {
   test(`a11y + no horizontal scroll at 320px: ${route}`, async ({ page }) => {
@@ -282,9 +282,9 @@ test("stories, projects and mentors show honest empty states", async ({ page }) 
 });
 
 test("every Stage 4 admin screen sends a signed-out visitor to the login page", async ({ page }) => {
-  for (const route of ["/admin/homepage", "/admin/homepage/preview", "/admin/homepage/hero", "/admin/settings", "/admin/navigation", "/admin/integrations", "/admin/pages", "/admin/pages/about", "/admin/seo", "/admin/forms", "/admin/activity-logs"]) {
+  for (const route of ["/admin/homepage", "/admin/homepage/preview", "/admin/homepage/hero", "/admin/settings", "/admin/navigation", "/admin/integrations", "/admin/pages", "/admin/pages/about", "/admin/seo", "/admin/forms", "/admin/activity-logs", "/account"]) {
     await page.goto(route);
-    await expect(page, route).toHaveURL(/\/admin\/login/);
+    await expect(page, route).toHaveURL(/\/login$/);
   }
 });
 
