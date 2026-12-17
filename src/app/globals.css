@@ -78,6 +78,8 @@ body {
 /* ---------- Focus (WCAG 2.2: visible, 3:1 on both scopes) ---------- */
 :focus-visible { outline: 3px solid var(--brand); outline-offset: 3px; border-radius: 4px; }
 .on-dark :focus-visible, .on-dark:focus-visible { outline-color: var(--brand-glow); }
+/* Without this the browser draws unchecked radios and checkboxes white, which reads as selected on black. */
+.on-dark { color-scheme: dark; }
 /* Admin: fields and buttons draw the focus ring INSIDE their box. A ring outside the box was cut off along the edges of the form column and
    the sidebar. The radius is restated because the global rule above would otherwise square off every focused control. */
 .admin-shell :is(input:not([type="checkbox"], [type="radio"]), select, textarea):focus-visible { outline-offset: -3px; border-radius: var(--radius-sm); }
@@ -114,7 +116,7 @@ body {
   --brand: #1f7a3a; --brand-text: #1f7a3a; --brand-logo: #1f7a3a;
   --wash: #f5f5f5; --paper: #ffffff; --forest: #0a0a0a; --forest-2: #f5f5f5; --forest-3: #ebebeb; --mint: #f5f5f5;
   --error: #b42318; --error-bg: #fdecea;
-  background: #ffffff; color: #0a0a0a;
+  background: #ffffff; color: #0a0a0a; color-scheme: light;
 }
 
 /* Sections stack above the page background; pixel edges (z 2) overlap them by 2px so no hairline shows at fractional zoom. */
@@ -167,8 +169,9 @@ main section { content-visibility: auto; contain-intrinsic-size: auto 900px; }
   .glass-host[data-tone="light"] { --g-bg: rgba(255, 255, 255, 0.96); }
 }
 @media (prefers-reduced-transparency: reduce) {
-  .glass-host { --g-bg: rgb(14, 14, 14); }
-  .glass-host[data-tone="light"] { --g-bg: rgb(255, 255, 255); }
+  /* The panel sets its own --g-bg above, so it has to be overridden by name. */
+  .glass-host, .glass-host .glass-panel { --g-bg: rgb(14, 14, 14); }
+  .glass-host[data-tone="light"], .glass-host[data-tone="light"] .glass-panel { --g-bg: rgb(255, 255, 255); }
   .glass-pill, .glass-panel { -webkit-backdrop-filter: none; backdrop-filter: none; }
 }
 

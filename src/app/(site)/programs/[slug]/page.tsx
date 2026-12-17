@@ -11,11 +11,12 @@ import { Badge, Breadcrumb, Tag } from "@/components/ui";
 import { CERT_ISSUER_NOTE } from "@/content/pages";
 import { SITE } from "@/content/site";
 import { mediaUrl } from "@/lib/admin/media";
-import { getProgramPeople, getPublishedProgram } from "@/lib/data/public";
+import { getPreviewLessons, getProgramPeople, getPublishedProgram } from "@/lib/data/public";
 import { CERT_RELATIONSHIP_LABEL, MODE_LABEL } from "@/lib/data/types";
 import { formatDate, paragraphs, priceOf } from "@/lib/format";
 import { pageMeta } from "@/lib/seo";
 import { programPrice } from "@/lib/student/items";
+import { youtubeEmbed } from "@/lib/student/youtube";
 import Link from "next/link";
 import type { ReactNode } from "react";
 
@@ -46,13 +47,13 @@ export default async function ProgramPage({ params }: Params) {
   const { slug } = await params;
   const [p, { mentors }] = await Promise.all([getPublishedProgram(slug), getProgramPeople(slug)]);
   if (!p) notFound();
+  const previews = (await getPreviewLessons(p.id)).flatMap((l) => { const src = youtubeEmbed(l.video_url); return src ? [{ ...l, src }] : []; });
 
   const applyHref = `/apply?program=${encodeURIComponent(p.slug)}`;
   const overview = paragraphs(p.overview);
   const facts = ([["Who should join", p.targetAudience], ["Prerequisites", p.prerequisites], ["Eligibility", p.eligibility]] as const).filter(([, v]) => v);
   const faqs = p.faqs.filter((f) => f.isPublished).map((f) => ({ question: f.question, answer: f.answer }));
   const price = p.isPaid ? priceOf(p) : null;
-  const offline = p.mode === "offline";
   const included = ([["Included", p.feeInclusions], ["Instalments", p.installmentText], ["How to pay", p.paymentInstructions], ["Venue", p.venue], ["Register by", p.registrationDeadline ? formatDate(p.registrationDeadline) : ""]] as const).filter(([, v]) => v);
 
   const jsonLd = {
@@ -83,6 +84,18 @@ export default async function ProgramPage({ params }: Params) {
       <section className="light-surface pb-36 pt-14 sm:pb-28 sm:pt-20" aria-label="Program details">
         <div className="container-x grid items-start gap-4 lg:grid-cols-2">
           {overview.length > 0 && <Card title="Overview" wide><div className="max-w-3xl space-y-4 text-[17px] leading-relaxed">{overview.map((t, i) => <p key={i}>{t}</p>)}</div></Card>}
+          {previews.length > 0 && (
+            <Card title={previews.length === 1 ? "Watch a free lesson" : "Watch free lessons"} wide>
+              <ul className={`grid gap-6 ${previews.length === 1 ? "max-w-3xl" : "md:grid-cols-2"}`}>
+                {previews.map((l) => (
+                  <li key={l.id}>
+                    <iframe src={l.src} loading="lazy" title={l.title} allow="encrypted-media; picture-in-picture; fullscreen" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" className="aspect-video w-full rounded-[var(--radius)] border border-line bg-paper" />
+                    <h3 className="mt-3 font-semibold">{l.title}</h3>
+                  </li>
+                ))}
+              </ul>
+            </Card>
+          )}
           {p.outcomes.length > 0 && (
             <Card title="What you will learn">
               <Bullets items={p.outcomes} />
@@ -136,7 +149,7 @@ export default async function ProgramPage({ params }: Params) {
           {faqs.length > 0 && <Card title="Questions" wide><FAQAccordion items={faqs} /></Card>}
         </div>
       </section>
-      <BuyBar id={p.id} slug={p.slug} price={programPrice(p)} listPrice={price?.list || undefined} paid={p.isPaid} payable={price !== null} offline={offline} talkHref={applyHref} />
+      <BuyBar id={p.id} slug={p.slug} price={programPrice(p)} listPrice={price?.list || undefined} paid={p.isPaid} payable={price !== null} talkHref={applyHref} />
     </>
   );
 }

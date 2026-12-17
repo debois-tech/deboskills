@@ -1,18 +1,19 @@
 import { GuestOnly } from "./bento/Actions";
 import { BATCH_LABEL, LEVEL_LABEL, MODE_LABEL, batchIsOpen, nextBatch, type Batch, type Module, type Program } from "@/lib/data/types";
 import { formatDate, formatInr, priceOf } from "@/lib/format";
+import { programPrice } from "@/lib/student/items";
 import { Tag } from "./ui";
 
-/** Duration, format, level, next start and fee, straight from the data. Missing values are omitted, except the fee, which says it is not published. */
+/** Duration, format, level, next start and fee, straight from the data. Missing values are omitted, except the fee, which reads the same as the buy bar. */
 export function ProgramSnapshot({ program: p }: { program: Program }) {
   const next = nextBatch(p.batches);
-  const price = priceOf(p);
+  const price = p.isPaid ? priceOf(p) : null;
   const rows: [string, string][] = [
     ["Duration", p.duration],
     ["Format", p.mode ? MODE_LABEL[p.mode] : ""],
     ["Level", p.level ? LEVEL_LABEL[p.level] : ""],
     ["Next start", next ? (next.startDate ? formatDate(next.startDate) : "To be announced") : ""],
-    ["Fee", price ? price.pay : "Not published yet"],
+    ["Fee", programPrice(p)],
   ];
   return (
     <dl className="grid grid-cols-2 gap-x-6 gap-y-5 border-t border-line pt-6 sm:grid-cols-3 lg:grid-cols-5">

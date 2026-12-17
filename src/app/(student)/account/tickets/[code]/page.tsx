@@ -36,8 +36,8 @@ export default async function TicketPage({ params }: { params: Promise<{ code: s
   })}`;
 
   return (
-    <section className="bg-paper py-10 text-ink on-dark sm:py-16" aria-labelledby="ticket-title">
-      <div className="container-x max-w-xl">
+    <section aria-labelledby="ticket-title">
+      <div className="mx-auto max-w-xl">
         <div className="overflow-hidden rounded-[var(--radius-lg)] border border-line bg-wash">
           <Cover path={e.banner_path ?? ""} priority className="h-44" />
           <div className="p-6 sm:p-8">
@@ -60,7 +60,7 @@ export default async function TicketPage({ params }: { params: Promise<{ code: s
             </div>
           </div>
         </div>
-        <p className="mt-6 text-center"><Link href="/account" className="inline-flex min-h-11 items-center text-sm font-semibold underline underline-offset-4">My learning</Link></p>
+        <p className="mt-6 text-center"><Link href="/account/events" className="inline-flex min-h-11 items-center text-sm font-semibold underline underline-offset-4">All your events</Link></p>
       </div>
     </section>
   );

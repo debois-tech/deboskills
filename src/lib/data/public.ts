@@ -38,6 +38,18 @@ export async function getPublishedProgram(slug: string): Promise<Program | null>
   return data ? rowToProgram(data) : null;
 }
 
+/** Lessons the admin marked "Free preview" on a published program. GET, so it is cached with the page like the other reads. */
+export async function getPreviewLessons(programId: string): Promise<{ id: string; title: string; video_url: string }[]> {
+  if (!live()) return [];
+  const { data, error } = await publicClient().rpc("preview_lessons", { p_program: programId }, { get: true });
+  if (error) {
+    // PGRST202: the function is not in this database yet (migration not applied). The page simply has no preview block.
+    if (error.code !== "PGRST202") console.error("getPreviewLessons", error.message);
+    return [];
+  }
+  return Array.isArray(data) ? data : [];
+}
+
 /** Site-wide FAQs (not tied to a program or a certification). */
 export async function getGlobalFaqs(): Promise<Faq[]> {
   if (SAMPLE) return SAMPLE_FAQS;

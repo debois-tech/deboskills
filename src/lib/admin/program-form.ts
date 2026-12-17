@@ -1,5 +1,6 @@
 import { CERT_RELATIONSHIPS, DELIVERY_MODES, PROGRAM_STATUSES, SKILL_LEVELS, type CertRelationship, type DeliveryMode, type ProgramStatus, type SkillLevel } from "@/lib/data/types";
 import { isUuid } from "@/lib/ids";
+import { videoLinkProblem } from "@/lib/student/youtube";
 import { httpUrl } from "@/lib/url";
 
 /** Pure parsing and validation of the admin forms. Kept free of Next and Supabase so it can be unit tested. */
@@ -17,7 +18,7 @@ export type ProgramInput = {
   certifications: { certificationId: string; relationship: CertRelationship }[];
   tagIds: string[]; isPaid: boolean; venue: string;
   /** what enrolled students get; a lesson keeps its id across saves so their progress stays attached to it */
-  content: { lessons: { id: string; title: string; video_url: string }[]; booklet: string; links: { title: string; url: string }[] };
+  content: { lessons: { id: string; title: string; video_url: string; section: string; preview: boolean }[]; booklet: string; links: { title: string; url: string }[] };
 };
 export type ProgramErrors = Partial<Record<string, string>>;
 
@@ -94,10 +95,16 @@ export function parseProgramForm(fd: FormData): { value: ProgramInput; errors: P
   const certifications = [...new Set(fd.getAll("cert").filter((v): v is string => typeof v === "string" && isUuid(v)))]
     .map((certificationId) => ({ certificationId, relationship: pick(CERT_RELATIONSHIPS, text(fd, `rel:${certificationId}`, 30)) ?? ("preparation" as CertRelationship) }));
 
-  const lessons = readRows(fd, "lessons", 501)
-    .map((r) => ({ id: isUuid(r.id ?? "") ? r.id : crypto.randomUUID(), title: (r.title ?? "").trim().slice(0, 200), video_url: httpUrl((r.video_url ?? "").trim().slice(0, 300)) }))
-    .filter((l) => l.title || l.video_url !== "");
-  if (lessons.some((l) => !l.title || l.video_url === null)) errors.lessons = "Every lesson needs a title, and a video link must start with https://.";
+  const lessonRows = readRows(fd, "lessons", 501);
+  // A link that was already stored keeps working as it did, so an old Vimeo or Drive lesson does not block saving the fee.
+  const stored = new Set(lessonRows.map((r) => (r.saved ?? "").trim()).filter((u) => u && httpUrl(u)));
+  const lessons = lessonRows
+    .map((r) => ({ id: isUuid(r.id ?? "") ? r.id : crypto.randomUUID(), title: (r.title ?? "").trim().slice(0, 200), video_url: (r.video_url ?? "").trim().slice(0, 300), section: (r.section ?? "").trim().slice(0, 120), preview: r.preview === "on" }))
+    .filter((l) => l.title || l.video_url);
+  for (const [i, l] of lessons.entries()) {
+    const problem = l.title ? (stored.has(l.video_url) ? "" : videoLinkProblem(l.video_url)) : "Give this lesson a title.";
+    if (problem) { errors.lessons = `Lesson ${i + 1}${l.title ? ` (${l.title})` : ""}: ${problem}`; break; }
+  }
   if (lessons.length > 500) errors.lessons = "A program can have up to 500 lessons.";
   const links = readRows(fd, "links")
     .map((r) => ({ title: (r.title ?? "").trim().slice(0, 160), url: httpUrl((r.url ?? "").trim().slice(0, 300)) }))
@@ -108,7 +115,7 @@ export function parseProgramForm(fd: FormData): { value: ProgramInput; errors: P
     errors,
     value: {
       tagIds: readTagIds(fd), isPaid: checked(fd, "isPaid"), venue: text(fd, "venue", 600),
-      content: { lessons: lessons.map((l) => ({ ...l, video_url: l.video_url ?? "" })), booklet: text(fd, "booklet", 100000), links: links.map((l) => ({ ...l, url: l.url ?? "" })) },
+      content: { lessons, booklet: text(fd, "booklet", 100000), links: links.map((l) => ({ ...l, url: l.url ?? "" })) },
       title, slug, categoryId: categoryRaw && isUuid(categoryRaw) ? categoryRaw : null, summary: text(fd, "summary", 400), overview: text(fd, "overview", 8000), duration: text(fd, "duration", 60),
       mode: pick(DELIVERY_MODES, modeRaw), level: pick(SKILL_LEVELS, levelRaw),
       targetAudience: text(fd, "targetAudience", 2000), prerequisites: text(fd, "prerequisites", 2000), eligibility: text(fd, "eligibility", 2000),

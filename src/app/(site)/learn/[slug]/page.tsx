@@ -13,7 +13,7 @@ import { serverClient } from "@/lib/supabase/server";
 export const metadata: Metadata = { title: "My course", robots: { index: false, follow: false } };
 export const dynamic = "force-dynamic";
 
-type Lesson = { id: string; title: string; video_url: string };
+type Lesson = { id: string; title: string; video_url: string; section?: string };
 const TABS = [["lessons", "Lessons"], ["booklet", "Booklet"], ["links", "Links"]] as const;
 
 export default async function LearnPage({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<{ lesson?: string; tab?: string }> }) {
@@ -21,6 +21,7 @@ export default async function LearnPage({ params, searchParams }: { params: Prom
   const user = await requireRole(ROLES);
   const [{ slug }, query] = await Promise.all([params, searchParams]);
   const sb = await serverClient();
+  // Signed-in client, no status filter: admins see any program, and an enrolled student keeps theirs after it is archived (programs_read_enrolled).
   const { data: program } = await sb.from("programs").select("id, title").eq("slug", slug).maybeSingle();
   if (!program) notFound();
   const [{ data: enrollment }, { data: content }] = await Promise.all([
@@ -39,6 +40,13 @@ export default async function LearnPage({ params, searchParams }: { params: Prom
   const lesson = lessons[at] as Lesson | undefined;
   const count = lessons.filter((l) => done.has(l.id)).length;
   const video = lesson ? youtubeEmbed(lesson.video_url) : null;
+  // Consecutive lessons with the same section form one group, so the admin's order (and the numbering) is kept.
+  const groups: { section: string; from: number; items: Lesson[] }[] = [];
+  lessons.forEach((l, i) => {
+    const section = l.section ?? "", last = groups.at(-1);
+    if (last?.section === section) last.items.push(l);
+    else groups.push({ section, from: i, items: [l] });
+  });
   const href = (id: string) => `/learn/${slug}?lesson=${encodeURIComponent(id)}`;
 
   return (
@@ -79,16 +87,23 @@ export default async function LearnPage({ params, searchParams }: { params: Prom
                   )}
                 </div>
               </div>
-              <ol className="mt-8 grid gap-3 sm:grid-cols-3 lg:grid-cols-6">
-                {lessons.map((l, i) => (
-                  <li key={l.id} className="flex flex-col">
-                    <Link href={href(l.id)} aria-current={l.id === lesson.id ? "true" : undefined} className={`${tileClass} flex flex-1 flex-col gap-2 p-4 aria-[current=true]:border-[#4aae5e]`}>
-                      <span className="font-mono text-xs font-semibold text-brand-text">{String(i + 1).padStart(2, "0")}{done.has(l.id) && " done"}</span>
-                      <span className="text-sm font-semibold leading-snug">{l.title}</span>
-                    </Link>
-                  </li>
+              <div className="mt-8 space-y-8">
+                {groups.map((g) => (
+                  <div key={g.from}>
+                    {g.section && <h3 className="mb-3 text-lg font-semibold">{g.section}</h3>}
+                    <ol start={g.from + 1} className="grid gap-3 sm:grid-cols-3 lg:grid-cols-6">
+                      {g.items.map((l, i) => (
+                        <li key={l.id} className="flex flex-col">
+                          <Link href={href(l.id)} aria-current={l.id === lesson.id ? "true" : undefined} className={`${tileClass} flex flex-1 flex-col gap-2 p-4 aria-[current=true]:border-[#4aae5e]`}>
+                            <span className="font-mono text-xs font-semibold text-brand-text">{String(g.from + i + 1).padStart(2, "0")}{done.has(l.id) && " done"}</span>
+                            <span className="text-sm font-semibold leading-snug">{l.title}</span>
+                          </Link>
+                        </li>
+                      ))}
+                    </ol>
+                  </div>
                 ))}
-              </ol>
+              </div>
             </>
           ) : <EmptyTile title="No lessons yet" body="Lessons will appear here as soon as they are added." />)}
 

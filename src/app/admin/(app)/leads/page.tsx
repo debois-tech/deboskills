@@ -4,7 +4,7 @@ import { ACCESS, can, requireRole } from "@/lib/admin/auth";
 import { filterQuery, parseLeadFilters, searchClause } from "@/lib/admin/leads-query";
 import { serverClient } from "@/lib/supabase/server";
 
-export const metadata = { title: "Leads" };
+export const metadata = { title: "Enquiries" };
 const PAGE = 25;
 type Row = { id: string; name: string; phone: string; email: string; enquiry_type: string; status: string; created_at: string; last_submitted_at: string; programs: { title: string } | null; assignee: { full_name: string } | null };
 
@@ -30,7 +30,7 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
 
   return (
     <>
-      <AdminTitle title="Leads" lead={`${(count ?? 0).toLocaleString("en-IN")} ${count === 1 ? "lead" : "leads"} match.`}
+      <AdminTitle title="Enquiries" lead={`${(count ?? 0).toLocaleString("en-IN")} ${count === 1 ? "enquiry matches" : "enquiries match"}.`}
         actions={canExport ? <a href={`/admin/leads/export?${filterQuery(f)}`} className={adminButtonQuiet}>Export to CSV</a> : undefined} />
 
       <form method="get" className="mb-8 grid gap-4 border-t-2 border-ink pt-6 sm:grid-cols-2 lg:grid-cols-[1.4fr_1fr_1fr_auto] lg:items-end">
@@ -42,10 +42,10 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
         <button type="submit" className={adminButton}>Filter</button>
       </form>
 
-      {rows.length === 0 ? <p className="max-w-xl text-lg text-muted">{count === 0 && !f.q && !f.status && !f.program ? "No enquiries yet. They appear here as soon as someone submits a form." : "No leads match these filters."}</p> : (
-        <TableWrap label="Leads">
+      {rows.length === 0 ? <p className="max-w-xl text-lg text-muted">{count === 0 && !f.q && !f.status && !f.program ? "No enquiries yet. They appear here as soon as someone submits a form." : "No enquiries match these filters."}</p> : (
+        <TableWrap label="Enquiries">
           <table className="w-full min-w-[860px] text-[15px]">
-            <thead><tr><th className={th}>Lead</th><th className={th}>Contact</th><th className={th}>Program</th><th className={th}>Status</th><th className={th}>Assigned</th><th className={th}>Last enquiry</th></tr></thead>
+            <thead><tr><th className={th}>Person</th><th className={th}>Contact</th><th className={th}>Program</th><th className={th}>Status</th><th className={th}>Assigned</th><th className={th}>Last enquiry</th></tr></thead>
             <tbody className="divide-y divide-line">
               {rows.map((l) => (
                 <tr key={l.id}>

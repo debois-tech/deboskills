@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { programPrice, splitForYou } from "./items";
+import { matchesFilters, programPrice, splitForYou, TILE_FILTERS, type TileItem } from "./items";
 import { safeNext } from "./next";
 import { noticeKind } from "./notices";
 import { youtubeEmbed } from "./youtube";
@@ -44,4 +44,16 @@ describe("prices and interests", () => {
 describe("safeNext", () => {
   it.each(["/events/docker", "/programs/git-basics", "/checkout/events/x?a=1"])("keeps %s", (p) => expect(safeNext(p)).toBe(p));
   it.each([null, "", "events", "//evil.example", "/\\evil.example", "https://evil.example", "/a b", "/a\nb", "/.//evil.example", "/..//evil.example", "/%2e//evil.example", "/x/..//evil.example/phish"])("refuses %j", (p) => expect(safeNext(p)).toBeNull());
+});
+
+describe("search chips", () => {
+  const item = { id: "1", href: "/", title: "", text: "", imagePath: "", chips: [], price: "Free", free: true, mode: "online", tagIds: [] } satisfies TileItem;
+  const tick = (...keys: string[]) => TILE_FILTERS.filter((f) => keys.includes(f.key));
+  it("ORs within a group and ANDs across groups", () => {
+    expect(matchesFilters(item, [])).toBe(true);
+    expect(matchesFilters(item, tick("free", "paid"))).toBe(true);
+    expect(matchesFilters(item, tick("online", "offline"))).toBe(true);
+    expect(matchesFilters(item, tick("paid", "online"))).toBe(false);
+    expect(matchesFilters(item, tick("free", "offline"))).toBe(false);
+  });
 });

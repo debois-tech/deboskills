@@ -36,19 +36,19 @@ export default async function HomepageAdminPage({ searchParams }: { searchParams
         {hasDraft && <form action={discardHomepageDraft}><button type="submit" className={adminButtonQuiet}>Discard draft</button></form>}
       </div>
       <TableWrap label="Homepage sections">
-        <table className="w-full min-w-[820px] text-[15px]">
-          <thead><tr><th className={th}>Order</th><th className={th}>Section</th><th className={th}>Shown</th><th className={th}>Draft</th><th className={th}><span className="sr-only">Actions</span></th></tr></thead>
-          <tbody className="divide-y divide-line">
+        <table className="w-full text-[15px] max-md:block md:min-w-[820px]">
+          <thead className="max-md:hidden"><tr><th className={th}>Order</th><th className={th}>Section</th><th className={th}>Shown</th><th className={th}>Draft</th><th className={th}><span className="sr-only">Actions</span></th></tr></thead>
+          <tbody className="divide-y divide-line max-md:block">
             {draft.map((s, i) => {
               const hero = s.key === "hero";
               const diff = changed(s.key, sectionFingerprint(s));
               return (
-                <tr key={s.key}>
-                  <td className={td}>{i + 1}</td>
-                  <td className={td}><p className="font-semibold">{HOME_SECTION_LABEL[s.key]}</p>{hero && <p className="text-sm text-muted">Always first and always shown.</p>}</td>
-                  <td className={td}><Pill tone={s.isEnabled ? "good" : "plain"}>{s.isEnabled ? "Shown" : "Hidden"}</Pill></td>
-                  <td className={td}>{diff ? "Changed" : <span className="text-muted">Same as live</span>}</td>
-                  <td className={`${td} whitespace-nowrap`}>
+                <tr key={s.key} className="max-md:grid max-md:grid-cols-[1.5rem_auto_1fr] max-md:items-center max-md:gap-x-3 max-md:gap-y-3 max-md:p-4">
+                  <td className={`${td} max-md:!self-start max-md:!p-0`}>{i + 1}</td>
+                  <td className={`${td} max-md:col-span-2 max-md:!p-0`}><p className="font-semibold">{HOME_SECTION_LABEL[s.key]}</p>{hero && <p className="text-sm text-muted">Always first and always shown.</p>}</td>
+                  <td className={`${td} max-md:col-start-2 max-md:!p-0`}><Pill tone={s.isEnabled ? "good" : "plain"}>{s.isEnabled ? "Shown" : "Hidden"}</Pill></td>
+                  <td className={`${td} max-md:!p-0 max-md:text-sm`}>{diff ? "Changed" : <span className="text-muted">Same as live</span>}</td>
+                  <td className={`${td} max-md:col-span-3 max-md:!p-0 md:whitespace-nowrap`}>
                     <div className="flex flex-wrap gap-2">
                       <Link href={`/admin/homepage/${s.key}`} className={adminButtonQuiet}>Edit<span className="sr-only"> {HOME_SECTION_LABEL[s.key]}</span></Link>
                       {!hero && (

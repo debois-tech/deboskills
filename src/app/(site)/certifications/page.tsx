@@ -14,7 +14,7 @@ export default async function CertificationsPage() {
   const items = certs.sort((a, b) => Number(b.isFeatured) - Number(a.isFeatured)).map(certItem);
   return (
     <>
-      <PageHero title={CERTIFICATIONS_PAGE.title} lead={CERTIFICATIONS_PAGE.lead}>{items.length > 0 && <SearchTiles items={items} />}</PageHero>
+      <PageHero compact title={CERTIFICATIONS_PAGE.title} lead={CERTIFICATIONS_PAGE.lead}>{items.length > 0 && <SearchTiles items={items} />}</PageHero>
       {rhythm([
         {
           key: "list",

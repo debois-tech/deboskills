@@ -1,15 +1,16 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useAdminForm } from "./useAdminForm";
 import { TagsField } from "./StudentFields";
 import type { Tag } from "@/lib/data/types";
 import { saveProgram } from "@/app/admin/(app)/actions";
 import { CERT_RELATIONSHIPS, CERT_RELATIONSHIP_LABEL, DELIVERY_MODES, LEVEL_LABEL, MODE_LABEL, PROGRAM_STATUSES, SKILL_LEVELS, type Program } from "@/lib/data/types";
 import { ImagePicker } from "./ImagePicker";
+import { LessonsEditor, type LessonRow } from "./LessonsEditor";
 import { RowsEditor } from "./RowsEditor";
 import { FormGroup as Group, adminButton, adminButtonQuiet, adminField, adminLabel } from "./ui";
 
-export type ProgramContent = { lessons: { id: string; title: string; video_url: string }[]; booklet: string; links: { title: string; url: string }[] };
+export type ProgramContent = { lessons: LessonRow[]; booklet: string; links: { title: string; url: string }[] };
 const STEPS = ["Basics", "Lessons and materials", "Price", "Tags and publish"];
 /** Which step shows the field behind a server-side error. Anything not listed is on Basics. */
 const ERROR_STEP: Record<string, number> = { modules: 1, lessons: 1, links: 1, feeAmount: 2, discountedFeeAmount: 2, registrationDeadline: 2, faqs: 3, image: 3 };
@@ -26,11 +27,20 @@ type Props = {
   certifications: { id: string; slug: string; name: string; provider: string }[];
 };
 
-/** Create or edit a program. Everything saves together; modules, FAQs and certification links are replaced atomically on the server. Batches have their own screen. */
-export function ProgramForm({ program, media, categories, certifications, tags, content }: Props) {
+/**
+ * Create or edit a program. Everything saves together; modules, FAQs and certification links are replaced atomically on the server. Batches have their own screen.
+ * The form remounts when `formKey` changes (after a save, to show what was stored); the step is remembered out here so the admin stays where they were.
+ */
+export function ProgramForm({ formKey, initialStep = 0, ...props }: Props & { formKey?: string; initialStep?: number }) {
+  const [step, setStep] = useState(initialStep);
+  return <Form key={formKey} {...props} initialStep={step} onStep={setStep} />;
+}
+
+function Form({ program, media, categories, certifications, tags, content, initialStep, onStep }: Props & { initialStep: number; onStep: (step: number) => void }) {
   const { state, pending, onSubmit, ref } = useAdminForm(saveProgram);
   const e = state?.errors ?? {};
-  const [step, setStep] = useState(0);
+  const [step, setStep] = useState(initialStep);
+  useEffect(() => onStep(step), [step, onStep]);
   const [paid, setPaid] = useState(program?.isPaid ?? false);
   // A failed save opens the step that holds the first problem.
   const [seen, setSeen] = useState(state);
@@ -39,28 +49,22 @@ export function ProgramForm({ program, media, categories, certifications, tags, 
     const first = Object.keys(state?.errors ?? {})[0];
     if (first) setStep(ERROR_STEP[first] ?? 0);
   }
-  const go = (to: number) => {
-    // Leaving Basics checks its required fields first: once that step is hidden the browser cannot point at them.
-    const bad = step === 0 && to > 0 ? [...(ref.current?.querySelectorAll<HTMLInputElement>("[data-step='0'] [required]") ?? [])].find((el) => !el.checkValidity()) : null;
-    if (bad) return void bad.reportValidity();
-    setStep(to);
-  };
   const f = (k: string) => ({ "aria-invalid": e[k] ? true : undefined, "aria-describedby": e[k] ? `${k}-err` : undefined } as const);
   const err = (k: string) => e[k] ? <p id={`${k}-err`} className="mt-1 text-sm font-medium text-error">{e[k]}</p> : null;
   const p = program;
   const linked = new Map((p?.certifications ?? []).map((c) => [c.slug, c.relationship]));
 
   return (
-    <form ref={ref} onSubmit={onSubmit} className="max-w-4xl space-y-10">
+    <form ref={ref} onSubmit={onSubmit} noValidate className="max-w-4xl space-y-10">
       {state?.error && <p role="alert" className="rounded-[var(--radius)] border-2 border-error bg-[var(--error-bg)] p-4 font-medium text-error">{state.error}</p>}
       <input type="hidden" name="id" value={p?.id ?? ""} />
       <ol aria-label="Steps" className="flex flex-wrap gap-2">
         {STEPS.map((s, i) => (
-          <li key={s}><button type="button" onClick={() => go(i)} aria-current={i === step ? "step" : undefined} className="inline-flex min-h-11 items-center rounded-full border border-line-strong px-4 text-sm font-semibold text-muted aria-[current=step]:border-transparent aria-[current=step]:bg-glow aria-[current=step]:text-forest">{i + 1}. {s}</button></li>
+          <li key={s}><button type="button" onClick={() => setStep(i)} aria-current={i === step ? "step" : undefined} className="inline-flex min-h-11 items-center rounded-full border border-line-strong px-4 text-sm font-semibold text-muted aria-[current=step]:border-transparent aria-[current=step]:bg-glow aria-[current=step]:text-forest">{i + 1}. {s}</button></li>
         ))}
       </ol>
 
-      <div data-step="0" hidden={step !== 0} className="space-y-10">
+      <div hidden={step !== 0} className="space-y-10">
       <Group title="Basics">
         <div className="grid gap-5 sm:grid-cols-2">
           <div className="sm:col-span-2">
@@ -119,10 +123,8 @@ export function ProgramForm({ program, media, categories, certifications, tags, 
       </div>
 
       <div hidden={step !== 1} className="space-y-10">
-      <Group title="Recorded lessons" hint="Only enrolled students can watch these. Paste the link of an unlisted YouTube video. Lesson titles are shown on the public page.">
-        <RowsEditor name="lessons" itemLabel="Lesson" error={e.lessons}
-          initial={(content?.lessons ?? []).map((l) => ({ id: l.id, title: l.title, video_url: l.video_url }))}
-          fields={[{ key: "id", label: "", kind: "hidden" }, { key: "title", label: "Lesson title", kind: "text" }, { key: "video_url", label: "YouTube link", kind: "text" }]} />
+      <Group title="Recorded lessons" hint="Upload each video to YouTube as Unlisted, then paste its link. Only enrolled students see these lessons here (plus any you mark as a free preview), but anyone who has an unlisted link can watch that video. Lesson titles are shown on the public page.">
+        <LessonsEditor initial={content?.lessons ?? []} error={e.lessons} />
       </Group>
 
       <Group title="Booklet" hint="Reading material for enrolled students. Plain text, blank line between paragraphs.">
@@ -149,7 +151,7 @@ export function ProgramForm({ program, media, categories, certifications, tags, 
       </div>
 
       <div hidden={step !== 2} className="space-y-10">
-      <Group title="Price" hint="Whole rupees. Leave the fee empty and the page says Price on request. Batches can override the fee on their own screen.">
+      <Group title="Price" hint="Untick for a free program. Tick and leave the fee empty to show Price on request. Whole rupees. Batches can override the fee on their own screen.">
         <label className="flex min-h-11 items-center gap-3 font-semibold"><input type="checkbox" name="isPaid" checked={paid} onChange={(ev) => setPaid(ev.target.checked)} className="size-5 accent-[var(--brand)]" />This has a cost</label>
         <div hidden={!paid} className="grid gap-5 sm:grid-cols-2">
           <div><label htmlFor="feeAmount" className={adminLabel}>Fee (₹)</label><input id="feeAmount" name="feeAmount" inputMode="numeric" defaultValue={p?.feeAmount ?? ""} maxLength={12} className={adminField} {...f("feeAmount")} />{err("feeAmount")}</div>
@@ -226,8 +228,8 @@ export function ProgramForm({ program, media, categories, certifications, tags, 
       </div>
 
       <div className="sticky bottom-0 -mx-5 flex flex-wrap gap-3 border-t border-line bg-paper/95 px-5 py-4 sm:-mx-8 sm:px-8">
-        {step > 0 && <button type="button" onClick={() => go(step - 1)} className={adminButtonQuiet}>Back</button>}
-        {step < STEPS.length - 1 && <button key="next" type="button" onClick={() => go(step + 1)} className={p ? adminButtonQuiet : adminButton}>Next</button>}
+        {step > 0 && <button type="button" onClick={() => setStep(step - 1)} className={adminButtonQuiet}>Back</button>}
+        {step < STEPS.length - 1 && <button key="next" type="button" onClick={() => setStep(step + 1)} className={p ? adminButtonQuiet : adminButton}>Next</button>}
         {(p || step === STEPS.length - 1) && <button key="save" type="submit" disabled={pending} className={adminButton}>{pending ? "Saving…" : p ? "Save changes" : "Create program"}</button>}
       </div>
     </form>

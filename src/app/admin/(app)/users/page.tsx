@@ -23,26 +23,27 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
         <button type="submit" className={adminButtonQuiet}>Search</button>
       </form>
       <TableWrap label="Users">
-        <table className="w-full min-w-[720px] text-[15px]">
-          <thead><tr><th className={th}>Person</th><th className={th}>Role</th><th className={th}>Access</th><th className={th}><span className="sr-only">Save</span></th></tr></thead>
-          <tbody className="divide-y divide-line">
+        <table className="w-full text-[15px] max-md:block md:min-w-[720px]">
+          <thead className="max-md:hidden"><tr><th className={th}>Person</th><th className={th}>Role</th><th className={th}>Access</th><th className={th}><span className="sr-only">Save</span></th></tr></thead>
+          <tbody className="divide-y divide-line max-md:block">
             {people.map((p) => {
               const fid = `m-${p.id}`;
               return (
-                <tr key={p.id}>
-                  <td className={td}><p className="font-semibold">{p.full_name || "No name set"}</p><p className="text-sm text-muted">{p.email}</p></td>
-                  <td className={td}>
-                    <label htmlFor={`${fid}-role`} className="sr-only">Role for {p.email}</label>
-                    <select id={`${fid}-role`} name="role" form={fid} defaultValue={p.role} className={`${adminField} !mt-0 max-w-[14rem]`}>
+                <tr key={p.id} className="max-md:flex max-md:flex-col max-md:gap-3 max-md:p-4">
+                  <td className={`${td} max-md:!p-0`}><p className="font-semibold">{p.full_name || "No name set"}{p.id === admin.userId && <span className="font-normal text-muted"> (you)</span>}</p><p className="break-all text-sm text-muted">{p.email}</p></td>
+                  <td className={`${td} max-md:!p-0`}>
+                    <label htmlFor={`${fid}-role`} className="mb-1 block text-sm font-semibold md:sr-only">Role<span className="sr-only"> for {p.email}</span></label>
+                    {/* Keyed: React resets the form after the action, and a select resets to the default it mounted with. */}
+                    <select key={p.role} id={`${fid}-role`} name="role" form={fid} defaultValue={p.role} className={`${adminField} !mt-0 md:max-w-[14rem]`}>
                       {ROLES.map((r) => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}
                     </select>
                   </td>
-                  <td className={td}>
+                  <td className={`${td} max-md:!p-0`}>
                     <label className="flex min-h-11 items-center gap-3 font-semibold"><input type="checkbox" name="isActive" form={fid} defaultChecked={p.is_active} className="size-5 accent-[var(--brand)]" />Active<span className="sr-only"> for {p.email}</span></label>
                     {!p.is_active && <Pill>Cannot sign in</Pill>}
                   </td>
-                  <td className={td}>
-                    <form id={fid} action={updateMember}><input type="hidden" name="id" value={p.id} /><button type="submit" className={adminButtonQuiet}>Save<span className="sr-only"> {p.email}</span>{p.id === admin.userId ? " (you)" : ""}</button></form>
+                  <td className={`${td} max-md:!p-0`}>
+                    <form id={fid} action={updateMember}><input type="hidden" name="id" value={p.id} /><button type="submit" className={`${adminButtonQuiet} max-md:w-full`}>Save<span className="sr-only"> {p.email}</span></button></form>
                   </td>
                 </tr>
               );

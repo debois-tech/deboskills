@@ -19,7 +19,7 @@ export function CostFields({ paid: initial = false, price, error }: { paid?: boo
 }
 
 export function TagsField({ tags, selected }: { tags: Tag[]; selected: string[] }) {
-  if (!tags.length) return <p className="text-muted">No tags yet. Add them under Tags first.</p>;
+  if (!tags.length) return <p className="text-muted">No tags yet. <a href="/admin/tags" target="_blank" rel="noopener" className="font-semibold text-ink underline underline-offset-4">Add them under Tags<span className="sr-only"> (opens in a new tab)</span></a> first.</p>;
   return (
     <fieldset>
       <legend className="sr-only">Tags</legend>

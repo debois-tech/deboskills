@@ -20,7 +20,7 @@ export function PayPanel({ price, name, email, back, preview }: { price: string;
 
   if (state !== "idle") {
     const copy = {
-      soon: ["Online payments open soon", "We have not charged you. Talk to us and we will help you enroll today."],
+      soon: ["Online payments open soon", "You have not been charged, and your cart is saved. Talk to us and we will help you enroll today."],
       success: ["You are in", "Your payment went through. Everything is waiting in My learning."],
       failure: ["Payment did not go through", "You have not been enrolled. Try again, or talk to us if it keeps failing."],
     }[state];
@@ -30,7 +30,7 @@ export function PayPanel({ price, name, email, back, preview }: { price: string;
         <p className="mt-3 text-lg text-muted">{copy[1]}</p>
         <div className="mt-8 flex flex-wrap gap-3">
           {state === "success" ? <Link href="/account" className={buttonClass()}>Start learning</Link>
-            : <>{state === "failure" && <button type="button" className={buttonClass()} onClick={() => setState("idle")}>Try again</button>}{talk}</>}
+            : <>{state === "failure" && <button type="button" className={buttonClass()} onClick={() => setState("idle")}>Try again</button>}{talk}<Link href={back} className={buttonClass("secondary")}>Back to cart</Link></>}
         </div>
       </div>
     );

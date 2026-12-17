@@ -23,7 +23,7 @@ export async function proxy(request: NextRequest) {
   });
   const { data: { user } } = await supabase.auth.getUser();
 
-  if (!user) return NextResponse.redirect(new URL("/login", request.url));
+  if (!user) return NextResponse.redirect(new URL(request.nextUrl.pathname.startsWith("/checkout") ? "/login?next=%2Fcart" : "/login", request.url));
   return response;
 }
 

@@ -321,6 +321,26 @@ model Enrollment {
   @@map("enrollments")
 }
 
+/// Discount codes for the cart. Exactly one of percentOff and amountOff is set. Only admins can read this table; shoppers go through cart_quote().
+model Coupon {
+  id         String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// stored upper case
+  code       String    @unique
+  percentOff Int?      @map("percent_off")
+  /// Whole rupees.
+  amountOff  Int?      @map("amount_off")
+  /// Last day the code works, India time.
+  expiresOn  DateTime? @map("expires_on") @db.Date
+  maxUses    Int?      @map("max_uses")
+  uses       Int       @default(0)
+  /// Accounts that have redeemed it: a code works once per person.
+  usedBy     String[]  @default([]) @map("used_by") @db.Uuid
+  isActive   Boolean   @default(true) @map("is_active")
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@map("coupons")
+}
+
 model ProgramModule {
   id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   programId   String   @map("program_id") @db.Uuid

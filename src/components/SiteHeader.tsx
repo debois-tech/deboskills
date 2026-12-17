@@ -5,21 +5,31 @@ import { useEffect, useId, useRef, useState } from "react";
 import { track } from "@/lib/analytics";
 import { Logo } from "./Logo";
 import { useMe } from "./bento/useMe";
+import { useCart } from "@/lib/cart/store";
 import type { Me } from "@/lib/student/me";
 import { NOTICE_LABEL } from "@/lib/student/notices";
 import type { NavLink } from "@/lib/site-settings";
 import { buttonClass } from "./ui";
 
-/** The bell: events the person holds a ticket for, soonest first. A native <details>, so it works with the keyboard as it is. */
+/** The bell: events the person holds a ticket for, soonest first. A native popover: outside click and Escape close it. */
 function Bell({ notices }: { notices: Extract<Me, { signedIn: true }>["notices"] }) {
+  const id = useId();
+  const btn = useRef<HTMLButtonElement>(null);
+  // A popover opens in the top layer, so it is placed under the bell by hand, kept inside the screen on a phone.
+  const place = (e: React.ToggleEvent<HTMLDivElement>) => {
+    if (e.newState !== "open" || !btn.current) return;
+    const r = btn.current.getBoundingClientRect(), vw = document.documentElement.clientWidth;
+    e.currentTarget.style.top = `${r.bottom + 8}px`;
+    e.currentTarget.style.right = `${Math.min(vw - r.right, vw - Math.min(288, vw - 24) - 12)}px`;
+  };
   return (
-    <details className="group relative">
-      <summary className="glass-link inline-flex size-11 cursor-pointer list-none items-center justify-center rounded-full [&::-webkit-details-marker]:hidden">
+    <>
+      <button ref={btn} type="button" popoverTarget={id} className="glass-link relative inline-flex size-11 items-center justify-center rounded-full">
         <span className="sr-only">Notifications{notices.length ? `, ${notices.length} new` : ""}</span>
         <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 0 1-3.4 0" /></svg>
         {notices.length > 0 && <span aria-hidden className="absolute right-2.5 top-2.5 size-2.5 rounded-full bg-[var(--g-accent)]" />}
-      </summary>
-      <div className="absolute right-0 top-[3.25rem] w-72 rounded-[var(--radius-lg)] border border-[#262626] bg-[#141414] p-2 text-[#fafafa] shadow-xl">
+      </button>
+      <div id={id} popover="auto" onBeforeToggle={place} aria-label="Notifications" className="pointer-events-auto fixed inset-auto m-0 w-[min(18rem,calc(100vw-1.5rem))] rounded-[var(--radius-lg)] border border-[#262626] bg-[#141414] p-2 text-[#fafafa] shadow-xl on-dark">
         {notices.length === 0
           ? <p className="p-3 text-sm text-[#a3a3a3]">Nothing yet. Events you attend show up here.</p>
           : <ul>{notices.map((n) => (
@@ -31,7 +41,18 @@ function Bell({ notices }: { notices: Extract<Me, { signedIn: true }>["notices"]
               </li>
             ))}</ul>}
       </div>
-    </details>
+    </>
+  );
+}
+
+function CartLink() {
+  const n = useCart().length;
+  return (
+    <Link href="/cart" className="glass-link relative inline-flex size-11 items-center justify-center rounded-full">
+      <span className="sr-only">{n ? `Cart, ${n} ${n === 1 ? "item" : "items"}` : "Cart"}</span>
+      <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M2.5 3.5h2.6l2.3 10.6a1.5 1.5 0 0 0 1.5 1.2h8.4a1.5 1.5 0 0 0 1.5-1.2L20.5 7H6" /><circle cx="9.5" cy="19.5" r="1.4" /><circle cx="17" cy="19.5" r="1.4" /></svg>
+      {n > 0 && <span aria-hidden className="absolute right-0.5 top-0.5 inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-[#4aae5e] px-1 text-[11px] font-bold leading-none tabular-nums text-black">{n}</span>}
+    </Link>
   );
 }
 
@@ -105,8 +126,9 @@ export function SiteHeader({ items, cta, logoSrc = "" }: { items: NavLink[]; cta
           {items.map((n) => link(n))}
         </nav>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-0.5 sm:gap-2">
           {me?.signedIn && <Bell key={pathname} notices={me.notices} />}
+          <CartLink />
           <Link href={account.href} className="glass-link hidden whitespace-nowrap rounded-full px-3.5 py-2 text-[13.5px] font-semibold lg:inline-flex">{account.label}</Link>
           <span className={me?.signedIn ? "hidden" : "hidden sm:block"}>
             <Link href={cta.href} onClick={() => track("click_apply_now", { cta_id: "header", destination: cta.href })}
@@ -126,6 +148,8 @@ export function SiteHeader({ items, cta, logoSrc = "" }: { items: NavLink[]; cta
           </button>
         </div>
       </div>
+      {/* Takes the tap that closes the menu, so the page underneath does not get it. */}
+      {open && <div aria-hidden onClick={() => setOpen(false)} className="pointer-events-auto fixed inset-0 -z-10 lg:hidden" />}
       <div id={panelId} hidden={!open} className="glass-panel pointer-events-auto absolute inset-x-3 top-[4.25rem] rounded-3xl p-3 sm:inset-x-5 lg:hidden">
         <nav aria-label="Mobile primary" className="flex flex-col">
           {items.map((n) => link(n, true))}

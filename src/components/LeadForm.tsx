@@ -161,13 +161,15 @@ export function LeadForm({ programs, certifications = [], initialIntent = "enqui
             <input id="f-education" className={field} value={v.education} onChange={set("education")} maxLength={LIMITS.education + 20} placeholder="For example, BTech final year" {...a11y("education")} />{err("education")}
           </div>
         )}
-        <div className="sm:col-span-2">
-          <label htmlFor="f-program" className={lbl}>Program you are interested in</label>
-          <select id="f-program" className={field} value={v.program} onChange={set("program")} {...a11y("program")}>
-            <option value="">No preference yet</option>
-            {programs.map((p) => <option key={p.slug} value={p.slug}>{p.title}</option>)}
-          </select>{err("program")}
-        </div>
+        {programs.length > 0 && (
+          <div className="sm:col-span-2">
+            <label htmlFor="f-program" className={lbl}>Program you are interested in</label>
+            <select id="f-program" className={field} value={v.program} onChange={set("program")} {...a11y("program")}>
+              <option value="">No preference yet</option>
+              {programs.map((p) => <option key={p.slug} value={p.slug}>{p.title}</option>)}
+            </select>{err("program")}
+          </div>
+        )}
         {v.intent === "learner" && programBatches.length > 0 && (
           <div className="sm:col-span-2">
             <label htmlFor="f-batch" className={lbl}>Preferred batch</label>

@@ -51,6 +51,36 @@ describe("parseProgramForm", () => {
   });
 });
 
+describe("parseProgramForm lessons", () => {
+  const id = "3f2b8c1e-5a4d-4e6f-9b0a-1c2d3e4f5a6b", id2 = "7a1c9d2e-6b5f-4a3e-8c1d-2e3f4a5b6c7d";
+  it("trims and caps the section and reads the preview tick", () => {
+    const { value, errors } = parseProgramForm(form({ title: "X", "lessons[0][title]": "Intro", "lessons[0][video_url]": " https://youtu.be/dQw4w9WgXcQ ", "lessons[0][section]": `  ${"s".repeat(130)}`, "lessons[0][preview]": "on", "lessons[1][title]": "Later" }));
+    expect(errors).toEqual({});
+    expect(value.content.lessons[0]).toMatchObject({ video_url: "https://youtu.be/dQw4w9WgXcQ", section: "s".repeat(120), preview: true });
+    expect(value.content.lessons[1]).toMatchObject({ video_url: "", section: "", preview: false });
+  });
+  it("lets an unchanged stored link through, but not a changed or unsafe one", () => {
+    const save = (video_url: string, saved: string) => parseProgramForm(form({ title: "X", "lessons[0][title]": "Old", "lessons[0][video_url]": video_url, "lessons[0][saved]": saved })).errors.lessons;
+    expect(save("https://vimeo.com/12345", "https://vimeo.com/12345")).toBeUndefined();
+    expect(save("https://vimeo.com/999", "https://vimeo.com/12345")).toMatch(/Lesson 1/);
+    expect(save("javascript:alert(1)", "javascript:alert(1)")).toMatch(/Lesson 1/);
+  });
+  it("keeps lesson ids through a reorder", () => {
+    const { value } = parseProgramForm(form({ title: "X", "lessons[0][id]": id2, "lessons[0][title]": "B", "lessons[1][id]": id, "lessons[1][title]": "A" }));
+    expect(value.content.lessons.map((l) => l.id)).toEqual([id2, id]);
+  });
+  it("drops a blank row even when it inherited a section", () => {
+    expect(parseProgramForm(form({ title: "X", "lessons[0][section]": "Week 1" })).value.content.lessons).toEqual([]);
+  });
+  it.each(["https://drive.google.com/file/d/abc/view", "https://vimeo.com/12345", "https://youtu.be/short", "javascript:alert(1)", "not a link"])("rejects %s and names the lesson", (url) => {
+    const { errors } = parseProgramForm(form({ title: "X", "lessons[0][title]": "Intro", "lessons[1][title]": "Setup", "lessons[1][video_url]": url }));
+    expect(errors.lessons).toMatch(/^Lesson 2 \(Setup\): /);
+  });
+  it("asks for a title when only a link was pasted", () => {
+    expect(parseProgramForm(form({ title: "X", "lessons[0][video_url]": "https://youtu.be/dQw4w9WgXcQ" })).errors.lessons).toBe("Lesson 1: Give this lesson a title.");
+  });
+});
+
 describe("sniffImage", () => {
   const png = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
   it("recognises real images by their bytes", () => expect(sniffImage(png)?.type).toBe("image/png"));

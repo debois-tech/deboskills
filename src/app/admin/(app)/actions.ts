@@ -82,7 +82,7 @@ export async function updateLead(fd: FormData) {
   const canAssign = can(admin, "leadsAssign");
   const { error } = await (await serverClient()).from("leads").update(canAssign ? { status, assigned_to: assignee || null } : { status }).eq("id", id);
   if (!error) await logActivity(admin, canAssign ? "lead.update" : "lead.status", "lead", id, canAssign && assignee ? `${status}, assigned` : status);
-  redirect(`/admin/leads/${id}?${error ? `error=${encodeURIComponent("The lead could not be updated.")}` : "saved=1"}`);
+  redirect(`/admin/leads/${id}?${error ? `error=${encodeURIComponent("The enquiry could not be updated.")}` : "saved=1"}`);
 }
 
 export async function addNote(fd: FormData) {

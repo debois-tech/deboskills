@@ -20,7 +20,7 @@ export default async function ProgramsPage({ searchParams }: { searchParams: Pro
 
   return (
     <>
-      <PageHero title={PROGRAMS_PAGE.title} lead={PROGRAMS_PAGE.lead}>{items.length > 0 && <SearchTiles items={items} />}</PageHero>
+      <PageHero compact title={PROGRAMS_PAGE.title} lead={PROGRAMS_PAGE.lead}>{items.length > 0 && <SearchTiles items={items} />}</PageHero>
       {rhythm([
         {
           key: "list",

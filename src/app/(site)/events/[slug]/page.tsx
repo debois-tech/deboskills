@@ -39,7 +39,7 @@ export default async function EventPage({ params }: Params) {
       <div className="pb-6"><Breadcrumb items={[{ label: "Home", href: "/" }, { label: "Events", href: "/events" }, { label: e.title }]} /></div>
       <section className="light-surface py-8 sm:py-14" aria-labelledby="event-title">
         <div className="container-x grid items-start gap-4 lg:grid-cols-[1.5fr_1fr]">
-          <div className="grid gap-4">
+          <div className="grid gap-4 max-lg:order-last">
             <Cover path={e.bannerPath} priority className="h-52 rounded-[var(--radius-lg)] sm:h-80" />
             <div className={card}>
               <ul className="flex flex-wrap gap-2">

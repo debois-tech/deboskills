@@ -1,17 +1,18 @@
-import { AdminTitle, Notice, Pill, TableWrap, adminButton, adminField, adminLabel, dateTime, td, th } from "@/components/admin/ui";
+import { GrantAccessForm } from "@/components/admin/GrantAccessForm";
+import { AdminTitle, Notice, Pill, TableWrap, dateTime, td, th } from "@/components/admin/ui";
 import { ADMIN, requireRole } from "@/lib/admin/auth";
 import { formatInr } from "@/lib/format";
 import { serverClient } from "@/lib/supabase/server";
-import { grantAccess, revokeAccess } from "../student-actions";
+import { revokeAccess } from "../student-actions";
 
 export const metadata = { title: "Payments" };
 
 type Row = { id: string; amount: number; source: string; created_at: string; profiles: { full_name: string; email: string } | null; programs: { title: string } | null; certifications: { name: string } | null };
 const SOURCE: Record<string, string> = { free: "Free", admin: "Given by admin", razorpay: "Razorpay" };
 
-export default async function PaymentsPage({ searchParams }: { searchParams: Promise<{ saved?: string; error?: string }> }) {
+export default async function PaymentsPage({ searchParams }: { searchParams: Promise<{ saved?: string; error?: string; email?: string }> }) {
   await requireRole(ADMIN);
-  const { saved, error } = await searchParams;
+  const { saved, error, email } = await searchParams;
   const sb = await serverClient();
   const [list, programs, certs, events] = await Promise.all([
     sb.from("enrollments").select("id, amount, source, created_at, profiles(full_name, email), programs(title), certifications(name)").order("created_at", { ascending: false }).limit(500),
@@ -26,19 +27,7 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Pro
       <AdminTitle title="Payments and access" lead="Every enrollment, newest first. Event tickets you give here are emailed to the student and listed under that event's registrations." />
       {saved && <Notice kind="ok">Saved.</Notice>}
       {error && <Notice kind="error">{error}</Notice>}
-      <form action={grantAccess} className="grid max-w-4xl items-end gap-3 rounded-[var(--radius-lg)] border border-line bg-wash p-5 md:grid-cols-[1.2fr_1.2fr_0.7fr_auto]">
-        <label className={adminLabel}>Student email<input name="email" type="email" required className={`${adminField} font-normal`} /></label>
-        <label className={adminLabel}>Give access to
-          <select name="target" required defaultValue="" className={`${adminField} font-normal`}>
-            <option value="" disabled>Choose</option>
-            <optgroup label="Programs">{(programs.data ?? []).map((p) => <option key={p.id} value={`program:${p.id}`}>{p.title}</option>)}</optgroup>
-            <optgroup label="Certifications">{(certs.data ?? []).map((c) => <option key={c.id} value={`certification:${c.id}`}>{c.name}</option>)}</optgroup>
-            <optgroup label="Event tickets">{(events.data ?? []).map((e) => <option key={e.id} value={`event:${e.id}`}>{e.title}</option>)}</optgroup>
-          </select>
-        </label>
-        <label className={adminLabel}>Amount paid (₹)<input name="amount" inputMode="numeric" className={`${adminField} font-normal`} /></label>
-        <button type="submit" className={adminButton}>Give access</button>
-      </form>
+      <GrantAccessForm key={saved} email={email} programs={programs.data ?? []} certs={certs.data ?? []} events={events.data ?? []} />
       {rows.length === 0 ? <p className="mt-8 text-muted">No enrollments yet.</p> : (
         <div className="mt-8 pb-10"><TableWrap label="Enrollments">
           <table className="w-full min-w-[860px] text-[15px]">

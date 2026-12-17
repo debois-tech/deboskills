@@ -864,6 +864,99 @@ const { randomUUID } = await import("node:crypto");
   await as("authenticated", co);
   ok((await db.query("select attend_event($1) r", [paidEv])).rows[0].r.ticket_code === g1.ticket_code, "the student then holds that paid ticket");
 
+  // cart, coupons, preview lessons
+  {
+    await db.exec("reset role");
+    const id1 = async (q) => (await one(q)).id;
+    const cFree = await id1(`insert into programs (slug, title, status, is_paid) values ('cart-free', 'Cart free', 'published', false) returning id`);
+    const cPaid = await id1(`insert into programs (slug, title, status, is_paid, fee_amount, discounted_fee_amount) values ('cart-paid', 'Cart paid', 'published', true, 1000, 800) returning id`);
+    const cAsk = await id1(`insert into programs (slug, title, status, is_paid) values ('cart-ask', 'Cart ask', 'published', true) returning id`);
+    const cDraft = await id1(`insert into programs (slug, title, is_paid) values ('cart-draft', 'Cart draft', false) returning id`);
+    const cEv = await id1(`insert into events (slug, title, status, phase, is_paid, price, capacity, starts_at) values ('cart-event', 'Cart event', 'published', 'registration_open', true, 200, 5, '2099-01-01') returning id`);
+    const items = (...xs) => JSON.stringify(xs.map(([kind, id]) => ({ kind, id })));
+    const quote = async (i, code = "") => (await db.query("select cart_quote($1::jsonb, $2) q", [i, code])).rows[0].q;
+    const mixed = items(["program", cFree], ["program", cPaid], ["program", cPaid], ["event", cEv], ["program", cAsk], ["program", cDraft]);
+
+    await as("anon");
+    let q = await quote(mixed);
+    ok(q.lines.length === 5 && q.subtotal === 1000 && q.total === 1000, "a visitor can price a cart: duplicates count once, and only buyable lines are added up");
+    ok(q.lines.map((l) => l.status).sort().join() === "ok,ok,ok,on_request,unavailable", "a paid item with no price is on request, a draft is unavailable");
+    ok(q.lines.find((l) => l.id === cDraft).title === "", "a draft's title is not revealed through the cart");
+    ok((await quote(mixed, "WELCOME")).coupon_error === "login", "a coupon needs a signed-in account");
+    await rejects(() => db.query("select * from coupons"), "visitors cannot read coupons");
+    await rejects(() => db.query("select cart_checkout_free($1::jsonb)", [items(["program", cFree])]), "visitors cannot check out");
+
+    await as("authenticated", admin);
+    await db.exec(`insert into coupons (code, percent_off, max_uses) values ('FULLFREE', 100, 1), ('TENOFF', 10, null)`);
+    await db.exec(`insert into coupons (code, amount_off) values ('FLAT5000', 5000)`);
+    await db.exec(`insert into coupons (code, percent_off, expires_on) values ('OLD', 50, '2000-01-01')`);
+    await rejects(() => db.query(`insert into coupons (code, percent_off, amount_off) values ('BOTH', 10, 10)`), "a coupon is a percentage or an amount, not both", "23514");
+
+    await as("authenticated", co);
+    ok((await sees("select * from coupons")) === 0, "a student cannot list coupons");
+    await rejects(() => db.query(`insert into coupons (code, percent_off) values ('MINE', 100)`), "a student cannot create coupons");
+    q = await quote(mixed, " tenoff ");
+    ok(q.coupon === "TENOFF" && q.discount === 100 && q.total === 900, "a percentage code is taken off the subtotal, in any letter case");
+    ok((await quote(mixed, "FLAT5000")).total === 0, "a flat code never takes the total below zero");
+    ok((await quote(mixed, "OLD")).coupon_error === "invalid", "an expired code is refused");
+    await rejects(() => db.query("select cart_checkout_free($1::jsonb, '')", [mixed]), "a cart with money to pay is not given away", /payment/);
+    await rejects(() => db.query("select cart_checkout_free($1::jsonb, 'TENOFF')", [mixed]), "a partial discount does not give the cart away", /payment/);
+    await rejects(() => db.query("select cart_checkout_free($1::jsonb, 'NOPE')", [mixed]), "a wrong code gives nothing", /coupon/);
+    ok((await sees(`select * from enrollments where program_id in ('${cFree}', '${cPaid}')`)) === 0, "a refused checkout grants nothing at all");
+
+    let done = (await db.query("select cart_checkout_free($1::jsonb, '') r", [items(["program", cFree])])).rows[0].r;
+    ok(done.granted === 1 && done.tickets.length === 0, "a cart that costs nothing is granted at once");
+    ok((await quote(items(["program", cFree]))).lines[0].status === "owned", "what they already have shows as owned");
+    await rejects(() => db.query("select cart_checkout_free($1::jsonb, '')", [items(["program", cFree])]), "checking out only owned items does nothing", /empty/);
+    done = (await db.query("select cart_checkout_free($1::jsonb, 'FULLFREE') r", [mixed])).rows[0].r;
+    ok(done.granted === 2 && done.tickets.length === 1, "a 100% code unlocks the paid program and issues the paid event's ticket, and skips the rest");
+    ok((await sees(`select * from enrollments where program_id = '${cAsk}'`)) === 0, "a price-on-request item is never granted by a coupon");
+    await as("authenticated", co2);
+    ok((await quote(items(["program", cPaid]), "FULLFREE")).coupon_error === "invalid", "a code that has used up its uses stops working");
+
+    await db.exec("reset role");
+    ok((await one(`select uses from coupons where code = 'FULLFREE'`)).uses === 1, "a redeemed code counts one use");
+    {
+      const again = await id1(`insert into programs (slug, title, status, is_paid, fee_amount) values ('cart-again', 'Cart again', 'published', true, 300) returning id`);
+      await db.exec(`update coupons set max_uses = null where code = 'FULLFREE'`);
+      await as("authenticated", co);
+      ok((await quote(items(["program", again]), "FULLFREE")).coupon_error === "invalid", "the same student cannot use a code twice");
+      await as("authenticated", co2);
+      ok((await quote(items(["program", again]), "FULLFREE")).total === 0, "another student still can");
+      await db.exec("reset role");
+      const early = await id1(`insert into events (slug, title, status, phase, capacity, starts_at) values ('cart-early', 'Cart early', 'published', 'registration_open', 1, '2099-01-01') returning id`);
+      await db.query(`insert into event_registrations (event_id, event_title, name, email, phone) select $1, 'Cart early', 'Early', email, '' from profiles where id = $2`, [early, co2]);
+      await as("authenticated", co2);
+      ok((await quote(items(["event", early]))).lines[0].status === "ok", "a free seat booked before signing up can be claimed, even when the event is now full");
+      await db.query("select cart_checkout_free($1::jsonb, '')", [JSON.stringify([{ kind: "event", id: early.toUpperCase() }])]);
+      await db.exec("reset role");
+      const seats = (await db.query("select user_id from event_registrations where event_id = $1", [early])).rows;
+      ok(seats.length === 1 && seats[0].user_id === co2, "claiming it links the existing seat to the account instead of taking another");
+    }
+    await db.query("update events set capacity = 1 where id = $1", [cEv]);
+    await as("authenticated", co2);
+    ok((await quote(items(["event", cEv]))).lines[0].status === "full", "an event with no seats left shows as full");
+
+    await db.exec("reset role");
+    await db.query(`insert into program_content (program_id, lessons) values ($1, $2::jsonb), ($3, $2::jsonb)`, [cPaid, JSON.stringify([{ id: "a", title: "Open one", video_url: "https://youtu.be/abcdefghijk", preview: true }, { id: "b", title: "Locked one", video_url: "https://youtu.be/secretsecre" }]), cDraft]);
+    await as("anon");
+    let pv = (await db.query("select preview_lessons($1) r", [cPaid])).rows[0].r;
+    ok(pv.length === 1 && pv[0].title === "Open one" && !JSON.stringify(pv).includes("secret"), "visitors get only the lessons marked as free preview");
+    pv = (await db.query("select preview_lessons($1) r", [cDraft])).rows[0].r;
+    ok(pv.length === 0, "a draft program has no public preview");
+
+    // archived things stay with their owners
+    await db.exec("reset role");
+    const aCert = await id1(`insert into certifications (slug, name, status) values ('kept-cert', 'Kept cert', 'archived') returning id`);
+    await db.query("insert into enrollments (user_id, certification_id) values ($1, $2)", [co, aCert]);
+    await db.query("update events set status = 'archived' where id = $1", [cEv]);
+    await as("authenticated", co);
+    ok((await sees(`select * from certifications where id = '${aCert}'`)) === 1, "an owner still sees an archived certification");
+    ok((await sees(`select * from events where id = '${cEv}'`)) === 1, "a ticket holder still sees an archived event");
+    await as("authenticated", co2);
+    ok((await sees(`select * from certifications where id = '${aCert}'`)) === 0 && (await sees(`select * from events where id = '${cEv}'`)) === 0, "nobody else sees either of them");
+  }
+
   await as("authenticated", nobody);
   await rejects(() => db.query("select attend_event($1)", [freeEv]), "a deactivated account cannot attend", "42501");
   await rejects(() => db.query("select enroll_free($1)", [free]), "a deactivated account cannot enroll", "42501");

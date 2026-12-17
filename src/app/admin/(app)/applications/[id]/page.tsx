@@ -39,7 +39,7 @@ export default async function ApplicationPage({ params, searchParams }: { params
   return (
     <>
       <AdminTitle title={a.name} lead={`Application ${a.id}`} actions={<>
-        {a.lead_id && can(admin, "leads") && <Link href={`/admin/leads/${a.lead_id}`} className="text-sm font-semibold underline underline-offset-4">Open the lead</Link>}
+        {a.lead_id && can(admin, "leads") && <Link href={`/admin/leads/${a.lead_id}`} className="text-sm font-semibold underline underline-offset-4">Open the enquiry</Link>}
         <Link href="/admin/applications" className="text-sm font-semibold underline underline-offset-4">Back to applications</Link>
       </>} />
       {saved && <Notice kind="ok">Saved.</Notice>}
@@ -63,10 +63,10 @@ export default async function ApplicationPage({ params, searchParams }: { params
             <form action={updateApplication} className="mt-4 grid gap-4 sm:grid-cols-2">
               <input type="hidden" name="id" value={a.id} />
               <div><label htmlFor="status" className={adminLabel}>Status</label>
-                <select id="status" name="status" defaultValue={a.status} className={adminField}>{APPLICATION_STATUS_VALUES.map((s) => <option key={s} value={s}>{APPLICATION_STATUS_LABEL[s]}</option>)}</select></div>
+                <select key={a.status} id="status" name="status" defaultValue={a.status} className={adminField}>{APPLICATION_STATUS_VALUES.map((s) => <option key={s} value={s}>{APPLICATION_STATUS_LABEL[s]}</option>)}</select></div>
               {canAssign && (
                 <div><label htmlFor="assignedTo" className={adminLabel}>Counsellor</label>
-                  <select id="assignedTo" name="assignedTo" defaultValue={a.assigned_to ?? ""} className={adminField}>
+                  <select key={a.assigned_to ?? ""} id="assignedTo" name="assignedTo" defaultValue={a.assigned_to ?? ""} className={adminField}>
                     <option value="">Unassigned</option>
                     {a.assigned_to && !(team.data ?? []).some((p) => p.id === a.assigned_to) && <option value={a.assigned_to}>Current owner (no longer an admin)</option>}{(team.data ?? []).map((p) => <option key={p.id} value={p.id}>{p.full_name || p.email} ({ROLE_LABEL[p.role as keyof typeof ROLE_LABEL]})</option>)}
                   </select></div>

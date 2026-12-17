@@ -216,11 +216,25 @@ test("program page shows the price in rupees, the open batch and no certificatio
   await expect(page.getByRole("heading", { name: "Certifications and credentials." })).toHaveCount(0);
 });
 
-test("a paid program offers checkout, a free one asks a visitor to sign up", async ({ page }) => {
-  await page.goto("/programs/sample-ai-ml");
-  await expect(page.locator(`a[href="/signup?next=%2Fcheckout%2Fprograms%2Fsample-ai-ml"]`)).toBeVisible();
-  await page.goto("/programs/sample-multi-cloud");
-  await expect(page.getByRole("link", { name: "Sign up to enroll" })).toBeVisible();
+test("paid and free programs both go into the cart first, and a visitor needs no account for that", async ({ page }) => {
+  for (const [n, slug] of ["sample-ai-ml", "sample-multi-cloud"].entries()) {
+    await page.goto(`/programs/${slug}`);
+    await expect(page.locator(`#main a[href*="checkout"]`)).toHaveCount(0);
+    await page.getByRole("button", { name: "Add to cart" }).click();
+    await expect(page.getByRole("link", { name: "Go to cart" })).toBeVisible();
+    await expect(page.getByRole("banner").getByRole("link", { name: n ? "Cart, 2 items" : "Cart, 1 item" })).toBeVisible();
+  }
+});
+
+test("the cart says when it is empty, and says so honestly when it cannot be priced", async ({ page }) => {
+  await page.goto("/cart");
+  await expect(page.getByRole("heading", { name: "Your cart is empty." })).toBeVisible();
+  for (const label of ["Programs", "Events", "Certifications"]) await expect(page.locator("#main").getByRole("link", { name: label })).toBeVisible();
+  await page.evaluate(() => localStorage.setItem("deboskills.cart", JSON.stringify([{ kind: "program", id: "sample-ai-ml" }])));
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "Your cart did not load." })).toBeVisible();
+  await page.getByRole("button", { name: "Empty the cart" }).click();
+  await expect(page.getByRole("heading", { name: "Your cart is empty." })).toBeVisible();
 });
 
 test("signup is three steps and needs interests before it can be finished", async ({ page }) => {
@@ -228,8 +242,13 @@ test("signup is three steps and needs interests before it can be finished", asyn
   await page.getByLabel("Name").fill("Asha Patil");
   await page.getByLabel("Email").fill("asha@example.com");
   await page.getByLabel("Password", { exact: true }).fill("a long password");
+  await page.getByLabel("Re-enter password").fill("a different password");
+  await page.getByRole("button", { name: "Continue", exact: true }).click();
+  await expect(page.getByText("The two passwords do not match.")).toBeVisible();
   await page.getByLabel("Re-enter password").fill("a long password");
   await page.getByRole("button", { name: "Continue", exact: true }).click();
+  await expect(page.getByRole("link", { name: "Terms" })).toHaveAttribute("href", "/terms");
+  await expect(page.getByRole("link", { name: "Privacy notice" })).toHaveAttribute("href", "/privacy-policy");
   const finish = page.getByRole("button", { name: "Finish" });
   await expect(finish).toBeDisabled();
   const tags = page.locator(`label:has(input[name="interest_ids"])`);
@@ -238,9 +257,10 @@ test("signup is three steps and needs interests before it can be finished", asyn
 });
 
 test("student pages send a signed-out visitor to the login page", async ({ page }) => {
-  for (const route of ["/learn/sample-ai-ml", "/checkout/programs/sample-ai-ml", "/account/tickets/DT-0000000000"]) {
+  for (const route of ["/learn/sample-ai-ml", "/checkout", "/account/courses", "/account/events", "/account/certifications", "/account/purchases", "/account/profile", "/account/tickets/DT-0000000000"]) {
     await page.goto(route);
-    await expect(page, route).toHaveURL(/\/login$/);
+    // the proxy sends /checkout back to the cart after login
+    await expect(page, route).toHaveURL(route === "/checkout" ? /\/login(\?next=%2Fcart)?$/ : /\/login$/);
   }
 });
 

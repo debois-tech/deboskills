@@ -14,6 +14,9 @@ const pad = (n: number) => String(n).padStart(2, "0");
 export function EventsView({ items, dated, today }: { items: TileItem[]; dated: Dated[]; today: string }) {
   const [view, setView] = useState<"calendar" | "list">("calendar");
   const [month, setMonth] = useState(() => (dated[0]?.day ?? today).slice(0, 7));
+  // A day with several events opens a list of them under the calendar; a day with one links straight to it.
+  const [picked, setPicked] = useState("");
+  const pickedEvents = picked.startsWith(month) ? dated.filter((e) => e.day === picked) : [];
   const [y, m] = month.split("-").map(Number);
   const shift = (by: number) => { const d = new Date(Date.UTC(y, m - 1 + by, 1)); setMonth(`${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}`); };
   const blanks = (new Date(Date.UTC(y, m - 1, 1)).getUTCDay() + 6) % 7;
@@ -45,13 +48,16 @@ export function EventsView({ items, dated, today }: { items: TileItem[]; dated: 
                   {weeks.map((week, w) => (
                     <tr key={w}>
                       {week.map((day, i) => {
-                        const on = day ? dated.filter((e) => e.day === `${month}-${pad(day)}`) : [];
+                        const date = day ? `${month}-${pad(day)}` : "";
+                        const on = day ? dated.filter((e) => e.day === date) : [];
                         const base = "flex aspect-square items-center justify-center rounded-[var(--radius-sm)] text-sm font-semibold sm:rounded-[var(--radius)]";
                         return (
                           <td key={i} className="p-0">
-                            {!day ? null : on.length
-                              ? <Link href={`/events/${on[0].slug}`} title={on.map((e) => e.title).join(", ")} className={`${base} bg-brand text-white`}>{day}<span className="sr-only">: {on.map((e) => e.title).join(", ")}</span></Link>
-                              : <span className={`${base} bg-wash ${`${month}-${pad(day)}` === today ? "outline outline-2 outline-brand" : ""}`}>{day}</span>}
+                            {!day ? null : on.length > 1
+                              ? <button type="button" aria-expanded={picked === date} aria-controls="calendar-day-events" onClick={() => setPicked(picked === date ? "" : date)} className={`${base} w-full bg-brand text-white ${picked === date ? "outline outline-2 outline-offset-1 outline-brand" : ""}`}>{day}<span className="sr-only">: {on.length} events</span></button>
+                              : on.length
+                              ? <Link href={`/events/${on[0].slug}`} title={on[0].title} className={`${base} bg-brand text-white`}>{day}<span className="sr-only">: {on[0].title}</span></Link>
+                              : <span className={`${base} bg-wash ${date === today ? "outline outline-2 outline-brand" : ""}`}>{day}</span>}
                           </td>
                         );
                       })}
@@ -59,6 +65,18 @@ export function EventsView({ items, dated, today }: { items: TileItem[]; dated: 
                   ))}
                 </tbody>
               </table>
+              <div id="calendar-day-events" aria-live="polite">
+                {pickedEvents.length > 0 && (
+                  <>
+                    <p className="mt-4 text-sm font-semibold text-muted">{Number(picked.slice(8))} {label}</p>
+                    <ul className="mt-2 space-y-2">
+                      {pickedEvents.map((e) => (
+                        <li key={e.slug}><Link href={`/events/${e.slug}`} className="flex min-h-11 items-center rounded-[var(--radius)] bg-wash px-4 py-2 text-[15px] font-semibold underline-offset-4 hover:underline">{e.title}</Link></li>
+                      ))}
+                    </ul>
+                  </>
+                )}
+              </div>
             </div>
             <ul className="grid gap-4">
               {items.slice(0, 4).map((i) => <li key={i.id}><ItemTile item={i} size="row" /></li>)}

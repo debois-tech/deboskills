@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useRef, useState } from "react";
 import { buttonClass } from "@/components/ui";
-import { splitForYou, type TileItem } from "@/lib/student/items";
+import { matchesFilters, splitForYou, TILE_FILTERS, type TileFilter, type TileItem } from "@/lib/student/items";
 import { ItemTile, TileGrid, tileClass } from "./Tiles";
 import { useMe } from "./useMe";
 
@@ -21,7 +21,7 @@ export function Catalog({ items, all }: { items: TileItem[]; all: string }) {
           {more.slice(0, 2).map((i) => <ItemTile key={i.id} item={i} size="row" />)}
           <div className={`${tileClass} p-5`}>
             <p className="font-semibold">Picked from your interests.</p>
-            <Link href="/account#interests" className="mt-1 inline-flex min-h-11 items-center text-sm font-semibold text-brand-text underline underline-offset-4">Change what you see first</Link>
+            <Link href="/account/profile" className="mt-1 inline-flex min-h-11 items-center text-sm font-semibold text-brand-text underline underline-offset-4">Change what you see first</Link>
           </div>
         </div>
       </div>
@@ -36,23 +36,18 @@ export function Catalog({ items, all }: { items: TileItem[]; all: string }) {
   );
 }
 
-const FILTERS = [
-  { key: "online", label: "Online", test: (i: TileItem) => i.mode === "online" || i.mode === "hybrid" },
-  { key: "offline", label: "In person", test: (i: TileItem) => i.mode === "offline" || i.mode === "hybrid" },
-  { key: "free", label: "Free", test: (i: TileItem) => i.free },
-  { key: "paid", label: "Paid", test: (i: TileItem) => !i.free },
-];
-
-/** The "Search and filter" popup. A native modal <dialog>: focus trapping and Escape come with it. Every ticked chip narrows the list. */
+/** The "Search and filter" popup. A native modal <dialog>: focus trapping and Escape come with it. Only chips that match something are offered. */
 export function SearchTiles({ items }: { items: TileItem[] }) {
   const ref = useRef<HTMLDialogElement>(null);
   const me = useMe();
   const [q, setQ] = useState("");
   const [on, setOn] = useState<string[]>([]);
   const interests = me?.signedIn ? me.interestIds : [];
-  const chips = [...(interests.length ? [{ key: "mine", label: "My interests", test: (i: TileItem) => i.tagIds.some((t) => interests.includes(t)) }] : []), ...FILTERS];
+  const mine: TileFilter = { key: "mine", group: "mine", label: "My interests", test: (i) => i.tagIds.some((t) => interests.includes(t)) };
+  const chips = [mine, ...TILE_FILTERS].filter((c) => items.some(c.test));
+  const ticked = chips.filter((c) => on.includes(c.key));
   const needle = q.trim().toLowerCase();
-  const found = items.filter((i) => (!needle || `${i.title} ${i.text} ${i.chips.join(" ")}`.toLowerCase().includes(needle)) && chips.every((c) => !on.includes(c.key) || c.test(i)));
+  const found = items.filter((i) => (!needle || `${i.title} ${i.text} ${i.chips.join(" ")}`.toLowerCase().includes(needle)) && matchesFilters(i, ticked));
   return (
     <>
       <button type="button" onClick={() => ref.current?.showModal()} className={buttonClass("secondary")}>Search and filter</button>

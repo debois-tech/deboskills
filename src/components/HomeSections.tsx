@@ -32,6 +32,8 @@ function BentoHero({ section, bundle }: { section?: HomeSection; bundle: HomeBun
   const event = ahead.find((e) => noticeKind(e.startsAt, e.endsAt) === "live") ?? ahead[0];
   const kind = event ? noticeKind(event.startsAt, event.endsAt) : null;
   const banner = mediaUrl(section?.imagePath ?? "");
+  const cover = featured?.imagePath || featured?.bannerPath || "";
+  const pictured = Boolean(banner || cover);
   const count = (n: number, one: string, many: string) => (n ? `${n} ${n === 1 ? one : many}` : "");
   return (
     <div className="hero relative isolate overflow-hidden bg-paper text-ink on-dark">
@@ -49,19 +51,19 @@ function BentoHero({ section, bundle }: { section?: HomeSection; bundle: HomeBun
           </div>
         </div>
         <ul className="hero-in mt-10 grid gap-4 sm:mt-14 sm:grid-cols-2 lg:grid-cols-[2fr_1fr_1fr]" style={{ ["--d" as string]: ".24s" }}>
-          <li className={`${lift} flex min-h-72 flex-col rounded-[var(--radius-lg)] bg-glow p-3 text-forest sm:col-span-2 lg:col-span-1 lg:row-span-2`}>
+          <li className={`${lift} flex ${pictured ? "min-h-72" : "min-h-52"} flex-col rounded-[var(--radius-lg)] bg-glow p-3 text-forest sm:col-span-2 lg:col-span-1 lg:row-span-2`}>
             {banner
               ? <div aria-hidden className="relative min-h-44 flex-1 overflow-hidden rounded-[var(--radius)]"><Image src={banner} alt="" fill priority sizes="(min-width:1024px) 580px, 92vw" className="object-cover" /></div>
-              : <Cover path={featured?.imagePath || featured?.bannerPath || ""} priority className="min-h-44 flex-1 rounded-[var(--radius)]" />}
-            <div className="p-3 pt-5">
-              <h2 className="display text-3xl sm:text-4xl"><Link href="/programs" className={link}>Programs</Link></h2>
-              <p className="mt-2 text-[15px] font-semibold">{featured ? featured.title : "Online courses and in-person batches."}</p>
+              : cover && <Cover path={cover} priority className="min-h-44 flex-1 rounded-[var(--radius)]" />}
+            <div className={pictured ? "p-3 pt-5" : "flex flex-1 flex-col-reverse justify-between gap-8 p-3 sm:p-5"}>
+              <h2 className={`display ${pictured ? "text-3xl sm:text-4xl" : "text-5xl sm:text-6xl"}`}><Link href="/programs" className={link}>Programs</Link></h2>
+              <p className={pictured ? "mt-2 text-[15px] font-semibold" : "max-w-sm text-lg font-semibold leading-snug sm:text-2xl"}>{featured ? featured.title : "Online courses and in-person batches."}</p>
             </div>
           </li>
           <li className={`${lift} light-surface flex min-h-40 flex-col justify-between gap-6 rounded-[var(--radius-lg)] p-6 sm:col-span-2`}>
             <p className="text-sm font-semibold text-brand-text">{kind ? NOTICE_LABEL[kind] : "Free webinars and events"}</p>
             <div>
-              <h2 className="display text-2xl sm:text-3xl"><Link href={event ? `/events/${event.slug}` : "/events"} className={link}>Events</Link></h2>
+              <h2 className="display text-2xl sm:text-3xl"><Link href="/events" className={link}>Events</Link></h2>
               <p className="mt-2 text-[15px] text-muted">{event ? event.title : "Sessions appear here as soon as they are scheduled."}</p>
             </div>
           </li>
@@ -133,7 +135,7 @@ function build(s: HomeSection, b: HomeBundle, programOptions: ProgramOption[]): 
       const img = mediaUrl(s.imagePath);
       return { key: s.key, render: (theme) => (
         <Section key={s.key} theme={theme} labelledBy={id}>
-          <div className={`grid gap-4 ${img ? "lg:grid-cols-[1.2fr_0.8fr]" : ""}`}>
+          <div className={`grid gap-4 ${img ? "lg:grid-cols-[1.2fr_0.8fr]" : "max-w-3xl"}`}>
             <div className={`${tileClass} p-6 sm:p-10`}>
               <SectionHeader id={id} title={c.title} />
               <div className="max-w-2xl space-y-5 text-lg leading-relaxed">{c.body.map((p, i) => <p key={i}>{p}</p>)}</div>

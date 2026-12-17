@@ -1,6 +1,6 @@
 import { FAQAccordion } from "@/components/FAQAccordion";
 import { rhythm } from "@/components/rhythm";
-import { PageHero, Section } from "@/components/ui";
+import { ButtonLink, PageHero, Section } from "@/components/ui";
 import { DEFAULT_FAQS } from "@/content/pages";
 import { getGlobalFaqs, getPublishedPrograms } from "@/lib/data/public";
 import { seoMeta } from "@/lib/seo";
@@ -23,7 +23,9 @@ export default async function FaqsPage() {
   return (
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} />
-      <PageHero title="Frequently asked questions." lead="If your question is not here, ask us and we will answer it." />
+      <PageHero title="Frequently asked questions." lead="If your question is not here, ask us and we will answer it.">
+        <ButtonLink href="/contact" variant="secondary" event="click_enquire_now" eventProps={{ cta_id: "faqs" }}>Ask a question</ButtonLink>
+      </PageHero>
       {rhythm([{
         key: "faqs",
         render: (theme) => (

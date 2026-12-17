@@ -21,7 +21,7 @@ export default async function EventsPage() {
   const items: RhythmItem[] = [{
     key: "upcoming",
     render: (theme) => (
-      <Section key="upcoming" theme={theme} className="!pt-10">
+      <Section key="upcoming" theme={theme} className={theme === "white" ? "!pt-10" : "!pt-4"}>
         {upcoming.length
           ? <EventsView items={upcoming.map(eventItem)} today={todayIst()} dated={upcoming.flatMap((e) => (e.startsAt ? [{ slug: e.slug, title: e.title, day: todayIst(new Date(e.startsAt)) }] : []))} />
           : events.length
@@ -57,7 +57,7 @@ export default async function EventsPage() {
 
   return (
     <>
-      <PageHero title={EVENTS_PAGE.title} lead={EVENTS_PAGE.lead}>{events.length > 0 && <SearchTiles items={events.map(eventItem)} />}</PageHero>
+      <PageHero compact title={EVENTS_PAGE.title} lead={EVENTS_PAGE.lead}>{events.length > 0 && <SearchTiles items={events.map(eventItem)} />}</PageHero>
       {rhythm(items)}
     </>
   );

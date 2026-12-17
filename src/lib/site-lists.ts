@@ -21,6 +21,9 @@ export const SEO_PATHS = [
   { key: "terms", path: "/terms", label: "Terms" },
 ] as const;
 export const seoPathByKey = (key: string) => SEO_PATHS.find((p) => p.key === key);
+/** Pages that still resolve but are no longer part of the site's UI, so the sitemap does not advertise them. */
+const UNLISTED: readonly string[] = ["/internships", "/stories", "/projects"];
+export const SITEMAP_PATHS: string[] = SEO_PATHS.map((p) => p.path).filter((p) => !UNLISTED.includes(p));
 
 export const FORM_KEYS = [
   { key: "lead", label: "Enquiries and the contact form", note: "Used by the Contact page, program enquiries and certification enquiries." },

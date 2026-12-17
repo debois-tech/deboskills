@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { AdminTitle, TableWrap, dateTime, td, th } from "@/components/admin/ui";
 import { ADMIN, requireRole } from "@/lib/admin/auth";
 import { serverClient } from "@/lib/supabase/server";
@@ -27,7 +28,13 @@ export default async function StudentsPage() {
             <tbody className="divide-y divide-line">
               {rows.map((s) => (
                 <tr key={s.id}>
-                  <td className={`${td} font-semibold`}>{s.full_name || "Not added"}</td>
+                  <td className={td}>
+                    <span className="font-semibold">{s.full_name || "Not added"}</span>
+                    <span className="flex flex-col items-start text-sm font-semibold">
+                      <Link href={`/admin/users?q=${encodeURIComponent(s.email)}`} className="inline-flex min-h-11 items-center whitespace-nowrap underline underline-offset-4 hover:text-brand-text">Change role<span className="sr-only"> of {s.email}</span></Link>
+                      <Link href={`/admin/payments?email=${encodeURIComponent(s.email)}`} className="inline-flex min-h-11 items-center whitespace-nowrap underline underline-offset-4 hover:text-brand-text">Give access<span className="sr-only"> to {s.email}</span></Link>
+                    </span>
+                  </td>
                   <td className={td}>{s.email}</td>
                   <td className={td}>{s.phone}</td>
                   <td className={td}>{[s.city, s.country].filter(Boolean).join(", ")}</td>

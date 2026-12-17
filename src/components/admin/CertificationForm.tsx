@@ -53,7 +53,7 @@ export function CertificationForm({ cert, media, categories, providers, tags }: 
             <select id="providerId" name="providerId" defaultValue={c?.provider?.id ?? ""} className={adminField} {...f("providerId")}>
               <option value="">No provider</option>{providers.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
             </select>
-            <p className="mt-1 text-sm text-muted">{providers.length === 0 ? "No providers yet. Add one under Certification providers." : "The public page names this organisation as the issuer."}</p>{err("providerId")}
+            <p className="mt-1 text-sm text-muted">{providers.length === 0 ? <>No providers yet. <a href="/admin/certification-providers" target="_blank" rel="noopener" className="font-semibold text-ink underline underline-offset-4">Add one under Certification providers<span className="sr-only"> (opens in a new tab)</span></a>.</> : "The public page names this organisation as the issuer."}</p>{err("providerId")}
           </div>
           <div>
             <label htmlFor="categoryId" className={adminLabel}>Category</label>
