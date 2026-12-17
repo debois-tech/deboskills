@@ -94,7 +94,7 @@ export function resolveHeaderNav(rows: NavRow[]): { items: NavLink[]; cta: NavLi
 export const FALLBACK_FOOTER: FooterColumn[] = [
   { heading: "DeboSkills", links: [
     ["Events", "/events"], ["Certifications", "/certifications"], ["Mentors", "/mentors"],
-    ["Apply", "/apply"], ["About", "/about"], ["FAQs", "/faqs"], ["Contact", "/contact"],
+    ["Apply", "/signup"], ["About", "/about"], ["FAQs", "/faqs"], ["Contact", "/contact"],
   ].map(([l, h]) => link(l, h)) },
   { heading: "Legal", links: [link("Privacy", "/privacy-policy"), link("Terms", "/terms")] },
 ];

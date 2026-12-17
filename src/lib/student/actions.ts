@@ -3,12 +3,14 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { after } from "next/server";
 import { requireRole, ROLES } from "@/lib/admin/auth";
+import { getTags } from "@/lib/data/public";
 import { isUuid } from "@/lib/ids";
 import { sendTicketEmail } from "@/lib/notify";
 import { serverClient } from "@/lib/supabase/server";
 
 /** What a student can do. Each action re-checks the session; the database functions it calls check again and act only on that person. */
-export type ActionState = { error?: string; notice?: string } | undefined;
+/** `values` and `picked` put a failed form back as it was (React resets forms after an action). */
+export type ActionState = { error?: string; notice?: string; values?: Record<string, string>; picked?: string[] } | undefined;
 const field = (fd: FormData, k: string) => String(fd.get(k) ?? "");
 
 export async function enrollFree(_prev: ActionState, fd: FormData): Promise<ActionState> {
@@ -21,6 +23,19 @@ export async function enrollFree(_prev: ActionState, fd: FormData): Promise<Acti
     return { error: /closed/.test(error.message) ? "This program is not open for free enrollment." : "We could not enroll you just now. Please try again." };
   }
   redirect(`/learn/${slug}`);
+}
+
+export async function claimCertification(_prev: ActionState, fd: FormData): Promise<ActionState> {
+  await requireRole(ROLES);
+  const id = field(fd, "id");
+  if (!isUuid(id)) return { error: "That certification could not be found." };
+  const { error } = await (await serverClient()).rpc("enroll_free_certification", { p_certification: id });
+  if (error) {
+    console.error("claimCertification", error.message);
+    return { error: /closed/.test(error.message) ? "This certification is not available for free." : "We could not add it just now. Please try again." };
+  }
+  revalidatePath("/account");
+  redirect("/account");
 }
 
 export async function attendEvent(_prev: ActionState, fd: FormData): Promise<ActionState> {
@@ -51,12 +66,13 @@ export async function setLessonDone(fd: FormData): Promise<void> {
 
 export async function saveProfile(_prev: ActionState, fd: FormData): Promise<ActionState> {
   await requireRole(ROLES);
-  const name = field(fd, "full_name").trim();
-  if (!name) return { error: "Enter your name." };
-  const { error } = await (await serverClient()).rpc("update_my_profile", {
-    p: { full_name: name, phone: field(fd, "phone").trim(), city: field(fd, "city").trim(), state: field(fd, "state").trim(), country: field(fd, "country").trim(), interest_ids: fd.getAll("interest_ids").map(String).filter(isUuid) },
-  });
-  if (error) { console.error("saveProfile", error.message); return { error: "We could not save your profile just now. Please try again." }; }
+  const values = Object.fromEntries(["full_name", "phone", "city", "state", "country"].map((k) => [k, field(fd, k).trim()]));
+  const tags = await getTags();
+  const picked = fd.getAll("interest_ids").map(String).filter((id) => isUuid(id) && tags.some((t) => t.id === id));
+  if (!values.full_name) return { error: "Enter your name.", values, picked };
+  if (picked.length < Math.min(3, tags.length)) return { error: "Pick at least three interests.", values, picked };
+  const { error } = await (await serverClient()).rpc("update_my_profile", { p: { ...values, ...(tags.length ? { interest_ids: picked } : {}) } }); // no tags read: leave the saved interests alone
+  if (error) { console.error("saveProfile", error.message); return { error: "We could not save your profile just now. Please try again.", values, picked }; }
   revalidatePath("/account");
   return { notice: "Saved." };
 }

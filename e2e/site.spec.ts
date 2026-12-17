@@ -218,7 +218,7 @@ test("program page shows the price in rupees, the open batch and no certificatio
 
 test("a paid program offers checkout, a free one asks a visitor to sign up", async ({ page }) => {
   await page.goto("/programs/sample-ai-ml");
-  await expect(page.locator(`a[href="/checkout/programs/sample-ai-ml"]`)).toBeVisible();
+  await expect(page.locator(`a[href="/signup?next=%2Fcheckout%2Fprograms%2Fsample-ai-ml"]`)).toBeVisible();
   await page.goto("/programs/sample-multi-cloud");
   await expect(page.getByRole("link", { name: "Sign up to enroll" })).toBeVisible();
 });

@@ -934,18 +934,40 @@ end $$;
 revoke all on function public.update_my_profile(jsonb) from public, anon;
 grant execute on function public.update_my_profile(jsonb) to authenticated, service_role;
 
--- Self-enrollment exists only for published programs the admin marked as free. Paid access is granted by an admin (and later by Razorpay).
--- ponytail: no seat count for free offline programs; lock and count batch seats here when one needs a cap.
+-- Self-enrollment exists only for what the admin published as free. Paid access is granted by an admin (and later by Razorpay).
+-- A free program also closes with its registration deadline and, when it has published batches, once none of them is open
+-- (the same rule as batchIsOpen() in the app).
+-- ponytail: seats_available is read, never counted down, for free programs; lock and count seats here when a free batch needs a hard cap.
 create or replace function public.enroll_free(p_program uuid) returns void language plpgsql security definer set search_path = public as $$
+declare today date := (now() at time zone 'Asia/Kolkata')::date;
 begin
   if public.app_role() is null then raise exception 'not allowed' using errcode = '42501'; end if;
-  if not exists (select 1 from public.programs where id = p_program and status = 'published' and not is_paid) then
+  if exists (select 1 from public.enrollments where user_id = auth.uid() and program_id = p_program) then return; end if;
+  if not exists (
+    select 1 from public.programs p where p.id = p_program and p.status = 'published' and not p.is_paid
+      and (p.registration_deadline is null or p.registration_deadline >= today)
+      and (not exists (select 1 from public.batches b where b.program_id = p.id and b.is_published)
+        or exists (select 1 from public.batches b where b.program_id = p.id and b.is_published and b.registration_open
+          and b.status in ('upcoming', 'registration_open', 'filling_fast') and b.seats_available is distinct from 0
+          and (b.registration_deadline is null or b.registration_deadline >= today)))
+  ) then
     raise exception 'closed' using errcode = 'P0001';
   end if;
   insert into public.enrollments (user_id, program_id, source) values (auth.uid(), p_program, 'free') on conflict do nothing;
 end $$;
 revoke all on function public.enroll_free(uuid) from public, anon;
 grant execute on function public.enroll_free(uuid) to authenticated, service_role;
+
+create or replace function public.enroll_free_certification(p_certification uuid) returns void language plpgsql security definer set search_path = public as $$
+begin
+  if public.app_role() is null then raise exception 'not allowed' using errcode = '42501'; end if;
+  if not exists (select 1 from public.certifications where id = p_certification and status = 'published' and not is_paid) then
+    raise exception 'closed' using errcode = 'P0001';
+  end if;
+  insert into public.enrollments (user_id, certification_id, source) values (auth.uid(), p_certification, 'free') on conflict do nothing;
+end $$;
+revoke all on function public.enroll_free_certification(uuid) from public, anon;
+grant execute on function public.enroll_free_certification(uuid) to authenticated, service_role;
 
 -- Tick or untick one lesson. Only on the caller's own enrollment, and only for a lesson that exists in that program.
 create or replace function public.mark_lesson(p_program uuid, p_lesson text, p_done boolean) returns void language plpgsql security definer set search_path = public as $$
@@ -988,6 +1010,30 @@ begin
 end $$;
 revoke all on function public.attend_event(uuid) from public, anon;
 grant execute on function public.attend_event(uuid) to authenticated, service_role;
+
+-- An admin hands a ticket to a student, which is how a paid event is booked until Razorpay is connected. An admin may go over the seat limit.
+-- A registration already made with that email is linked to the account instead of making a second one.
+create or replace function public.grant_event_ticket(p_event uuid, p_user uuid) returns jsonb language plpgsql security definer set search_path = public as $$
+declare
+  p public.profiles%rowtype; e public.events%rowtype; r public.event_registrations%rowtype; v_new boolean := true;
+begin
+  if not public.can_manage_events() then raise exception 'not allowed' using errcode = '42501'; end if;
+  select * into p from public.profiles where id = p_user and is_active and email <> '';
+  if not found then raise exception 'no account' using errcode = 'P0001'; end if;
+  select * into e from public.events where id = p_event for update;
+  if not found then raise exception 'no event' using errcode = 'P0001'; end if;
+  select * into r from public.event_registrations where event_id = e.id and lower(email) = lower(p.email) and status <> 'cancelled';
+  if found then
+    v_new := r.user_id is distinct from p.id;
+    update public.event_registrations set user_id = p.id where id = r.id returning * into r;
+  else
+    insert into public.event_registrations (event_id, user_id, event_title, name, email, phone, source)
+    values (e.id, p.id, e.title, coalesce(nullif(p.full_name, ''), p.email), p.email, p.phone, 'admin') returning * into r;
+  end if;
+  return jsonb_build_object('ticket_code', r.ticket_code, 'is_new', v_new, 'email', r.email, 'name', r.name, 'event_title', e.title, 'starts_at', e.starts_at, 'venue', e.venue);
+end $$;
+revoke all on function public.grant_event_ticket(uuid, uuid) from public, anon;
+grant execute on function public.grant_event_ticket(uuid, uuid) to authenticated, service_role;
 
 -- ---------- 8. Storage ----------
 -- `media`: the shared public image library (images only, 2 MB). Staff who manage content or events may write.

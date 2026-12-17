@@ -13,16 +13,17 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Pro
   await requireRole(ADMIN);
   const { saved, error } = await searchParams;
   const sb = await serverClient();
-  const [list, programs, certs] = await Promise.all([
+  const [list, programs, certs, events] = await Promise.all([
     sb.from("enrollments").select("id, amount, source, created_at, profiles(full_name, email), programs(title), certifications(name)").order("created_at", { ascending: false }).limit(500),
     sb.from("programs").select("id, title").order("title"),
     sb.from("certifications").select("id, name").order("name"),
+    sb.from("events").select("id, title").eq("status", "published").order("starts_at", { ascending: false }),
   ]);
   if (list.error) throw new Error(list.error.message);
   const rows = (list.data ?? []) as unknown as Row[];
   return (
     <>
-      <AdminTitle title="Payments and access" lead="Every enrollment, newest first. Online payments will appear here once Razorpay is connected." />
+      <AdminTitle title="Payments and access" lead="Every enrollment, newest first. Event tickets you give here are emailed to the student and listed under that event's registrations." />
       {saved && <Notice kind="ok">Saved.</Notice>}
       {error && <Notice kind="error">{error}</Notice>}
       <form action={grantAccess} className="grid max-w-4xl items-end gap-3 rounded-[var(--radius-lg)] border border-line bg-wash p-5 md:grid-cols-[1.2fr_1.2fr_0.7fr_auto]">
@@ -32,6 +33,7 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Pro
             <option value="" disabled>Choose</option>
             <optgroup label="Programs">{(programs.data ?? []).map((p) => <option key={p.id} value={`program:${p.id}`}>{p.title}</option>)}</optgroup>
             <optgroup label="Certifications">{(certs.data ?? []).map((c) => <option key={c.id} value={`certification:${c.id}`}>{c.name}</option>)}</optgroup>
+            <optgroup label="Event tickets">{(events.data ?? []).map((e) => <option key={e.id} value={`event:${e.id}`}>{e.title}</option>)}</optgroup>
           </select>
         </label>
         <label className={adminLabel}>Amount paid (₹)<input name="amount" inputMode="numeric" className={`${adminField} font-normal`} /></label>

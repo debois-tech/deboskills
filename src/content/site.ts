@@ -34,7 +34,7 @@ export const NAV = [
   { label: "About", href: "/about" },
 ] as const;
 
-export const APPLY_CTA = { label: "Apply now", href: "/apply" } as const;
+export const APPLY_CTA = { label: "Apply now", href: "/signup" } as const;
 
 export const INTENTS = [
   { value: "learner", label: "Apply as a learner" },

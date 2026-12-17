@@ -1,3 +1,4 @@
+import { GuestOnly } from "./bento/Actions";
 import { BATCH_LABEL, LEVEL_LABEL, MODE_LABEL, batchIsOpen, nextBatch, type Batch, type Module, type Program } from "@/lib/data/types";
 import { formatDate, formatInr, priceOf } from "@/lib/format";
 import { Tag } from "./ui";
@@ -87,7 +88,7 @@ export function BatchList({ batches, applyHref }: { batches: Batch[]; applyHref:
             <p className="font-mono text-xs font-semibold uppercase tracking-[0.08em] text-brand-text">{BATCH_LABEL[b.status]}{b.code ? `, ${b.code}` : ""}</p>
             <p className="display mt-3 text-2xl sm:text-3xl">{b.startDate ? formatDate(b.startDate) : "Date to be announced"}</p>
             {lines.length > 0 && <ul className="mt-3 space-y-1 text-muted">{lines.map((l) => <li key={l}>{l}</li>)}</ul>}
-            <p className="mt-4 text-sm font-semibold">{open ? <a href={applyHref} className="inline-flex min-h-11 items-center underline underline-offset-4">Registration is open. Apply now</a> : "Registration is closed"}</p>
+            <p className="mt-4 text-sm font-semibold">{open ? <GuestOnly otherwise="Registration is open"><a href={applyHref} className="inline-flex min-h-11 items-center underline underline-offset-4">Registration is open. Apply now</a></GuestOnly> : "Registration is closed"}</p>
           </li>
         );
       })}

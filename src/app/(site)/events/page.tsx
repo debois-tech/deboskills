@@ -21,7 +21,7 @@ export default async function EventsPage() {
   const items: RhythmItem[] = [{
     key: "upcoming",
     render: (theme) => (
-      <Section key="upcoming" theme={theme} className="!pt-4">
+      <Section key="upcoming" theme={theme} className="!pt-10">
         {upcoming.length
           ? <EventsView items={upcoming.map(eventItem)} today={todayIst()} dated={upcoming.flatMap((e) => (e.startsAt ? [{ slug: e.slug, title: e.title, day: todayIst(new Date(e.startsAt)) }] : []))} />
           : events.length

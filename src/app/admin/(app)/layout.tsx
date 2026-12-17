@@ -12,7 +12,7 @@ export const dynamic = "force-dynamic";
 // The rest of the admin screens (homepage, media, settings and so on) are one click further, under Site content.
 const ITEMS = [
   ["/admin", "Dashboard"], ["/admin/programs", "Programs"], ["/admin/events", "Events"], ["/admin/certifications", "Certifications"], ["/admin/mentors", "Mentors"],
-  ["/admin/tags", "Tags"], ["/admin/students", "Students"], ["/admin/payments", "Payments"], ["/admin/leads", "Enquiries"], ["/admin/site", "Site content"],
+  ["/admin/tags", "Tags"], ["/admin/students", "Students"], ["/admin/payments", "Payments"], ["/admin/leads", "Enquiries"], ["/admin/users", "Users and roles"], ["/admin/site", "Site content"],
 ].map(([href, label]) => ({ href, label }));
 
 export default async function AdminAppLayout({ children }: { children: React.ReactNode }) {
@@ -26,9 +26,9 @@ export default async function AdminAppLayout({ children }: { children: React.Rea
   }
   const admin = await requireRole(ADMIN);
   return (
-    <div className="admin-shell md:grid md:min-h-dvh md:grid-cols-[104px_1fr]">
-      <aside className="flex flex-col gap-4 border-b border-line p-3 md:sticky md:top-0 md:h-dvh md:items-center md:overflow-hidden md:border-b-0 md:border-r md:px-2 md:py-4">
-        <Link href="/admin" className="inline-flex min-h-11 items-center self-start overflow-hidden md:max-w-full md:self-center md:[&_img]:max-w-[5.5rem]" aria-label="DeboSkills admin, dashboard"><Logo /></Link>
+    <div className="admin-shell md:grid md:min-h-dvh md:grid-cols-[208px_1fr]">
+      <aside className="flex flex-col gap-4 border-b border-line p-3 md:sticky md:top-0 md:h-dvh md:overflow-hidden md:border-b-0 md:border-r md:px-3 md:py-4">
+        <Link href="/admin" className="inline-flex min-h-11 items-center self-start md:px-2" aria-label="DeboSkills admin, dashboard"><Logo /></Link>
         <AdminNav items={ITEMS} />
         <div className="flex gap-2 md:mt-auto md:w-full md:flex-col md:border-t md:border-line md:pt-3">
           <form action={signOut} className="md:w-full"><button type="submit" title={admin.fullName || admin.email} className={`${adminButtonQuiet} !px-2 !text-xs md:w-full`}>Sign out</button></form>

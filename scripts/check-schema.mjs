@@ -824,6 +824,46 @@ const { randomUUID } = await import("node:crypto");
   ok((await sees("select * from event_registrations")) === 0, "a student cannot read other people's tickets");
   await rejects(() => db.query("select attend_event($1)", [fullEv]), "Attend refuses when the seats are gone", /full/);
 
+  // free self-enrollment closes with the deadline and with the batches
+  await db.exec("reset role");
+  const prog = async (slug, extra = "") => (await one(`insert into programs (slug, title, status, is_paid${extra ? ", registration_deadline" : ""}) values ('${slug}', '${slug}', 'published', false${extra}) returning id`)).id;
+  const late = await prog("free-late", ", '2000-01-01'"), batched = await prog("free-batched");
+  await db.query("insert into batches (program_id, registration_open, status, seats_available) values ($1, true, 'registration_open', 0)", [batched]);
+  await as("authenticated", co);
+  await rejects(() => db.query("select enroll_free($1)", [late]), "a free program past its deadline is closed", /closed/);
+  await rejects(() => db.query("select enroll_free($1)", [batched]), "a free program whose batches have no seats is closed", /closed/);
+  await db.exec("reset role");
+  await db.query("update batches set seats_available = 5 where program_id = $1", [batched]);
+  await as("authenticated", co);
+  await db.query("select enroll_free($1)", [batched]);
+  ok((await sees(`select * from enrollments where program_id = '${batched}'`)) === 1, "a free program with an open batch can be joined");
+  await db.exec("reset role");
+  await db.query("update batches set registration_open = false where program_id = $1", [batched]);
+  await as("authenticated", co);
+  await db.query("select enroll_free($1)", [batched]);
+  ok((await sees(`select * from enrollments where program_id = '${batched}'`)) === 1, "closing registration does not break Enroll for someone already in");
+
+  // free certifications
+  await db.exec("reset role");
+  const cert = async (slug, paidCert) => (await one(`insert into certifications (slug, name, provider_id, status, is_paid) select '${slug}', '${slug}', id, 'published', ${paidCert} from certification_providers limit 1 returning id`)).id;
+  const freeCert = await cert("free-cert", false), paidCert = await cert("paid-cert", true);
+  await as("anon");
+  await rejects(() => db.query("select enroll_free_certification($1)", [freeCert]), "visitors cannot claim a certification");
+  await as("authenticated", co);
+  await rejects(() => db.query("select enroll_free_certification($1)", [paidCert]), "a paid certification cannot be claimed", /closed/);
+  await db.query("select enroll_free_certification($1)", [freeCert]);
+  await db.query("select enroll_free_certification($1)", [freeCert]);
+  ok((await sees(`select * from enrollments where certification_id = '${freeCert}'`)) === 1, "a student can claim a free certification, once");
+
+  // tickets given by an admin
+  await rejects(() => db.query("select grant_event_ticket($1, $2)", [paidEv, co]), "a student cannot give themselves a paid ticket", "42501");
+  await as("authenticated", admin);
+  const g1 = (await db.query("select grant_event_ticket($1, $2) r", [paidEv, co])).rows[0].r;
+  const g2 = (await db.query("select grant_event_ticket($1, $2) r", [paidEv, co])).rows[0].r;
+  ok(g1.is_new === true && g2.is_new === false && g1.ticket_code === g2.ticket_code, "an admin gives one ticket for a paid event, and giving it again returns the same one");
+  await as("authenticated", co);
+  ok((await db.query("select attend_event($1) r", [paidEv])).rows[0].r.ticket_code === g1.ticket_code, "the student then holds that paid ticket");
+
   await as("authenticated", nobody);
   await rejects(() => db.query("select attend_event($1)", [freeEv]), "a deactivated account cannot attend", "42501");
   await rejects(() => db.query("select enroll_free($1)", [free]), "a deactivated account cannot enroll", "42501");

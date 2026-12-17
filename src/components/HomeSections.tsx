@@ -11,6 +11,7 @@ import { noticeKind, NOTICE_LABEL } from "@/lib/student/notices";
 import { Cover, EmptyTile, TileGrid, tileClass } from "./bento/Tiles";
 import { FAQAccordion } from "./FAQAccordion";
 import { InView } from "./InView";
+import { GuestOnly } from "./bento/Actions";
 import { LeadForm } from "./LeadForm";
 import { rhythm, type RhythmItem } from "./rhythm";
 import { StepRail } from "./StepRail";
@@ -41,7 +42,10 @@ function BentoHero({ section, bundle }: { section?: HomeSection; bundle: HomeBun
           <p className="hero-in mx-auto mt-5 max-w-2xl text-lg leading-relaxed text-muted sm:text-xl" style={{ ["--d" as string]: ".12s" }}>{lead}</p>
           <div className="hero-in mt-7 flex flex-wrap justify-center gap-3" style={{ ["--d" as string]: ".18s" }}>
             <ButtonLink href={primary.href} event={ctaEvent(primary.href)} eventProps={{ cta_id: "hero" }}>{primary.label}</ButtonLink>
-            <ButtonLink href={secondary.href} variant="secondary" event={ctaEvent(secondary.href)} eventProps={{ cta_id: "hero" }}>{secondary.label}</ButtonLink>
+            {(() => {
+              const button = <ButtonLink href={secondary.href} variant="secondary" event={ctaEvent(secondary.href)} eventProps={{ cta_id: "hero" }}>{secondary.label}</ButtonLink>;
+              return secondary.href.startsWith("/signup") ? <GuestOnly>{button}</GuestOnly> : button;
+            })()}
           </div>
         </div>
         <ul className="hero-in mt-10 grid gap-4 sm:mt-14 sm:grid-cols-2 lg:grid-cols-[2fr_1fr_1fr]" style={{ ["--d" as string]: ".24s" }}>
@@ -162,12 +166,12 @@ function build(s: HomeSection, b: HomeBundle, programOptions: ProgramOption[]): 
       return { key: s.key, render: (theme) => (
         <Section key={s.key} theme={theme} labelledBy={id}>
           <div className="grid items-start gap-4 lg:grid-cols-[0.9fr_1.1fr]">
-            <div className="flex h-full flex-col justify-between gap-8 rounded-[var(--radius-lg)] bg-glow p-6 text-forest sm:p-10">
+            <div className="flex flex-col gap-8 rounded-[var(--radius-lg)] bg-glow lg:sticky lg:top-24 p-6 text-forest sm:p-10">
               <div>
                 <h2 id={id} className="display text-4xl sm:text-6xl">{c.title}</h2>
                 {c.lead && <p className="mt-5 max-w-md text-lg font-semibold leading-relaxed">{c.lead}</p>}
               </div>
-              <p className="text-[15px] font-semibold">Not ready to sign up? <Link href="/signup" className="underline underline-offset-4">Make a free account later</Link>, or talk to us first.</p>
+              <GuestOnly><p className="text-[15px] font-semibold">Ready already? <Link href="/signup" className="underline underline-offset-4">Create a free account</Link>.</p></GuestOnly>
             </div>
             <div className={`${tileClass} p-6 sm:p-8`}>
               <h3 className="display mb-6 text-2xl sm:text-3xl">Talk to us</h3>

@@ -36,7 +36,7 @@ export default async function EventPage({ params }: Params) {
 
   return (
     <>
-      <Breadcrumb items={[{ label: "Home", href: "/" }, { label: "Events", href: "/events" }, { label: e.title }]} />
+      <div className="pb-6"><Breadcrumb items={[{ label: "Home", href: "/" }, { label: "Events", href: "/events" }, { label: e.title }]} /></div>
       <section className="light-surface py-8 sm:py-14" aria-labelledby="event-title">
         <div className="container-x grid items-start gap-4 lg:grid-cols-[1.5fr_1fr]">
           <div className="grid gap-4">

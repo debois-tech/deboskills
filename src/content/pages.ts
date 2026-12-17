@@ -123,7 +123,7 @@ export const TERMS: LegalSection[] = [
 
 export const PROGRAMS_PAGE = {
   title: "Programs.",
-  lead: "Practical technology programs. Filter by category, technology, level or format, then open one to see its full curriculum, tools and schedule.",
+  lead: "Practical technology programs, online and in person. Open one to see its full curriculum, tools and schedule.",
   openLabel: "Only programs with registration open",
   noMatch: { title: "No program matches those filters.", body: "Try removing a filter, or leave your details and tell us what you are looking for." },
   empty: { title: "No programs are published yet.", body: "Leave your details and we will have them on record." },

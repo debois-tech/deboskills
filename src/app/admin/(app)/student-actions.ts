@@ -1,5 +1,7 @@
 "use server";
+import { after } from "next/server";
 import { logActivity } from "@/lib/admin/activity";
+import { sendTicketEmail } from "@/lib/notify";
 import { goto, refreshPublic, str } from "@/lib/admin/action-kit";
 import { ADMIN, requireRole } from "@/lib/admin/auth";
 import { money, slugify } from "@/lib/admin/program-form";
@@ -33,19 +35,28 @@ export async function deleteTag(fd: FormData) {
   goto(TAGS, "saved");
 }
 
-/** Gives a signed-up person access to a program or certification, for payments taken outside the site. */
+/** Gives a signed-up person a program, a certification or an event ticket, for payments taken outside the site. */
 export async function grantAccess(fd: FormData) {
   const admin = await requireRole(ADMIN);
   const email = str(fd, "email", 254).toLowerCase();
   const [kind, target] = str(fd, "target", 60).split(":");
   if (!email) goto(PAY, "error", "Enter the student's email.");
-  if (!["program", "certification"].includes(kind) || !isUuid(target ?? "")) goto(PAY, "error", "Choose what to give access to.");
+  if (!["program", "certification", "event"].includes(kind) || !isUuid(target ?? "")) goto(PAY, "error", "Choose what to give access to.");
   const errors: Record<string, string> = {};
   const amount = money(fd, "amount", errors, "The amount") ?? 0;
   if (errors.amount) goto(PAY, "error", errors.amount);
   const sb = await serverClient();
   const { data: who } = await sb.from("profiles").select("id").eq("email", email).maybeSingle();
   if (!who) goto(PAY, "error", "No account uses that email. Ask them to sign up first.");
+  if (kind === "event") {
+    const res = await sb.rpc("grant_event_ticket", { p_event: target, p_user: who!.id });
+    if (res.error) goto(PAY, "error", /no account/.test(res.error.message) ? "That account is deactivated." : "The ticket could not be given.");
+    const t = res.data as { ticket_code: string; is_new: boolean; email: string; name: string; event_title: string; starts_at: string | null; venue: string };
+    if (!t.is_new) goto(PAY, "error", "They already have a ticket for that event.");
+    after(() => sendTicketEmail(t));
+    await logActivity(admin, "ticket.grant", "event", target, amount ? `${email}, paid ₹${amount}` : email);
+    goto(PAY, "saved");
+  }
   const { data, error } = await sb.from("enrollments").insert({ user_id: who!.id, [kind === "program" ? "program_id" : "certification_id"]: target, amount, source: "admin" }).select("id");
   if (error || !data?.length) goto(PAY, "error", error?.code === "23505" ? "They already have access to that." : "Access could not be given.");
   await logActivity(admin, "enrollment.grant", "enrollment", data![0].id as string, email);

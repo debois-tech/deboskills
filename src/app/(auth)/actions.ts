@@ -1,10 +1,11 @@
 "use server";
-import { headers } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { SITE } from "@/content/site";
 import { supabaseConfigured } from "@/lib/data/mode";
 import { getTags } from "@/lib/data/public";
 import { isUuid } from "@/lib/ids";
+import { AFTER_AUTH, safeNext } from "@/lib/student/next";
 import { clientIp } from "@/lib/request";
 import { isEmail, normalisePhone } from "@/lib/submissions/fields";
 import { allow } from "@/lib/submissions/limit";
@@ -35,7 +36,7 @@ export async function signIn(_prev: AuthState, fd: FormData): Promise<AuthState>
     await supabase.auth.signOut();
     return { error: "This account has been deactivated. Contact us if you think that is a mistake.", values };
   }
-  redirect(profile.role === "admin" ? "/admin" : "/account");
+  redirect(safeNext(fd.get("next")) ?? (profile.role === "admin" ? "/admin" : "/account"));
 }
 
 export async function signUp(_prev: AuthState, fd: FormData): Promise<AuthState> {
@@ -63,7 +64,10 @@ export async function signUp(_prev: AuthState, fd: FormData): Promise<AuthState>
     console.error("signUp", error.code, error.message);
     return { error: "We could not create the account. If you already have one, log in instead.", values };
   }
-  if (data.session) redirect("/account"); // email confirmation is switched off in Supabase
+  const next = safeNext(fd.get("next"));
+  if (data.session) redirect(next ?? "/account"); // email confirmation is switched off in Supabase
+  // Read back by /auth/callback when they open the confirmation link in this browser.
+  if (next) (await cookies()).set(AFTER_AUTH, next, { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", path: "/", maxAge: 86400 });
   return { notice: `Check ${email} for a link to confirm your account.` };
 }
 

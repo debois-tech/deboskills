@@ -53,7 +53,7 @@ export default async function ProgramsPage({ searchParams }: { searchParams: Pro
                 <h2 id="cta" className="display text-4xl sm:text-6xl">{PROGRAMS_PAGE.cta.title}</h2>
                 <p className="mt-4 max-w-xl text-lg leading-relaxed text-muted">{PROGRAMS_PAGE.cta.lead}</p>
                 <div className="mt-8 flex flex-wrap gap-3">
-                  <ButtonLink href="/apply" event="click_apply_now" eventProps={{ cta_id: "programs_closing" }}>Apply now</ButtonLink>
+                  <ButtonLink href="/signup" event="click_apply_now" eventProps={{ cta_id: "programs_closing" }}>Apply now</ButtonLink>
                   <ButtonLink href="/contact" variant="secondary" event="click_enquire_now" eventProps={{ cta_id: "programs_closing" }}>Ask a question</ButtonLink>
                 </div>
               </div>

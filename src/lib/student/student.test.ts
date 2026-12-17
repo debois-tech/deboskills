@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { programPrice, splitForYou } from "./items";
+import { safeNext } from "./next";
 import { noticeKind } from "./notices";
 import { youtubeEmbed } from "./youtube";
 
@@ -38,4 +39,9 @@ describe("prices and interests", () => {
     expect(splitForYou(items, ["c"])).toEqual({ forYou: [items[2]], rest: [items[0], items[1]] });
     expect(splitForYou(items, [])).toEqual({ forYou: [], rest: items });
   });
+});
+
+describe("safeNext", () => {
+  it.each(["/events/docker", "/programs/git-basics", "/checkout/events/x?a=1"])("keeps %s", (p) => expect(safeNext(p)).toBe(p));
+  it.each([null, "", "events", "//evil.example", "/\\evil.example", "https://evil.example", "/a b", "/a\nb", "/.//evil.example", "/..//evil.example", "/%2e//evil.example", "/x/..//evil.example/phish"])("refuses %j", (p) => expect(safeNext(p)).toBeNull());
 });

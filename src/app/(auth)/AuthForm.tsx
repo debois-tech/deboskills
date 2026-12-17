@@ -9,8 +9,9 @@ import { signIn, signUp, type AuthState } from "./actions";
 const link = "font-semibold underline underline-offset-4";
 const card = "light-surface mx-auto w-full max-w-md rounded-[var(--radius-lg)] p-6 sm:p-8";
 
-export function AuthForm({ mode, tags = [], message }: { mode: "login" | "signup"; tags?: Tag[]; message?: string }) {
+export function AuthForm({ mode, tags = [], message, next: after = null }: { mode: "login" | "signup"; tags?: Tag[]; message?: string; next?: string | null }) {
   const signup = mode === "signup";
+  const keep = after ? `?next=${encodeURIComponent(after)}` : "";
   const [state, action, pending] = useActionState<AuthState, FormData>(signup ? signUp : signIn, undefined);
   const [show, setShow] = useState(false);
   const [step, setStep] = useState(0);
@@ -56,6 +57,7 @@ export function AuthForm({ mode, tags = [], message }: { mode: "login" | "signup
         <form ref={form} action={action} className={two && step === 1 ? "" : card}
           // Enter on the first step moves on instead of submitting without interests.
           onSubmit={(e) => { if (two && step === 0) { e.preventDefault(); next(); } }}>
+          {after && <input type="hidden" name="next" value={after} />}
           <div data-step="0" hidden={two && step === 1} className="space-y-5">
             <h1 className="display text-3xl sm:text-4xl">{signup ? "Create your account." : "Sign in."}</h1>
             {!signup && <p className="text-muted">Students and admins use this same form.</p>}
@@ -80,7 +82,7 @@ export function AuthForm({ mode, tags = [], message }: { mode: "login" | "signup
               ? <button key="next" type="button" onClick={next} className={`${buttonClass()} w-full`}>Continue</button>
               : <button type="submit" disabled={pending} className={`${buttonClass()} w-full`}>{signup ? (pending ? "Creating account…" : "Create account") : (pending ? "Logging in…" : "Log in")}</button>}
             <p className="text-center text-sm text-muted">
-              {signup ? <>Already have an account? <Link href="/login" className={link}>Log in</Link></> : <>New here? <Link href="/signup" className={link}>Create an account</Link></>}
+              {signup ? <>Already have an account? <Link href={`/login${keep}`} className={link}>Log in</Link></> : <>New here? <Link href={`/signup${keep}`} className={link}>Create an account</Link></>}
             </p>
           </div>
           {two && (

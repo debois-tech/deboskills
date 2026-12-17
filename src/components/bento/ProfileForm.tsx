@@ -11,7 +11,7 @@ export function ProfileForm({ email, tags, profile }: {
 }) {
   const [state, action, pending] = useActionState(saveProfile, undefined);
   const field = (name: string, label: string, value: string, props: React.InputHTMLAttributes<HTMLInputElement> = {}) => (
-    <label className={adminLabel}>{label}<input name={name} defaultValue={value} maxLength={120} className={`${adminField} font-normal`} {...props} /></label>
+    <label className={adminLabel}>{label}<input name={name} defaultValue={state?.values?.[name] ?? value} maxLength={120} className={`${adminField} font-normal`} {...props} /></label>
   );
   return (
     <form action={action} className="mt-5 space-y-4">
@@ -27,7 +27,7 @@ export function ProfileForm({ email, tags, profile }: {
           <div className="mt-2 flex flex-wrap gap-2">
             {tags.map((t) => (
               <label key={t.id} className="inline-flex min-h-11 cursor-pointer items-center rounded-full border border-line-strong px-4 text-sm font-semibold has-checked:border-transparent has-checked:bg-glow has-checked:text-forest has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-[#4aae5e]">
-                <input type="checkbox" name="interest_ids" value={t.id} defaultChecked={profile.interestIds.includes(t.id)} className="sr-only" />{t.name}
+                <input type="checkbox" name="interest_ids" value={t.id} defaultChecked={(state?.picked ?? profile.interestIds).includes(t.id)} className="sr-only" />{t.name}
               </label>
             ))}
           </div>

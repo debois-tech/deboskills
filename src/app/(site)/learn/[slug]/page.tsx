@@ -56,7 +56,7 @@ export default async function LearnPage({ params, searchParams }: { params: Prom
         )}
         <nav aria-label="Course sections" className="mt-6 flex gap-2">
           {TABS.map(([k, label]) => (
-            <Link key={k} href={`/learn/${slug}?tab=${k}`} aria-current={k === tab ? "page" : undefined} className="inline-flex min-h-11 items-center rounded-full border border-line-strong px-5 text-sm font-semibold aria-[current=page]:border-transparent aria-[current=page]:bg-glow aria-[current=page]:text-forest">{label}</Link>
+            <Link key={k} href={`/learn/${slug}?tab=${k}${lesson ? `&lesson=${encodeURIComponent(lesson.id)}` : ""}`} aria-current={k === tab ? "page" : undefined} className="inline-flex min-h-11 items-center rounded-full border border-line-strong px-5 text-sm font-semibold aria-[current=page]:border-transparent aria-[current=page]:bg-glow aria-[current=page]:text-forest">{label}</Link>
           ))}
         </nav>
 

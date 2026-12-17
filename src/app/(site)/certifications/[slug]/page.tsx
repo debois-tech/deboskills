@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { CertAction } from "@/components/bento/Actions";
 import { FAQAccordion } from "@/components/FAQAccordion";
 import { rhythm, type RhythmItem } from "@/components/rhythm";
 import { StickySubnav } from "@/components/StickySubnav";
@@ -157,7 +158,7 @@ export default async function CertificationPage({ params }: Params) {
 
   return (
     <>
-      <StickySubnav items={items.map((i) => ({ id: i.key, label: i.label }))} applyHref={enquireHref} />
+      <StickySubnav items={items.map((i) => ({ id: i.key, label: i.label }))} applyHref={`/signup?next=${encodeURIComponent(`/certifications/${c.slug}`)}`} />
       <Breadcrumb items={[{ label: "Home", href: "/" }, { label: "Certifications", href: "/certifications" }, { label: c.name }]} />
       <PageHero
         title={c.name} lead={c.summary || undefined}
@@ -173,8 +174,8 @@ export default async function CertificationPage({ params }: Params) {
           {banner && <Image src={banner} alt="" width={1200} height={400} priority className="mt-8 aspect-[3/1] w-full rounded-[var(--radius)] object-cover" />}
         </>}
       >
-        {c.isPaid && c.price ? <ButtonLink href={`/checkout/certifications/${c.slug}`}>Get it for {paidPrice(c)}</ButtonLink> : null}
-        <ButtonLink href={enquireHref} variant={c.isPaid && c.price ? "secondary" : "primary"} event="click_enquire_now" eventProps={{ cta_id: "certification_hero" }}>Ask about this certification</ButtonLink>
+        <CertAction id={c.id} slug={c.slug} paid={c.isPaid} price={c.isPaid && c.price ? paidPrice(c) : ""} />
+        <ButtonLink href={enquireHref} variant="secondary" event="click_enquire_now" eventProps={{ cta_id: "certification_hero" }}>Ask about this certification</ButtonLink>
       </PageHero>
       {rhythm(items)}
     </>
