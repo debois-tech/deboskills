@@ -13,7 +13,7 @@ import { serverClient } from "@/lib/supabase/server";
 export const metadata: Metadata = { title: "Your ticket", robots: { index: false, follow: false } };
 export const dynamic = "force-dynamic";
 
-type Row = { title: string; slug: string; starts_at: string | null; ends_at: string | null; venue: string | null; banner_path: string | null };
+type Row = { title: string; slug: string; starts_at: string | null; ends_at: string | null; venue: string | null; banner_path: string | null; event_resources: { title: string; url: string }[] | null };
 const stamp = (iso: string) => new Date(iso).toISOString().replace(/[-:]|\.\d{3}/g, "");
 
 export default async function TicketPage({ params }: { params: Promise<{ code: string }> }) {
@@ -21,7 +21,7 @@ export default async function TicketPage({ params }: { params: Promise<{ code: s
   const user = await requireRole(ROLES);
   const { code } = await params;
   const sb = await serverClient();
-  const { data } = await sb.from("event_registrations").select("event_id, events(title, slug, starts_at, ends_at, venue, banner_path)").eq("ticket_code", code).eq("user_id", user.userId).neq("status", "cancelled").maybeSingle();
+  const { data } = await sb.from("event_registrations").select("event_id, events(title, slug, starts_at, ends_at, venue, banner_path, event_resources(title, url))").eq("ticket_code", code).eq("user_id", user.userId).neq("status", "cancelled").maybeSingle();
   const e = (Array.isArray(data?.events) ? data.events[0] : data?.events) as Row | null | undefined;
   if (!data || !e) notFound();
   // Row Level Security returns the join link only to admins and to people holding a ticket for this event.
@@ -60,6 +60,14 @@ export default async function TicketPage({ params }: { params: Promise<{ code: s
             </div>
           </div>
         </div>
+        {(e.event_resources ?? []).length > 0 && (
+          <div className="mt-4 rounded-[var(--radius-lg)] border border-line bg-wash p-6">
+            <h2 className="display text-xl">Recordings and resources</h2>
+            <ul className="mt-3 divide-y divide-line">
+              {(e.event_resources ?? []).map((r, i) => <li key={i}><a href={r.url} target="_blank" rel="noopener noreferrer" className="flex min-h-12 items-center font-semibold underline-offset-4 hover:underline">{r.title}<span className="sr-only"> (opens in a new tab)</span></a></li>)}
+            </ul>
+          </div>
+        )}
         <p className="mt-6 text-center"><Link href="/account/events" className="inline-flex min-h-11 items-center text-sm font-semibold underline underline-offset-4">All your events</Link></p>
       </div>
     </section>

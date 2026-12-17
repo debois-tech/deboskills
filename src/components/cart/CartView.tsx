@@ -1,6 +1,8 @@
 "use client";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
+import { saveOrder } from "./order";
 import { Cover, EmptyTile, tileClass } from "@/components/bento/Tiles";
 import { useMe } from "@/components/bento/useMe";
 import { buttonClass } from "@/components/ui";
@@ -86,11 +88,12 @@ const SECTIONS = [
 
 export function CartView() {
   const me = useMe();
+  const router = useRouter();
   const [code, setCode] = useState("");
   const { items, ready, quote, lines, loading, error, retry } = useQuote(code);
   const [pending, start] = useTransition();
   const [failed, setFailed] = useState("");
-  const [done, setDone] = useState<CartLine[] | null>(null);
+  const [done, setDone] = useState(false);
   const buyable = lines.filter((l) => l.status === "ok");
 
   const getAccess = (q: Quote) => {
@@ -100,9 +103,10 @@ export function CartView() {
       try {
         const res = await checkoutFree(items, q.coupon ?? "");
         if ("error" in res) { setFailed(res.error); retry(); return; }
-        setDone(granting);
+        setDone(true);
+        saveOrder(granting);
         granting.forEach((l) => removeFromCart(l.id));
-        window.scrollTo({ top: 0 });
+        router.push("/checkout/success");
       } catch {
         setFailed("We could not complete this just now. Check your connection and try again.");
       }
@@ -110,25 +114,7 @@ export function CartView() {
   };
 
   let body: React.ReactNode;
-  if (done) {
-    body = (
-      <div className={`${darkTile} max-w-2xl sm:p-10`} role="status">
-        <h2 className="display text-4xl sm:text-5xl">You are in.</h2>
-        <p className="mt-3 text-lg text-muted">{done.some((l) => l.kind === "event") ? "Everything is in your account, and we are emailing your event ticket." : "Everything is in your account, ready when you are."}</p>
-        <ul className="mt-6 divide-y divide-line border-y border-line">
-          {done.map((l) => (
-            <li key={l.id} className="flex items-baseline justify-between gap-4 py-3">
-              <span className="font-semibold">{l.title}</span><span className="shrink-0 text-sm text-muted">{KIND[l.kind].label}</span>
-            </li>
-          ))}
-        </ul>
-        <div className="mt-8 flex flex-wrap gap-3">
-          <Link href="/account" className={buttonClass()}>Go to My learning</Link>
-          <Link href="/programs" className={buttonClass("secondary")}>Keep browsing</Link>
-        </div>
-      </div>
-    );
-  } else if (!ready || (items.length > 0 && !quote && loading)) {
+  if (done || !ready || (items.length > 0 && !quote && loading)) {
     body = (
       <div aria-busy="true" className="grid gap-4 lg:grid-cols-[1fr_22rem]">
         <span className="sr-only" role="status">Loading your cart</span>

@@ -83,12 +83,12 @@ export function HomepageSectionForm({ section: s, items, media }: { section: Hom
       )}
 
       {IMAGE_KEYS.includes(s.key) && (
-        <Group title="Image" hint={s.key === "hero" ? "Optional. Shown instead of the learning-path diagram. Pick from the media library." : "Optional. Pick from the media library."}>
+        <Group title="Image" hint={s.key === "hero" ? "Optional. Shown instead of the learning-path diagram." : "Optional."}>
           <ImagePicker name="image" legend="Section image" value={s.imagePath} media={media} error={e.image} />
         </Group>
       )}
 
-      <div className="sticky bottom-0 -mx-5 border-t border-line bg-paper/95 px-5 py-4 sm:-mx-8 sm:px-8">
+      <div className="sticky bottom-0 -mx-5 border-t border-line bg-paper px-5 py-4 sm:-mx-8 sm:px-8">
         <button type="submit" disabled={pending} className={adminButton}>{pending ? "Saving…" : "Save to draft"}</button>
         <span className="ml-4 text-sm text-muted">Saving does not change the live homepage.</span>
       </div>

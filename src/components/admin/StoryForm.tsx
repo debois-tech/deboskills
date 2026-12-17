@@ -38,7 +38,7 @@ export function StoryForm({ story: s, programs, batches, media }: {
         </div>
       </Group>
 
-      <Group title="Photograph" hint="Pick from the media library.">
+      <Group title="Photograph">
         <ImagePicker name="photo" legend="Student photograph" value={s?.photoPath ?? ""} media={media} error={e.photo} />
       </Group>
 
@@ -49,7 +49,7 @@ export function StoryForm({ story: s, programs, batches, media }: {
         <label className="flex min-h-11 items-center gap-3 font-semibold"><input type="checkbox" name="isFeatured" defaultChecked={s?.isFeatured} className="size-5 accent-[var(--brand)]" />Featured story (listed first)</label>
       </Group>
 
-      <div className="sticky bottom-0 -mx-5 border-t border-line bg-paper/95 px-5 py-4 sm:-mx-8 sm:px-8">
+      <div className="sticky bottom-0 -mx-5 border-t border-line bg-paper px-5 py-4 sm:-mx-8 sm:px-8">
         <button type="submit" disabled={pending} className={adminButton}>{pending ? "Saving…" : s ? "Save changes" : "Create story"}</button>
       </div>
     </form>

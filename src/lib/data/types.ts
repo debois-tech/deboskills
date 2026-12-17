@@ -151,10 +151,10 @@ export type SiteEvent = {
 export const eventAcceptsRegistration = (e: Pick<SiteEvent, "phase" | "registrationDeadline" | "startsAt" | "endsAt">, now = new Date()) =>
   e.phase === "registration_open" && !(e.registrationDeadline && e.registrationDeadline < todayIst(now)) && !eventHasEnded(e, now);
 
-/** The event has happened: its end (or its start, when no end is set) is in the past. An event with no dates never ends by itself. */
+/** The event has happened: its end is in the past, or two hours past its start when no end is set. An event with no dates never ends by itself. */
 export function eventHasEnded(e: Pick<SiteEvent, "startsAt" | "endsAt">, now = new Date()): boolean {
-  const t = e.endsAt ?? e.startsAt;
-  return Boolean(t) && new Date(t as string) < now;
+  if (e.endsAt) return new Date(e.endsAt) < now;
+  return Boolean(e.startsAt) && +new Date(e.startsAt as string) + 2 * 3600_000 < +now;
 }
 
 // ---------- mentors, student stories, student projects ----------

@@ -45,7 +45,7 @@ export default async function HomepageAdminPage({ searchParams }: { searchParams
               return (
                 <tr key={s.key} className="max-md:grid max-md:grid-cols-[1.5rem_auto_1fr] max-md:items-center max-md:gap-x-3 max-md:gap-y-3 max-md:p-4">
                   <td className={`${td} max-md:!self-start max-md:!p-0`}>{i + 1}</td>
-                  <td className={`${td} max-md:col-span-2 max-md:!p-0`}><p className="font-semibold">{HOME_SECTION_LABEL[s.key]}</p>{hero && <p className="text-sm text-muted">Always first and always shown.</p>}</td>
+                  <td className={`${td} max-md:col-span-2 max-md:!p-0`}><p className="font-semibold">{HOME_SECTION_LABEL[s.key]}</p>{hero && <p className="text-sm text-muted">Always first and always shown.</p>}{["certifications", "mentors", "internships", "projects", "stories", "testimonials", "student_projects"].includes(s.key) && <p className="text-sm text-muted">Not a section in the current design, so publishing it shows nothing.</p>}</td>
                   <td className={`${td} max-md:col-start-2 max-md:!p-0`}><Pill tone={s.isEnabled ? "good" : "plain"}>{s.isEnabled ? "Shown" : "Hidden"}</Pill></td>
                   <td className={`${td} max-md:!p-0 max-md:text-sm`}>{diff ? "Changed" : <span className="text-muted">Same as live</span>}</td>
                   <td className={`${td} max-md:col-span-3 max-md:!p-0 md:whitespace-nowrap`}>

@@ -30,7 +30,7 @@ export function ProjectForm({ project: p, programs, media }: { project?: Student
         </div>
       </Group>
 
-      <Group title="Project image" hint="Pick from the media library.">
+      <Group title="Project image">
         <ImagePicker name="image" legend="Project image" value={p?.imagePath ?? ""} media={media} error={e.image} />
       </Group>
 
@@ -41,7 +41,7 @@ export function ProjectForm({ project: p, programs, media }: { project?: Student
         <label className="flex min-h-11 items-center gap-3 font-semibold"><input type="checkbox" name="isFeatured" defaultChecked={p?.isFeatured} className="size-5 accent-[var(--brand)]" />Featured project (listed first)</label>
       </Group>
 
-      <div className="sticky bottom-0 -mx-5 border-t border-line bg-paper/95 px-5 py-4 sm:-mx-8 sm:px-8">
+      <div className="sticky bottom-0 -mx-5 border-t border-line bg-paper px-5 py-4 sm:-mx-8 sm:px-8">
         <button type="submit" disabled={pending} className={adminButton}>{pending ? "Saving…" : p ? "Save changes" : "Create project"}</button>
       </div>
     </form>

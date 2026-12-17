@@ -7,7 +7,7 @@ import { formatInr } from "@/lib/format";
 
 export const metadata: Metadata = { title: "Purchases" };
 
-const HOW: Record<string, string> = { free: "Free", admin: "Given by admin", razorpay: "Razorpay" };
+const HOW: Record<string, string> = { free: "Free", admin: "Given by admin", razorpay: "Razorpay", test: "Test payment" };
 
 export default async function PurchasesPage() {
   const [{ courses, certs }, tickets] = await Promise.all([getEnrollments(), getTickets()]);

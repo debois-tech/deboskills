@@ -917,6 +917,21 @@ const { randomUUID } = await import("node:crypto");
     await db.exec("reset role");
     ok((await one(`select uses from coupons where code = 'FULLFREE'`)).uses === 1, "a redeemed code counts one use");
     {
+      const tp = await id1(`insert into programs (slug, title, status, is_paid, fee_amount) values ('cart-test-pay', 'Cart test pay', 'published', true, 4999) returning id`);
+      const cart = items(["program", tp]);
+      await as("authenticated", co2);
+      await rejects(() => db.query("select cart_checkout_test($1, $2::jsonb)", [co2, cart]), "a student cannot call the test payment from the browser", "42501");
+      await rejects(() => db.query("select cart_grant($1::jsonb, '', true)", [cart]), "nor the grant behind it", "42501");
+      await as("anon");
+      await rejects(() => db.query("select cart_checkout_test($1, $2::jsonb)", [co2, cart]), "nor can a visitor", "42501");
+      await as("service_role");
+      const paid = (await db.query("select cart_checkout_test($1, $2::jsonb) r", [co2, cart])).rows[0].r;
+      await db.exec("reset role");
+      const row = await one(`select source, amount from enrollments where program_id = '${tp}' and user_id = '${co2}'`);
+      ok(paid.granted === 1 && row.source === "test" && row.amount === 4999, "the server's test payment gives access and records it as a test payment");
+      await db.query("delete from enrollments where program_id = $1", [tp]);
+    }
+    {
       const again = await id1(`insert into programs (slug, title, status, is_paid, fee_amount) values ('cart-again', 'Cart again', 'published', true, 300) returning id`);
       await db.exec(`update coupons set max_uses = null where code = 'FULLFREE'`);
       await as("authenticated", co);

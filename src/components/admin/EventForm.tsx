@@ -71,7 +71,7 @@ export function EventForm({ event: ev, media, tags, joinUrl = "" }: { event?: Si
           fields={[{ key: "question", label: "Question", kind: "text" }, { key: "answer", label: "Answer", kind: "textarea" }, { key: "isPublished", label: "Show on the website", kind: "checkbox" }]} />
       </Group>
 
-      <Group title="Banner" hint="Pick from the media library.">
+      <Group title="Banner">
         <ImagePicker name="banner" legend="Event banner" value={ev?.bannerPath ?? ""} media={media} error={e.banner} />
       </Group>
 
@@ -92,7 +92,7 @@ export function EventForm({ event: ev, media, tags, joinUrl = "" }: { event?: Si
         <label className="flex min-h-11 items-center gap-3 font-semibold"><input type="checkbox" name="isFeatured" defaultChecked={ev?.isFeatured} className="size-5 accent-[var(--brand)]" />Featured event</label>
       </Group>
 
-      <div className="sticky bottom-0 -mx-5 border-t border-line bg-paper/95 px-5 py-4 sm:-mx-8 sm:px-8">
+      <div className="sticky bottom-0 -mx-5 border-t border-line bg-paper px-5 py-4 sm:-mx-8 sm:px-8">
         <button type="submit" disabled={pending} className={adminButton}>{pending ? "Saving…" : ev ? "Save changes" : "Create event"}</button>
       </div>
     </form>

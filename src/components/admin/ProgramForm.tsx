@@ -153,10 +153,10 @@ function Form({ program, media, categories, certifications, tags, content, initi
       <div hidden={step !== 2} className="space-y-10">
       <Group title="Price" hint="Untick for a free program. Tick and leave the fee empty to show Price on request. Whole rupees. Batches can override the fee on their own screen.">
         <label className="flex min-h-11 items-center gap-3 font-semibold"><input type="checkbox" name="isPaid" checked={paid} onChange={(ev) => setPaid(ev.target.checked)} className="size-5 accent-[var(--brand)]" />This has a cost</label>
+        <div className="max-w-sm"><label htmlFor="registrationDeadline" className={adminLabel}>Registration deadline <span className="font-normal text-muted">(optional)</span></label><input id="registrationDeadline" name="registrationDeadline" type="date" defaultValue={p?.registrationDeadline ?? ""} className={adminField} {...f("registrationDeadline")} /><p className="mt-1 text-sm text-muted">After this day nobody can get the program, free or paid.</p>{err("registrationDeadline")}</div>
         <div hidden={!paid} className="grid gap-5 sm:grid-cols-2">
           <div><label htmlFor="feeAmount" className={adminLabel}>Fee (₹)</label><input id="feeAmount" name="feeAmount" inputMode="numeric" defaultValue={p?.feeAmount ?? ""} maxLength={12} className={adminField} {...f("feeAmount")} />{err("feeAmount")}</div>
           <div><label htmlFor="discountedFeeAmount" className={adminLabel}>Discounted fee (₹)</label><input id="discountedFeeAmount" name="discountedFeeAmount" inputMode="numeric" defaultValue={p?.discountedFeeAmount ?? ""} maxLength={12} className={adminField} {...f("discountedFeeAmount")} /><p className="mt-1 text-sm text-muted">Optional. When set, this is the price shown and the fee is struck through.</p>{err("discountedFeeAmount")}</div>
-          <div><label htmlFor="registrationDeadline" className={adminLabel}>Registration deadline</label><input id="registrationDeadline" name="registrationDeadline" type="date" defaultValue={p?.registrationDeadline ?? ""} className={adminField} {...f("registrationDeadline")} />{err("registrationDeadline")}</div>
           <div><label htmlFor="installmentText" className={adminLabel}>Instalment options</label><textarea id="installmentText" name="installmentText" rows={2} defaultValue={p?.installmentText} className={adminField} /></div>
           <div><label htmlFor="feeInclusions" className={adminLabel}>What the fee includes</label><textarea id="feeInclusions" name="feeInclusions" rows={3} defaultValue={p?.feeInclusions} className={adminField} /></div>
           <div><label htmlFor="paymentInstructions" className={adminLabel}>Payment instructions</label><textarea id="paymentInstructions" name="paymentInstructions" rows={3} defaultValue={p?.paymentInstructions} className={adminField} /></div>
@@ -201,7 +201,7 @@ function Form({ program, media, categories, certifications, tags, content, initi
           ]} />
       </Group>
 
-      <Group title="Images" hint="Pick from the media library. Save this program first if you need to upload new images, then come back.">
+      <Group title="Images">
         <ImagePicker name="image" legend="Thumbnail (cards)" hint="Wide images (16:9) look best." value={p?.imagePath ?? ""} media={media} error={e.image} />
         <ImagePicker name="banner" legend="Banner (top of the program page)" value={p?.bannerPath ?? ""} media={media} />
         <ImagePicker name="socialImage" legend="Social sharing image" value={p?.socialImagePath ?? ""} media={media} />
@@ -227,7 +227,7 @@ function Form({ program, media, categories, certifications, tags, content, initi
 
       </div>
 
-      <div className="sticky bottom-0 -mx-5 flex flex-wrap gap-3 border-t border-line bg-paper/95 px-5 py-4 sm:-mx-8 sm:px-8">
+      <div className="sticky bottom-0 -mx-5 flex flex-wrap gap-3 border-t border-line bg-paper px-5 py-4 sm:-mx-8 sm:px-8">
         {step > 0 && <button type="button" onClick={() => setStep(step - 1)} className={adminButtonQuiet}>Back</button>}
         {step < STEPS.length - 1 && <button key="next" type="button" onClick={() => setStep(step + 1)} className={p ? adminButtonQuiet : adminButton}>Next</button>}
         {(p || step === STEPS.length - 1) && <button key="save" type="submit" disabled={pending} className={adminButton}>{pending ? "Saving…" : p ? "Save changes" : "Create program"}</button>}

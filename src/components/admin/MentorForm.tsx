@@ -30,7 +30,7 @@ export function MentorForm({ mentor: m, programs, media }: { mentor?: Mentor; pr
         </div>
       </Group>
 
-      <Group title="Photograph" hint="Pick from the media library.">
+      <Group title="Photograph">
         <ImagePicker name="photo" legend="Profile photograph" value={m?.photoPath ?? ""} media={media} error={e.photo} />
       </Group>
 
@@ -54,7 +54,7 @@ export function MentorForm({ mentor: m, programs, media }: { mentor?: Mentor; pr
         <label className="flex min-h-11 items-center gap-3 font-semibold"><input type="checkbox" name="isFeatured" defaultChecked={m?.isFeatured} className="size-5 accent-[var(--brand)]" />Featured mentor (listed first)</label>
       </Group>
 
-      <div className="sticky bottom-0 -mx-5 border-t border-line bg-paper/95 px-5 py-4 sm:-mx-8 sm:px-8">
+      <div className="sticky bottom-0 -mx-5 border-t border-line bg-paper px-5 py-4 sm:-mx-8 sm:px-8">
         <button type="submit" disabled={pending} className={adminButton}>{pending ? "Saving…" : m ? "Save changes" : "Create mentor"}</button>
       </div>
     </form>

@@ -23,7 +23,10 @@ function MentorTile({ m }: { m: Mentor }) {
       <div className="p-3 pt-4">
         <h3 className="display text-2xl">{m.name}</h3>
         {m.designation && <p className="mt-1 text-sm font-semibold text-muted">{m.designation}</p>}
+        {m.expertise.length > 0 && <ul aria-label="Expertise" className="mt-3 flex flex-wrap gap-1.5">{m.expertise.map((x) => <li key={x} className="rounded-full bg-forest-3 px-2.5 py-0.5 text-xs font-semibold">{x}</li>)}</ul>}
         {m.bio && <p className="mt-3 text-[15px] leading-relaxed text-muted">{m.bio}</p>}
+        {m.experience && <p className="mt-3 whitespace-pre-line text-[15px] leading-relaxed"><span className="font-semibold">Experience: </span>{m.experience}</p>}
+        {m.programs.length > 0 && <p className="mt-3 text-[15px]"><span className="font-semibold">Teaches: </span>{m.programs.map((p) => p.title).join(", ")}</p>}
         {links.length > 0 && (
           <ul className="mt-4 flex flex-wrap gap-2">
             {links.map(([label, url]) => (

@@ -8,7 +8,7 @@ import { revokeAccess } from "../student-actions";
 export const metadata = { title: "Payments" };
 
 type Row = { id: string; amount: number; source: string; created_at: string; profiles: { full_name: string; email: string } | null; programs: { title: string } | null; certifications: { name: string } | null };
-const SOURCE: Record<string, string> = { free: "Free", admin: "Given by admin", razorpay: "Razorpay" };
+const SOURCE: Record<string, string> = { free: "Free", admin: "Given by admin", razorpay: "Razorpay", test: "Test payment" };
 
 export default async function PaymentsPage({ searchParams }: { searchParams: Promise<{ saved?: string; error?: string; email?: string }> }) {
   await requireRole(ADMIN);

@@ -8,7 +8,7 @@ import { EVENTS_PAGE } from "@/content/pages";
 import { SITE } from "@/content/site";
 import { getPublishedEvent } from "@/lib/data/public";
 import { EVENT_TYPE_LABEL, MODE_LABEL, eventAcceptsRegistration, eventHasEnded } from "@/lib/data/types";
-import { formatDateTime, paragraphs } from "@/lib/format";
+import { formatDate, formatDateTime, paragraphs } from "@/lib/format";
 import { pageMeta } from "@/lib/seo";
 import { paidPrice } from "@/lib/student/items";
 import { noticeKind } from "@/lib/student/notices";
@@ -28,7 +28,7 @@ export default async function EventPage({ params }: Params) {
   const e = await getPublishedEvent((await params).slug);
   if (!e) notFound();
 
-  const state = eventHasEnded(e) || e.phase === "completed" ? "ended" : eventAcceptsRegistration(e) ? "open" : "closed";
+  const state = eventHasEnded(e) || e.phase === "completed" ? "ended" : e.phase === "upcoming" ? "soon" : eventAcceptsRegistration(e) ? "open" : "closed";
   const description = paragraphs(e.description);
   const faqs = e.faqs.filter((f) => f.isPublished).map((f) => ({ question: f.question, answer: f.answer }));
   const card = `${tileClass} p-6 sm:p-8`;
@@ -81,7 +81,8 @@ export default async function EventPage({ params }: Params) {
           </div>
           <AttendCard id={e.id} slug={e.slug} price={paidPrice(e)} paid={e.isPaid} payable={e.isPaid && Boolean(e.price)} state={state}
             live={noticeKind(e.startsAt, e.endsAt) === "live"} where={e.venue}
-            when={e.startsAt ? `${formatDateTime(e.startsAt)}. ${EVENTS_PAGE.timeNote}` : "Date to be announced"} />
+            deadline={e.registrationDeadline ? formatDate(e.registrationDeadline) : ""}
+            when={e.startsAt ? `${formatDateTime(e.startsAt)}${e.endsAt ? ` to ${formatDateTime(e.endsAt)}` : ""}. ${EVENTS_PAGE.timeNote}` : "Date to be announced"} />
         </div>
       </section>
     </>

@@ -6,7 +6,7 @@ export const metadata = { title: "Site content" };
 
 const LINKS = [
   ["/admin/homepage", "Homepage", "Headline, sections and their order"],
-  ["/admin/pages", "Pages", "About, contact and the other text pages"],
+  ["/admin/pages", "Pages", "About, privacy policy and terms. Contact details are in Settings"],
   ["/admin/navigation", "Navigation", "Links in the header and footer"],
   ["/admin/faqs", "FAQs", "Questions shown across the site"],
   ["/admin/media", "Media", "Images for covers, posters and photos"],

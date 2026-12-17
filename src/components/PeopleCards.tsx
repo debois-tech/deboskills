@@ -38,7 +38,11 @@ export function MentorCard({ mentor: m }: { mentor: Mentor }) {
           {m.programs.map((p, i) => <span key={p.slug}>{i > 0 && ", "}<Link href={`/programs/${p.slug}`} className="underline underline-offset-4 hover:text-brand-text">{p.title}</Link></span>)}
         </p>
       )}
-      {m.linkedinUrl && <p className="mt-auto pt-4"><Out href={m.linkedinUrl}>LinkedIn profile</Out></p>}
+      {(m.linkedinUrl || m.githubUrl || m.websiteUrl) && (
+        <p className="mt-auto flex flex-wrap gap-x-5 pt-4">
+          {m.linkedinUrl && <Out href={m.linkedinUrl}>LinkedIn</Out>}{m.githubUrl && <Out href={m.githubUrl}>GitHub</Out>}{m.websiteUrl && <Out href={m.websiteUrl}>Website</Out>}
+        </p>
+      )}
     </article>
   );
 }

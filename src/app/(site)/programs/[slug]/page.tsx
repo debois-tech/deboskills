@@ -12,7 +12,7 @@ import { CERT_ISSUER_NOTE } from "@/content/pages";
 import { SITE } from "@/content/site";
 import { mediaUrl } from "@/lib/admin/media";
 import { getPreviewLessons, getProgramPeople, getPublishedProgram } from "@/lib/data/public";
-import { CERT_RELATIONSHIP_LABEL, MODE_LABEL } from "@/lib/data/types";
+import { CERT_RELATIONSHIP_LABEL, MODE_LABEL, batchIsOpen, todayIst } from "@/lib/data/types";
 import { formatDate, paragraphs, priceOf } from "@/lib/format";
 import { pageMeta } from "@/lib/seo";
 import { programPrice } from "@/lib/student/items";
@@ -96,10 +96,10 @@ export default async function ProgramPage({ params }: Params) {
               </ul>
             </Card>
           )}
-          {p.outcomes.length > 0 && (
-            <Card title="What you will learn">
-              <Bullets items={p.outcomes} />
-              {p.tools.length > 0 && <ul aria-label="Tools and technologies" className="mt-6 flex flex-wrap gap-2">{p.tools.map((t) => <li key={t}><Tag>{t}</Tag></li>)}</ul>}
+          {(p.outcomes.length > 0 || p.tools.length > 0) && (
+            <Card title={p.outcomes.length ? "What you will learn" : "Tools and technologies"}>
+              {p.outcomes.length > 0 && <Bullets items={p.outcomes} />}
+              {p.tools.length > 0 && <ul aria-label="Tools and technologies" className={`flex flex-wrap gap-2 ${p.outcomes.length ? "mt-6" : ""}`}>{p.tools.map((t) => <li key={t}><Tag>{t}</Tag></li>)}</ul>}
             </Card>
           )}
           {(p.modules.length > 0 || p.lessonTitles.length > 0) && (
@@ -149,7 +149,7 @@ export default async function ProgramPage({ params }: Params) {
           {faqs.length > 0 && <Card title="Questions" wide><FAQAccordion items={faqs} /></Card>}
         </div>
       </section>
-      <BuyBar id={p.id} slug={p.slug} price={programPrice(p)} listPrice={price?.list || undefined} paid={p.isPaid} payable={price !== null} talkHref={applyHref} />
+      <BuyBar id={p.id} slug={p.slug} price={programPrice(p)} listPrice={price?.list || undefined} paid={p.isPaid} payable={price !== null} open={!(p.registrationDeadline && p.registrationDeadline < todayIst()) && (!p.batches.length || p.batches.some((b) => batchIsOpen(b)))} talkHref={applyHref} />
     </>
   );
 }

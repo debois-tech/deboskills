@@ -68,7 +68,7 @@ export function InternshipForm({ internship: i }: { internship?: Internship }) {
         <label className="flex min-h-11 items-center gap-3 font-semibold"><input type="checkbox" name="isFeatured" defaultChecked={i?.isFeatured} className="size-5 accent-[var(--brand)]" />Featured internship</label>
       </Group>
 
-      <div className="sticky bottom-0 -mx-5 border-t border-line bg-paper/95 px-5 py-4 sm:-mx-8 sm:px-8">
+      <div className="sticky bottom-0 -mx-5 border-t border-line bg-paper px-5 py-4 sm:-mx-8 sm:px-8">
         <button type="submit" disabled={pending} className={adminButton}>{pending ? "Saving…" : i ? "Save changes" : "Create internship"}</button>
       </div>
     </form>

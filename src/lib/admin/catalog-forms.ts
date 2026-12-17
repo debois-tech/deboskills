@@ -9,7 +9,7 @@ function readCost(fd: FormData, errors: ProgramErrors) {
   const isPaid = checked(fd, "isPaid");
   const price = money(fd, "price", errors, "The price");
   if (isPaid && !price && !errors.price) errors.price = "Enter the price, or untick This has a cost.";
-  return { isPaid, price, tagIds: readTagIds(fd) };
+  return { isPaid, price: price || null, tagIds: readTagIds(fd) };
 }
 
 /** Parsing and validation for batches, certification providers and certifications. Pure, so it can be unit tested. */
@@ -187,7 +187,7 @@ export function parseEventForm(fd: FormData): { value: EventInput; errors: Progr
     value: {
       ...readCost(fd, errors), joinUrl: joinUrl ?? "",
       title, slug, summary: text(fd, "summary", 400), description: text(fd, "description", 8000), type: pick(EVENT_TYPES, text(fd, "type", 20)) ?? "workshop", mode: pick(DELIVERY_MODES, modeRaw),
-      venue: text(fd, "venue", 600), startsAt, endsAt, agenda: lines(text(fd, "agenda", 4000)), registrationDeadline: isoDate(fd, "registrationDeadline", errors, "the registration deadline"), capacity,
+      venue: text(fd, "venue", 600), startsAt, endsAt, agenda: lines(text(fd, "agenda", 4000), 40, false), registrationDeadline: isoDate(fd, "registrationDeadline", errors, "the registration deadline"), capacity,
       banner: text(fd, "banner", 80), isFeatured: checked(fd, "isFeatured"), phase: pick(EVENT_PHASES, text(fd, "phase", 30)) ?? "upcoming", status: pick(PROGRAM_STATUSES, text(fd, "status", 20)) ?? "draft",
       seoTitle: text(fd, "seoTitle", 70), seoDescription: text(fd, "seoDescription", 170),
       speakers, resources: resources.map((r) => ({ title: r.title, url: r.url ?? "" })), faqs,

@@ -5,7 +5,7 @@ import { EmptyTile, tileClass } from "@/components/bento/Tiles";
 import { buttonClass } from "@/components/ui";
 import { requireRole, ROLES } from "@/lib/admin/auth";
 import { supabaseConfigured } from "@/lib/data/mode";
-import { paragraphs } from "@/lib/format";
+import { formatDate, paragraphs } from "@/lib/format";
 import { setLessonDone } from "@/lib/student/actions";
 import { youtubeEmbed } from "@/lib/student/youtube";
 import { serverClient } from "@/lib/supabase/server";
@@ -14,6 +14,7 @@ export const metadata: Metadata = { title: "My course", robots: { index: false, 
 export const dynamic = "force-dynamic";
 
 type Lesson = { id: string; title: string; video_url: string; section?: string };
+type BatchRow = { code: string; start_date: string | null; end_date: string | null; schedule: string };
 const TABS = [["lessons", "Lessons"], ["booklet", "Booklet"], ["links", "Links"]] as const;
 
 export default async function LearnPage({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<{ lesson?: string; tab?: string }> }) {
@@ -22,7 +23,7 @@ export default async function LearnPage({ params, searchParams }: { params: Prom
   const [{ slug }, query] = await Promise.all([params, searchParams]);
   const sb = await serverClient();
   // Signed-in client, no status filter: admins see any program, and an enrolled student keeps theirs after it is archived (programs_read_enrolled).
-  const { data: program } = await sb.from("programs").select("id, title").eq("slug", slug).maybeSingle();
+  const { data: program } = await sb.from("programs").select("id, title, venue, batches(code, start_date, end_date, schedule)").eq("slug", slug).maybeSingle();
   if (!program) notFound();
   const [{ data: enrollment }, { data: content }] = await Promise.all([
     sb.from("enrollments").select("done_lesson_ids").eq("user_id", user.userId).eq("program_id", program.id).maybeSingle(),
@@ -48,6 +49,8 @@ export default async function LearnPage({ params, searchParams }: { params: Prom
     else groups.push({ section, from: i, items: [l] });
   });
   const href = (id: string) => `/learn/${slug}?lesson=${encodeURIComponent(id)}`;
+  const venue = (program.venue as string | null) ?? "";
+  const batches = (program.batches ?? []) as BatchRow[];
 
   return (
     <section className="bg-paper py-8 text-ink on-dark sm:py-12" aria-labelledby="learn-title">
@@ -61,6 +64,20 @@ export default async function LearnPage({ params, searchParams }: { params: Prom
             <progress value={count} max={lessons.length} aria-label="Course progress" className="h-2 w-full overflow-hidden rounded-full bg-wash [&::-moz-progress-bar]:bg-[#4aae5e] [&::-webkit-progress-bar]:bg-[#262626] [&::-webkit-progress-value]:bg-[#4aae5e]" />
             <p className="whitespace-nowrap text-sm text-muted">{count} of {lessons.length} done</p>
           </div>
+        )}
+        {(venue || batches.length > 0) && (
+          <dl className={`${tileClass} mt-6 grid gap-4 p-5 text-[15px] sm:grid-cols-2`}>
+            {venue && <div><dt className="text-sm text-muted">Where</dt><dd className="mt-1 whitespace-pre-line font-semibold">{venue}</dd></div>}
+            {batches.map((b, i) => (
+              <div key={i}>
+                <dt className="text-sm text-muted">{b.code || "Batch"}</dt>
+                <dd className="mt-1 font-semibold">
+                  {[b.start_date && `Starts ${formatDate(b.start_date)}`, b.end_date && `ends ${formatDate(b.end_date)}`].filter(Boolean).join(", ") || "Dates to be announced"}
+                  {b.schedule && <span className="block font-normal text-muted">{b.schedule}</span>}
+                </dd>
+              </div>
+            ))}
+          </dl>
         )}
         <nav aria-label="Course sections" className="mt-6 flex gap-2">
           {TABS.map(([k, label]) => (

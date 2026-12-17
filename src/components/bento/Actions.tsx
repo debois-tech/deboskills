@@ -24,8 +24,10 @@ function CartButton({ item, className, label = "Add to cart" }: { item: CartItem
 }
 
 /** The bar pinned to the bottom of a program page: price on the left, the one right next step on the right. */
-export function BuyBar({ id, slug, price, listPrice, paid, payable, talkHref }: {
+export function BuyBar({ id, slug, price, listPrice, paid, payable, open, talkHref }: {
   id: string; slug: string; price: string; listPrice?: string; paid: boolean;
+  /** false once the registration deadline has passed or no batch is taking people */
+  open: boolean;
   /** a paid program with a price set, so there is something to charge */
   payable: boolean; talkHref: string;
 }) {
@@ -42,6 +44,7 @@ export function BuyBar({ id, slug, price, listPrice, paid, payable, talkHref }: 
             <Link href={talkHref} className="inline-flex min-h-12 flex-1 items-center justify-center whitespace-nowrap rounded-full border border-[#6b6b6b] px-5 text-[15px] font-semibold hover:border-[#4aae5e] sm:flex-none">Talk to us</Link>
             {!me ? (!paid || payable) && <span aria-hidden className={`${cls} invisible`}>Add to cart</span>
               : enrolled ? <Link href={`/learn/${slug}`} className={cls}>Continue learning</Link>
+              : !open ? <span className="inline-flex min-h-12 flex-1 items-center justify-center whitespace-nowrap px-4 text-[15px] font-semibold text-[#a3a3a3]">Registration is closed</span>
               : (!paid || payable) && <CartButton item={{ kind: "program", id }} className={cls} />}
           </div>
         </div>
@@ -51,9 +54,9 @@ export function BuyBar({ id, slug, price, listPrice, paid, payable, talkHref }: 
 }
 
 /** The Attend card on an event page. Seats are counted by the database, so "all seats are taken" is learnt in the cart. */
-export function AttendCard({ id, price, paid, payable, when, where, state, live }: {
-  id: string; slug: string; price: string; paid: boolean; payable: boolean; when: string; where: string;
-  state: "open" | "closed" | "ended"; live: boolean;
+export function AttendCard({ id, price, paid, payable, when, where, deadline, state, live }: {
+  id: string; slug: string; price: string; paid: boolean; payable: boolean; when: string; where: string; deadline: string;
+  state: "open" | "soon" | "closed" | "ended"; live: boolean;
 }) {
   const me = useMe();
   const code = me?.signedIn ? me.tickets[id] : undefined;
@@ -65,11 +68,13 @@ export function AttendCard({ id, price, paid, payable, when, where, state, live 
       <dl className="mt-4 space-y-3 text-[15px]">
         <div><dt className="text-sm text-muted">When</dt><dd className="font-semibold">{when}</dd></div>
         {where && <div><dt className="text-sm text-muted">Where</dt><dd className="font-semibold">{where}</dd></div>}
+        {deadline && state !== "ended" && <div><dt className="text-sm text-muted">Register by</dt><dd className="font-semibold">{deadline}</dd></div>}
       </dl>
       <div className="mt-6">
         {code && state !== "ended" ? <Link href={`/account/tickets/${code}`} className={primary}>{live ? "Join now" : "View ticket"}</Link>
           : state === "ended" ? <p className={off}>Event ended</p>
           : state === "closed" ? <p className={off}>Registration is closed</p>
+          : state === "soon" ? <p className={off}>Registration opens soon</p>
           : !me ? <span aria-hidden className={`${primary} invisible`}>Add to cart</span>
           : paid && !payable ? <Link href="/contact" className={primary}>Talk to us</Link>
           : <CartButton item={{ kind: "event", id }} className={primary} />}
@@ -82,8 +87,9 @@ export function AttendCard({ id, price, paid, payable, when, where, state, live 
 /** The main button on a certification page. `price` is empty when nothing can be charged, and it is the only place the price shows. */
 export function CertAction({ id, paid, price }: { id: string; slug: string; paid: boolean; price: string }) {
   const me = useMe();
-  if (!me || (paid && !price)) return null;
+  if (!me) return null;
   const primary = buttonClass("primary");
   if (me.signedIn && me.certificationIds.includes(id)) return <Link href="/account/certifications" className={primary}>You have this. View it</Link>;
+  if (paid && !price) return null;
   return <CartButton item={{ kind: "certification", id }} className={primary} label={price ? `Add to cart · ${price}` : "Add to cart"} />;
 }

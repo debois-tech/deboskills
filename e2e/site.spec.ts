@@ -259,8 +259,8 @@ test("signup is three steps and needs interests before it can be finished", asyn
 test("student pages send a signed-out visitor to the login page", async ({ page }) => {
   for (const route of ["/learn/sample-ai-ml", "/checkout", "/account/courses", "/account/events", "/account/certifications", "/account/purchases", "/account/profile", "/account/tickets/DT-0000000000"]) {
     await page.goto(route);
-    // the proxy sends /checkout back to the cart after login
-    await expect(page, route).toHaveURL(route === "/checkout" ? /\/login(\?next=%2Fcart)?$/ : /\/login$/);
+    // with Supabase configured the proxy also remembers where to come back to
+    await expect(page, route).toHaveURL(/\/login(\?next=%2F.+)?$/);
   }
 });
 

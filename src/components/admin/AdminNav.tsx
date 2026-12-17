@@ -22,7 +22,7 @@ export function AdminNav({ items, children }: { items: { href: string; label: st
         <span className="truncate">{items.find((i) => i.href === current)?.label ?? "Menu"}</span>
       </button>
       <div id="admin-menu" className={`${open ? "flex" : "hidden"} flex-col gap-4 md:flex md:min-h-0 md:w-full md:flex-1`}>
-        <nav aria-label="Admin" className="flex flex-col gap-1 md:min-h-0 md:w-full md:flex-1 md:overflow-y-auto md:overflow-x-hidden md:overscroll-contain">
+        <nav aria-label="Admin" className="flex flex-col gap-1 md:min-h-0 md:w-full md:flex-1 md:overflow-y-auto md:overflow-x-hidden md:overscroll-contain md:[scrollbar-color:var(--line)_transparent] md:[scrollbar-width:thin]">
           {items.map((i) => {
             const active = i.href === current;
             return (

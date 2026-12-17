@@ -6,7 +6,7 @@ import { createCoupon, deleteCoupon, setCouponActive } from "./actions";
 
 export const metadata = { title: "Coupons" };
 
-type Row = { id: string; code: string; percent_off: number | null; amount_off: number | null; expires_on: string | null; max_uses: number | null; uses: number; is_active: boolean };
+type Row = { id: string; code: string; percent_off: number | null; amount_off: number | null; expires_on: string | null; max_uses: number | null; uses: number; is_active: boolean; used_by: string[] | null };
 
 function state(c: Row, today: string) {
   if (!c.is_active) return "Off";
@@ -18,9 +18,13 @@ function state(c: Row, today: string) {
 export default async function CouponsPage({ searchParams }: { searchParams: Promise<{ saved?: string; error?: string }> }) {
   await requireRole(ADMIN);
   const { saved, error } = await searchParams;
-  const list = await (await serverClient()).from("coupons").select("id, code, percent_off, amount_off, expires_on, max_uses, uses, is_active").order("code");
+  const sb = await serverClient();
+  const list = await sb.from("coupons").select("id, code, percent_off, amount_off, expires_on, max_uses, uses, is_active, used_by").order("code");
   if (list.error) console.error("coupons", list.error.message);
   const rows = (list.data ?? []) as Row[];
+  const users = [...new Set(rows.flatMap((c) => c.used_by ?? []))];
+  const people = users.length ? await sb.from("profiles").select("id, email").in("id", users) : null;
+  const email = new Map((people?.data ?? []).map((u) => [u.id as string, u.email as string]));
   const today = new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Kolkata" });
   const field = `${adminField} font-normal`;
   return (
@@ -51,7 +55,15 @@ export default async function CouponsPage({ searchParams }: { searchParams: Prom
                     <td className={`${td} font-mono font-semibold`}>{c.code}</td>
                     <td className={td}>{c.percent_off !== null ? `${c.percent_off}% off` : `${formatInr(c.amount_off ?? 0)} off`}</td>
                     <td className={td}>{c.expires_on ? formatDate(c.expires_on) : "No end date"}</td>
-                    <td className={`${td} tabular-nums`}>{c.uses}{c.max_uses !== null ? ` of ${c.max_uses}` : ""}</td>
+                    <td className={`${td} tabular-nums`}>
+                      {c.uses}{c.max_uses !== null ? ` of ${c.max_uses}` : ""}
+                      {(c.used_by ?? []).length > 0 && (
+                        <details className="text-sm">
+                          <summary className="min-h-11 cursor-pointer content-center font-semibold underline underline-offset-4">Who</summary>
+                          <ul className="space-y-1 text-muted">{(c.used_by ?? []).map((id, i) => <li key={i} className="break-all">{email.get(id) ?? "Deleted account"}</li>)}</ul>
+                        </details>
+                      )}
+                    </td>
                     <td className={td}><Pill tone={s === "Active" ? "good" : s === "Off" ? "plain" : "warn"}>{s}</Pill></td>
                     <td className={td}>
                       <div className="flex flex-wrap items-start justify-end gap-3">

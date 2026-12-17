@@ -518,7 +518,7 @@ begin
   -- A paid event takes no registration here: a ticket for it comes only from a payment.
   if not found or e.phase <> 'registration_open' or e.is_paid
      or (e.registration_deadline is not null and e.registration_deadline < (now() at time zone 'Asia/Kolkata')::date)
-     or (coalesce(e.ends_at, e.starts_at) is not null and coalesce(e.ends_at, e.starts_at) < now()) then
+     or (coalesce(e.ends_at, e.starts_at + interval '2 hours') is not null and coalesce(e.ends_at, e.starts_at + interval '2 hours') < now()) then
     raise exception 'closed' using errcode = 'P0001';
   end if;
   if e.capacity is not null then
@@ -924,9 +924,9 @@ drop policy if exists event_secrets_write on public.event_secrets;
 create policy event_secrets_write on public.event_secrets for all to authenticated using (public.can_manage_events()) with check (public.can_manage_events());
 
 do $$ begin
-  if not exists (select 1 from pg_constraint where conname = 'enrollments_one_target') then
-    alter table public.enrollments add constraint enrollments_one_target check (num_nonnulls(program_id, certification_id) = 1 and amount >= 0 and source in ('free', 'admin', 'razorpay'));
-  end if;
+  -- Recreated each time: the list of sources has grown ('test' = checked out while payments are in test mode).
+  alter table public.enrollments drop constraint if exists enrollments_one_target;
+  alter table public.enrollments add constraint enrollments_one_target check (num_nonnulls(program_id, certification_id) = 1 and amount >= 0 and source in ('free', 'admin', 'razorpay', 'test'));
   if not exists (select 1 from pg_constraint where conname = 'event_secrets_url_http') then
     alter table public.event_secrets add constraint event_secrets_url_http check (join_url = '' or join_url ~* '^https?://');
   end if;
@@ -1130,7 +1130,7 @@ begin
         -- A seat an admin cancelled stays cancelled.
         elsif exists (select 1 from public.event_registrations r where r.event_id = e.id and r.status = 'cancelled' and (r.user_id = me.id or lower(r.email) = lower(me.email)))
           or e.phase <> 'registration_open' or (e.registration_deadline is not null and e.registration_deadline < today)
-          or (coalesce(e.ends_at, e.starts_at) is not null and coalesce(e.ends_at, e.starts_at) < now()) then v_status := 'closed';
+          or (coalesce(e.ends_at, e.starts_at + interval '2 hours') is not null and coalesce(e.ends_at, e.starts_at + interval '2 hours') < now()) then v_status := 'closed';
         elsif e.capacity is not null and (select count(*) from public.event_registrations r where r.event_id = e.id and r.status <> 'cancelled') >= e.capacity then v_status := 'full';
         elsif v_price is null then v_status := 'on_request';
         end if;
@@ -1156,9 +1156,9 @@ end $$;
 revoke all on function public.cart_quote(jsonb, text) from public;
 grant execute on function public.cart_quote(jsonb, text) to anon, authenticated, service_role;
 
--- Gives access to everything in a cart that comes to nothing: free items, or paid ones a coupon brings to zero. The total is worked out
--- again here, so a browser cannot claim it is zero. Anything with money left to pay is refused; that goes through Razorpay later.
-create or replace function public.cart_checkout_free(p_items jsonb, p_code text default '') returns jsonb language plpgsql security definer set search_path = public as $$
+-- Gives the signed-in person everything buyable in a cart. The total is worked out again here, so a browser cannot claim it is zero.
+-- Not callable by itself: cart_checkout_free and cart_checkout_test below decide whether money left to pay is acceptable.
+create or replace function public.cart_grant(p_items jsonb, p_code text, p_test boolean) returns jsonb language plpgsql security definer set search_path = public as $$
 declare
   me public.profiles%rowtype; q jsonb; l jsonb; e public.events%rowtype; r public.event_registrations%rowtype;
   tickets jsonb := '[]'; granted int := 0; v_code text := upper(btrim(coalesce(p_code, '')));
@@ -1172,13 +1172,13 @@ begin
     order by ev.id for update;
   q := public.cart_quote(p_items, v_code);
   if q ->> 'coupon_error' is not null then raise exception 'coupon' using errcode = 'P0001'; end if;
-  if (q ->> 'total')::int > 0 then raise exception 'payment' using errcode = 'P0001'; end if;
+  if not p_test and (q ->> 'total')::int > 0 then raise exception 'payment' using errcode = 'P0001'; end if;
   for l in select * from jsonb_array_elements(q -> 'lines') loop
     continue when l ->> 'status' <> 'ok';
     if l ->> 'kind' = 'program' then
-      insert into public.enrollments (user_id, program_id, source) values (me.id, (l ->> 'id')::uuid, 'free') on conflict do nothing;
+      insert into public.enrollments (user_id, program_id, source, amount) values (me.id, (l ->> 'id')::uuid, case when (l ->> 'price')::int > 0 and (q ->> 'total')::int > 0 then 'test' else 'free' end, case when (q ->> 'total')::int > 0 then (l ->> 'price')::int else 0 end) on conflict do nothing;
     elsif l ->> 'kind' = 'certification' then
-      insert into public.enrollments (user_id, certification_id, source) values (me.id, (l ->> 'id')::uuid, 'free') on conflict do nothing;
+      insert into public.enrollments (user_id, certification_id, source, amount) values (me.id, (l ->> 'id')::uuid, case when (l ->> 'price')::int > 0 and (q ->> 'total')::int > 0 then 'test' else 'free' end, case when (q ->> 'total')::int > 0 then (l ->> 'price')::int else 0 end) on conflict do nothing;
     else
       select * into e from public.events where id = (l ->> 'id')::uuid;
       select * into r from public.event_registrations where event_id = e.id and lower(email) = lower(me.email) and status <> 'cancelled';
@@ -1196,8 +1196,25 @@ begin
   if (q ->> 'discount')::int > 0 then update public.coupons k set uses = k.uses + 1, used_by = coalesce(k.used_by, '{}') || me.id where k.code = q ->> 'coupon'; end if;
   return jsonb_build_object('granted', granted, 'tickets', tickets);
 end $$;
+revoke all on function public.cart_grant(jsonb, text, boolean) from public, anon, authenticated, service_role;
+
+-- A cart that comes to nothing: free items, or paid ones a coupon brings to zero. Anything with money left to pay is refused.
+create or replace function public.cart_checkout_free(p_items jsonb, p_code text default '') returns jsonb language sql security definer set search_path = public as $$
+  select public.cart_grant(p_items, p_code, false)
+$$;
 revoke all on function public.cart_checkout_free(jsonb, text) from public, anon;
 grant execute on function public.cart_checkout_free(jsonb, text) to authenticated, service_role;
+
+-- Stands in for Razorpay until it is wired up: grants the cart without taking money. Only the server's secret key can call it, and the
+-- server only does so in test mode (lib/cart/actions.ts). When Razorpay lands, its verified callback takes this function's place.
+create or replace function public.cart_checkout_test(p_user uuid, p_items jsonb, p_code text default '') returns jsonb language plpgsql security definer set search_path = public as $$
+begin
+  perform set_config('request.jwt.claim.sub', p_user::text, true);
+  perform set_config('request.jwt.claims', jsonb_build_object('sub', p_user, 'role', 'authenticated')::text, true);
+  return public.cart_grant(p_items, p_code, true);
+end $$;
+revoke all on function public.cart_checkout_test(uuid, jsonb, text) from public, anon, authenticated;
+grant execute on function public.cart_checkout_test(uuid, jsonb, text) to service_role;
 
 -- The lessons an admin marked "free preview", for the public program page. Every other lesson stays behind the enrollment policy.
 create or replace function public.preview_lessons(p_program uuid) returns jsonb language sql stable security definer set search_path = public as $$

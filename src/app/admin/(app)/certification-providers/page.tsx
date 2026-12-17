@@ -54,7 +54,7 @@ export default async function ProvidersPage({ searchParams }: { searchParams: Pr
           </TableWrap>
         )}
       </section>
-      <p className="mt-6 max-w-xl text-sm text-muted">Deleting a provider keeps its certifications; they just lose the provider name until you set another.</p>
+      <p className="mt-6 max-w-xl text-sm text-muted">To delete a provider, first move its certifications to another provider.</p>
       <div className="h-16" />
     </>
   );

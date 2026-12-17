@@ -10,31 +10,46 @@ import { serverClient } from "@/lib/supabase/server";
 
 const back: (kind: "saved" | "error", msg?: string) => never = (kind, msg) => goto("/admin/media", kind, msg);
 
-/** Upload one image. The type is read from the file's own bytes, never from its name; alt text is required. */
-export async function uploadMedia(fd: FormData) {
-  const admin = await requireRole(ACCESS.media);
-  const alt = String(fd.get("alt") ?? "").trim().slice(0, 200);
-  const file = fd.get("file");
-  if (!alt) back("error", "Describe the image in a few words (alt text) before uploading.");
-  if (!(file instanceof File) || file.size === 0) back("error", "Choose an image to upload.");
-  const f = file;
-  if (f.size > MAX_MEDIA_BYTES) back("error", "The image is over 2 MB. Choose a smaller one.");
-  const bytes = await f.arrayBuffer();
+type Admin = Awaited<ReturnType<typeof requireRole>>;
+
+/** Stores one image in the library. The type is read from the file's own bytes, never from its name. */
+async function store(admin: Admin, file: FormDataEntryValue | null, alt: string): Promise<{ path: string; alt: string } | { error: string }> {
+  if (!(file instanceof File) || file.size === 0) return { error: "Choose an image to upload." };
+  if (file.size > MAX_MEDIA_BYTES) return { error: "The image is over 2 MB. Choose a smaller one." };
+  const bytes = await file.arrayBuffer();
   const kind = sniffImage(new Uint8Array(bytes));
-  if (!kind) back("error", "The image must be a PNG, JPEG or WebP file.");
+  if (!kind) return { error: "The image must be a PNG, JPEG or WebP file." };
 
   const supabase = await serverClient();
   const path = `${randomUUID()}.${kind.ext}`;
   const up = await supabase.storage.from("media").upload(path, bytes, { contentType: kind.type });
-  if (up.error) back("error", `The image could not be uploaded: ${up.error.message}`);
-  const row = await supabase.from("media_assets").insert({ path, alt, mime: kind.type, size_bytes: f.size, uploaded_by: admin.userId });
+  if (up.error) return { error: `The image could not be uploaded: ${up.error.message}` };
+  const row = await supabase.from("media_assets").insert({ path, alt, mime: kind.type, size_bytes: file.size, uploaded_by: admin.userId });
   if (row.error) {
     await supabase.storage.from("media").remove([path]); // do not leave an orphan file behind
-    back("error", "The image was uploaded but could not be recorded. Try again.");
+    return { error: "The image was uploaded but could not be recorded. Try again." };
   }
   await logActivity(admin, "media.upload", "media", path, alt);
   revalidatePath("/admin/media");
+  return { path, alt };
+}
+
+/** The upload form on the media page. Alt text is required there. */
+export async function uploadMedia(fd: FormData) {
+  const admin = await requireRole(ACCESS.media);
+  const alt = String(fd.get("alt") ?? "").trim().slice(0, 200);
+  if (!alt) back("error", "Describe the image in a few words (alt text) before uploading.");
+  const res = await store(admin, fd.get("file"), alt);
+  if ("error" in res) back("error", res.error);
   back("saved");
+}
+
+/** Upload from inside a form's image picker: answers with the new image instead of leaving the page. Named after the file until renamed. */
+export async function uploadImage(fd: FormData) {
+  const admin = await requireRole(ACCESS.media);
+  const file = fd.get("file");
+  const alt = file instanceof File ? file.name.replace(/\.[^.]+$/, "").replace(/[-_]+/g, " ").trim().slice(0, 200) : "";
+  return store(admin, file, alt || "Image");
 }
 
 /** Delete one image, but only when nothing uses it. */

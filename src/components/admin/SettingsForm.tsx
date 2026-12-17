@@ -36,7 +36,7 @@ export function SettingsForm({ stored, media }: { stored: SiteSettings; media: {
         <div><label htmlFor="tagline" className={adminLabel}>Tagline</label><input id="tagline" name="tagline" defaultValue={stored.tagline} maxLength={100} className={adminField} /></div>
       </Group>
 
-      <div className="sticky bottom-0 -mx-5 border-t border-line bg-paper/95 px-5 py-4 sm:-mx-8 sm:px-8">
+      <div className="sticky bottom-0 -mx-5 border-t border-line bg-paper px-5 py-4 sm:-mx-8 sm:px-8">
         <button type="submit" disabled={pending} className={adminButton}>{pending ? "Saving…" : "Save settings"}</button>
       </div>
     </form>
