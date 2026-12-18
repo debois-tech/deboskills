@@ -249,6 +249,8 @@ model Program {
   tagIds         String[]      @default([]) @map("tag_ids") @db.Uuid
   /// Off = anyone signed in can enroll for free. On with no fee = price on request (talk to the team).
   isPaid         Boolean       @default(true) @map("is_paid")
+  /// On = no price or cart; the program page shows only "Talk to us".
+  talkToUs       Boolean       @default(false) @map("talk_to_us")
   /// Where an offline program runs.
   venue          String        @default("")
   /// Public curriculum: the titles of the lessons in program_content.
@@ -322,25 +324,6 @@ model Enrollment {
 }
 
 /// Discount codes for the cart. Exactly one of percentOff and amountOff is set. Only admins can read this table; shoppers go through cart_quote().
-model Coupon {
-  id         String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  /// stored upper case
-  code       String    @unique
-  percentOff Int?      @map("percent_off")
-  /// Whole rupees.
-  amountOff  Int?      @map("amount_off")
-  /// Last day the code works, India time.
-  expiresOn  DateTime? @map("expires_on") @db.Date
-  maxUses    Int?      @map("max_uses")
-  uses       Int       @default(0)
-  /// Accounts that have redeemed it: a code works once per person.
-  usedBy     String[]  @default([]) @map("used_by") @db.Uuid
-  isActive   Boolean   @default(true) @map("is_active")
-  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
-
-  @@map("coupons")
-}
-
 model ProgramModule {
   id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   programId   String   @map("program_id") @db.Uuid
@@ -541,6 +524,8 @@ model Certification {
   isPaid           Boolean       @default(false) @map("is_paid")
   /// Whole rupees.
   price            Int?
+  /// On = no price or cart; the certification page shows only "Talk to us".
+  talkToUs         Boolean       @default(false) @map("talk_to_us")
   status           ProgramStatus @default(draft)
   seoTitle         String        @default("") @map("seo_title")
   seoDescription   String        @default("") @map("seo_description")

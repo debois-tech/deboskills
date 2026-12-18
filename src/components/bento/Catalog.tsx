@@ -79,7 +79,7 @@ export function SearchTiles({ items }: { items: TileItem[] }) {
               <li key={i.id}>
                 <Link href={i.href} onClick={() => ref.current?.close()} className="flex min-h-14 items-center justify-between gap-4 rounded-[var(--radius)] border border-line bg-paper px-4 py-2 hover:border-brand-text">
                   <span className="min-w-0"><span className="block font-semibold">{i.title}</span>{i.chips.length > 0 && <span className="block truncate text-xs text-muted">{i.chips.join(", ")}</span>}</span>
-                  <span className="shrink-0 text-sm font-semibold text-brand-text">{i.price}</span>
+                  {i.price && <span className="shrink-0 text-sm font-semibold text-brand-text">{i.price}</span>}
                 </Link>
               </li>
             ))}

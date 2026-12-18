@@ -42,7 +42,7 @@ describe("prices and interests", () => {
 });
 
 describe("safeNext", () => {
-  it.each(["/events/docker", "/programs/git-basics", "/checkout/events/x?a=1"])("keeps %s", (p) => expect(safeNext(p)).toBe(p));
+  it.each(["/events/docker", "/programs/git-basics", "/account/courses?a=1"])("keeps %s", (p) => expect(safeNext(p)).toBe(p));
   it.each([null, "", "events", "//evil.example", "/\\evil.example", "https://evil.example", "/a b", "/a\nb", "/.//evil.example", "/..//evil.example", "/%2e//evil.example", "/x/..//evil.example/phish"])("refuses %j", (p) => expect(safeNext(p)).toBeNull());
 });
 

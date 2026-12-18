@@ -87,6 +87,8 @@ export type Program = {
   tagIds: string[];
   /** false = anyone signed in can enroll for free */
   isPaid: boolean;
+  /** true = no price; the page shows only "Talk to us" */
+  talkToUs: boolean;
   /** where an offline program runs */
   venue: string;
   /** titles of the lessons an enrolled student gets */
@@ -119,7 +121,7 @@ export type Certification = {
   officialUrl: string; examCode: string; examDuration: string; examFormat: string; officialExamFee: string; examDomains: string[]; validity: string; docsUrl: string;
   prepAvailable: boolean; examGuidance: boolean; examFeeIncluded: boolean; practiceTests: boolean; trainingDetails: string; studyResources: string;
   isFeatured: boolean; status: ProgramStatus; seoTitle: string; seoDescription: string;
-  tagIds: string[]; isPaid: boolean; price: number | null;
+  tagIds: string[]; isPaid: boolean; price: number | null; talkToUs: boolean;
   faqs: Faq[];
   /** published programs that prepare for it */
   programs: { slug: string; title: string; relationship: CertRelationship }[];

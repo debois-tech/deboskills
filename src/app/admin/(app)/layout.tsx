@@ -12,7 +12,7 @@ export const dynamic = "force-dynamic";
 // The rest of the admin screens (homepage, media, settings and so on) are one click further, under Site content.
 const ITEMS = [
   ["/admin", "Dashboard"], ["/admin/programs", "Programs"], ["/admin/events", "Events"], ["/admin/certifications", "Certifications"], ["/admin/mentors", "Mentors"],
-  ["/admin/tags", "Tags"], ["/admin/students", "Students"], ["/admin/payments", "Payments"], ["/admin/coupons", "Coupons"], ["/admin/leads", "Enquiries"], ["/admin/users", "Users and roles"], ["/admin/site", "Site content"],
+  ["/admin/tags", "Tags"], ["/admin/students", "Students"], ["/admin/payments", "Payments"], ["/admin/leads", "Enquiries"], ["/admin/users", "Users and roles"], ["/admin/site", "Site content"],
 ].map(([href, label]) => ({ href, label }));
 
 export default async function AdminAppLayout({ children }: { children: React.ReactNode }) {

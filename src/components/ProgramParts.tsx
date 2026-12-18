@@ -13,7 +13,7 @@ export function ProgramSnapshot({ program: p }: { program: Program }) {
     ["Format", p.mode ? MODE_LABEL[p.mode] : ""],
     ["Level", p.level ? LEVEL_LABEL[p.level] : ""],
     ["Next start", next ? (next.startDate ? formatDate(next.startDate) : "To be announced") : ""],
-    ["Fee", programPrice(p)],
+    ["Fee", p.talkToUs ? "" : programPrice(p)],
   ];
   return (
     <dl className="grid grid-cols-2 gap-x-6 gap-y-5 border-t border-line pt-6 sm:grid-cols-3 lg:grid-cols-5">
@@ -71,7 +71,7 @@ export function CurriculumAccordion({ modules }: { modules: Module[] }) {
 }
 
 /** Batches as cards (no horizontal-scroll table, so it reads the same order on a phone). The batch fee replaces the program fee when set. */
-export function BatchList({ batches, applyHref }: { batches: Batch[]; applyHref: string }) {
+export function BatchList({ batches, applyHref, hideFee = false }: { batches: Batch[]; applyHref: string; hideFee?: boolean }) {
   return (
     <ul className="grid gap-4 md:grid-cols-2">
       {batches.map((b) => {
@@ -82,7 +82,7 @@ export function BatchList({ batches, applyHref }: { batches: Batch[]; applyHref:
           b.endDate && `Ends ${formatDate(b.endDate)}`,
           b.seatsAvailable != null && `${b.seatsAvailable} ${b.seatsAvailable === 1 ? "seat" : "seats"} available`,
           b.registrationDeadline && `Register by ${formatDate(b.registrationDeadline)}`,
-          b.feeOverride != null && `Fee for this batch: ${formatInr(b.feeOverride)}`,
+          !hideFee && b.feeOverride != null && `Fee for this batch: ${formatInr(b.feeOverride)}`,
         ].filter(Boolean) as string[];
         return (
           <li key={b.id} className="rounded-[var(--radius)] border border-line bg-wash p-6">

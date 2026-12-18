@@ -19,7 +19,7 @@ export const paidPrice = (x: { isPaid: boolean; price: number | null }) => (!x.i
 export const programItem = (p: Program): TileItem => ({
   id: p.id, href: `/programs/${p.slug}`, title: p.title, text: p.summary, imagePath: p.imagePath || p.bannerPath,
   chips: [p.mode && MODE_LABEL[p.mode], p.duration].filter((x): x is string => Boolean(x)),
-  price: programPrice(p), free: !p.isPaid, mode: p.mode, tagIds: p.tagIds, sample: p.isSample,
+  price: "", free: !p.isPaid && !p.talkToUs, mode: p.mode, tagIds: p.tagIds, sample: p.isSample,
 });
 export const eventItem = (e: SiteEvent): TileItem => {
   const when = e.startsAt ? formatDateTime(e.startsAt) : "Date to be announced";
@@ -31,7 +31,7 @@ export const eventItem = (e: SiteEvent): TileItem => {
 };
 export const certItem = (c: Certification): TileItem => ({
   id: c.id, href: `/certifications/${c.slug}`, title: c.name, text: c.summary, imagePath: c.bannerPath || c.badgePath, contain: !c.bannerPath && Boolean(c.badgePath),
-  chips: c.provider ? [c.provider.name] : [], price: paidPrice(c), free: !c.isPaid, mode: null, tagIds: c.tagIds,
+  chips: c.provider ? [c.provider.name] : [], price: "", free: !c.isPaid && !c.talkToUs, mode: null, tagIds: c.tagIds,
 });
 
 export type TileFilter = { key: string; group: string; label: string; test: (i: TileItem) => boolean };

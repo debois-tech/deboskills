@@ -18,7 +18,7 @@ export const viewport: Viewport = { themeColor: "#0a0a0a", viewportFit: "cover" 
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${manrope.variable} ${mono.variable}`}>
+    <html lang="en" data-scroll-behavior="smooth" className={`${manrope.variable} ${mono.variable}`}>
       <body>
         <noscript><style>{`.reveal{opacity:1!important;transform:none!important}.grow{transform:none!important}.px{opacity:1!important;transform:none!important}.mask>span{transform:none!important}`}</style></noscript>
         <a href="#main" className="skip-link">Skip to content</a>

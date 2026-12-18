@@ -53,7 +53,7 @@ export default async function ProgramPage({ params }: Params) {
   const overview = paragraphs(p.overview);
   const facts = ([["Who should join", p.targetAudience], ["Prerequisites", p.prerequisites], ["Eligibility", p.eligibility]] as const).filter(([, v]) => v);
   const faqs = p.faqs.filter((f) => f.isPublished).map((f) => ({ question: f.question, answer: f.answer }));
-  const price = p.isPaid ? priceOf(p) : null;
+  const price = p.isPaid && !p.talkToUs ? priceOf(p) : null;
   const included = ([["Included", p.feeInclusions], ["Instalments", p.installmentText], ["How to pay", p.paymentInstructions], ["Venue", p.venue], ["Register by", p.registrationDeadline ? formatDate(p.registrationDeadline) : ""]] as const).filter(([, v]) => v);
 
   const jsonLd = {
@@ -120,12 +120,12 @@ export default async function ProgramPage({ params }: Params) {
             </Card>
           )}
           {(included.length > 0 || price) && (
-            <Card title={p.isPaid ? "Fee and what is included" : "What is included"}>
+            <Card title={p.isPaid && !p.talkToUs ? "Fee and what is included" : "What is included"}>
               {price && <p className="display mb-4 text-4xl">{price.pay}{price.list && <span className="ml-3 text-xl text-muted line-through"><span className="sr-only">Was </span>{price.list}</span>}</p>}
               <dl className="space-y-4">{included.map(([k, v]) => <div key={k}><dt className="text-sm font-semibold text-muted">{k}</dt><dd className="mt-1 whitespace-pre-line">{v}</dd></div>)}</dl>
             </Card>
           )}
-          {p.batches.length > 0 && <Card title="Batches" wide><BatchList batches={p.batches} applyHref={`/signup?next=${encodeURIComponent(`/programs/${p.slug}`)}`} /></Card>}
+          {p.batches.length > 0 && <Card title="Batches" wide><BatchList batches={p.batches} hideFee={p.talkToUs} applyHref={`/signup?next=${encodeURIComponent(`/programs/${p.slug}`)}`} /></Card>}
           {p.methodology && <Card title="How it is taught" wide><div className="max-w-3xl space-y-4 text-[17px] leading-relaxed">{paragraphs(p.methodology).map((t, i) => <p key={i}>{t}</p>)}</div></Card>}
           {p.certifications.length > 0 && (
             <Card title="Certifications and credentials" wide>
@@ -149,7 +149,7 @@ export default async function ProgramPage({ params }: Params) {
           {faqs.length > 0 && <Card title="Questions" wide><FAQAccordion items={faqs} /></Card>}
         </div>
       </section>
-      <BuyBar id={p.id} slug={p.slug} price={programPrice(p)} listPrice={price?.list || undefined} paid={p.isPaid} payable={price !== null} open={!(p.registrationDeadline && p.registrationDeadline < todayIst()) && (!p.batches.length || p.batches.some((b) => batchIsOpen(b)))} talkHref={applyHref} />
+      <BuyBar id={p.id} slug={p.slug} price={programPrice(p)} listPrice={price?.list || undefined} paid={p.isPaid} open={!(p.registrationDeadline && p.registrationDeadline < todayIst()) && (!p.batches.length || p.batches.some((b) => batchIsOpen(b)))} talkHref={applyHref} talkOnly={p.talkToUs} />
     </>
   );
 }

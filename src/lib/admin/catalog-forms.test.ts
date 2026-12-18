@@ -77,6 +77,10 @@ describe("parseCertificationForm", () => {
     const { value } = parseCertificationForm(form({ name: "Cloud Practitioner", prepAvailable: "on", examDomains: "A\n\nB", providerId: ID }));
     expect([value.slug, value.prepAvailable, value.examFeeIncluded, value.examDomains, value.providerId, value.status]).toEqual(["cloud-practitioner", true, false, ["A", "B"], ID, "draft"]);
   });
+  it("reads the Talk to us toggle", () => {
+    expect(parseCertificationForm(form({ name: "X", talkToUs: "on" })).value.talkToUs).toBe(true);
+    expect(parseCertificationForm(form({ name: "X" })).value.talkToUs).toBe(false);
+  });
 });
 
 describe("dates and publishing rules", () => {

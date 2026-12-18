@@ -44,7 +44,7 @@ export function ItemTile({ item, size = "md", as: H = "h3" }: { item: TileItem; 
       <div className="flex min-w-0 flex-col justify-center gap-2 py-1">
         {title}
         {item.when && <p className="text-sm text-muted">{item.when}</p>}
-        <p className="text-sm font-semibold text-brand-text">{item.price}</p>
+        {item.price && <p className="text-sm font-semibold text-brand-text">{item.price}</p>}
       </div>
     </article>
   );
@@ -55,7 +55,7 @@ export function ItemTile({ item, size = "md", as: H = "h3" }: { item: TileItem; 
         {chips}
         {title}
         {item.text && <p className={`text-[15px] leading-relaxed text-muted ${size === "lg" ? "line-clamp-3" : "line-clamp-2"}`}>{item.text}</p>}
-        <p className="text-sm font-semibold text-brand-text">{item.price}</p>
+        {item.price && <p className="text-sm font-semibold text-brand-text">{item.price}</p>}
       </div>
     </article>
   );

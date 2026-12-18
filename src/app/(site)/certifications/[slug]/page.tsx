@@ -174,8 +174,8 @@ export default async function CertificationPage({ params }: Params) {
           {banner && <Image src={banner} alt="" width={1200} height={400} priority className="mt-8 aspect-[3/1] w-full rounded-[var(--radius)] object-cover" />}
         </>}
       >
-        <CertAction id={c.id} slug={c.slug} paid={c.isPaid} price={c.isPaid && c.price ? paidPrice(c) : ""} />
-        <ButtonLink href={enquireHref} variant="secondary" event="click_enquire_now" eventProps={{ cta_id: "certification_hero" }}>Ask about this certification</ButtonLink>
+        <CertAction id={c.id} slug={c.slug} paid={c.isPaid} price={c.isPaid && c.price ? paidPrice(c) : ""} talkOnly={c.talkToUs} talkHref={enquireHref} />
+        {!c.talkToUs && !(c.isPaid && c.price) && <ButtonLink href={enquireHref} variant="secondary" event="click_enquire_now" eventProps={{ cta_id: "certification_hero" }}>Ask about this certification</ButtonLink>}
       </PageHero>
       {rhythm(items)}
     </>

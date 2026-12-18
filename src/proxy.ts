@@ -3,7 +3,7 @@ import { SESSION_COOKIE } from "@/lib/supabase/cookie";
 import { NextResponse, type NextRequest } from "next/server";
 
 /**
- * Keeps the session fresh on /admin, /account, /learn and /checkout and sends signed-out visitors to the login page. This is only the first gate: every admin page and
+ * Keeps the session fresh on /admin, /account and /learn, and sends signed-out visitors to the login page. This is only the first gate: every admin page and
  * every server action checks the role again (lib/admin/auth.ts requireRole), and the database enforces it with Row Level Security.
  */
 export async function proxy(request: NextRequest) {
@@ -25,10 +25,10 @@ export async function proxy(request: NextRequest) {
 
   if (!user) {
     const { pathname, search } = request.nextUrl;
-    const next = pathname.startsWith("/checkout") ? "/cart" : /^\/(account|learn)\//.test(pathname) ? pathname + search : "";
+    const next = /^\/(account|learn)\//.test(pathname) ? pathname + search : "";
     return NextResponse.redirect(new URL(next ? `/login?next=${encodeURIComponent(next)}` : "/login", request.url));
   }
   return response;
 }
 
-export const config = { matcher: ["/admin/:path*", "/account/:path*", "/learn/:path*", "/checkout/:path*"] };
+export const config = { matcher: ["/admin/:path*", "/account/:path*", "/learn/:path*"] };

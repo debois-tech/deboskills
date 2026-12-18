@@ -486,13 +486,13 @@ grant execute on function public.save_event(uuid, jsonb) to authenticated, servi
 -- submit_event_registration(): the public registration form. The event row is LOCKED (for update) while seats are counted, so two people
 -- can never take the last seat together. Raises 'closed' (not published, not in the Registration open phase, or past its deadline,
 -- inclusive, India time) or 'full' (capacity reached, cancelled registrations do not count). A repeat from the same email raises 23505.
+-- Events are free for now, so the event's is_paid flag does not block registration.
 create or replace function public.submit_event_registration(p jsonb) returns jsonb language plpgsql as $$
 declare
   e public.events%rowtype; v_taken int; v_id uuid;
 begin
   select * into e from public.events where slug = nullif(p ->> 'event_slug', '') and status = 'published' for update;
-  -- A paid event takes no registration here: a ticket for it comes only from a payment.
-  if not found or e.phase <> 'registration_open' or e.is_paid
+  if not found or e.phase <> 'registration_open'
      or (e.registration_deadline is not null and e.registration_deadline < (now() at time zone 'Asia/Kolkata')::date)
      or (coalesce(e.ends_at, e.starts_at + interval '2 hours') is not null and coalesce(e.ends_at, e.starts_at + interval '2 hours') < now()) then
     raise exception 'closed' using errcode = 'P0001';
@@ -982,9 +982,10 @@ end $$;
 revoke all on function public.mark_lesson(uuid, text, boolean) from public, anon;
 grant execute on function public.mark_lesson(uuid, text, boolean) to authenticated, service_role;
 
--- The Attend button. A free event only; the phase, deadline and seat checks are the ones in submit_event_registration(), under the same lock.
--- Someone who registered earlier with the same email gets that ticket back (and it becomes visible in their account). This trusts the
--- account's email address, so "Confirm email" must stay on in Supabase Auth.
+-- The Attend button. Events are free for now, so anyone signed in can take a seat regardless of the event's is_paid flag; the phase, deadline
+-- and seat checks are the ones in submit_event_registration(), under the same lock. Someone who registered earlier with the same email gets
+-- that ticket back (and it becomes visible in their account). This trusts the account's email address, so "Confirm email" must stay on in
+-- Supabase Auth.
 create or replace function public.attend_event(p_event uuid) returns jsonb language plpgsql security definer set search_path = public as $$
 declare
   me public.profiles%rowtype; e public.events%rowtype; v_id uuid; v_new boolean := false;
@@ -997,12 +998,8 @@ begin
   if v_id is null then
     -- A seat an admin cancelled stays cancelled: pressing Attend again must not hand it back.
     if exists (select 1 from public.event_registrations where event_id = e.id and status = 'cancelled' and (user_id = me.id or lower(email) = lower(me.email))) then raise exception 'closed' using errcode = 'P0001'; end if;
-    if e.is_paid then raise exception 'paid' using errcode = 'P0001'; end if;
     v_id := (public.submit_event_registration(jsonb_build_object('event_slug', e.slug, 'name', coalesce(nullif(me.full_name, ''), me.email), 'email', me.email, 'phone', me.phone, 'source', 'account')) ->> 'registration_id')::uuid;
     v_new := true;
-  elsif e.is_paid and not exists (select 1 from public.event_registrations where id = v_id and user_id = me.id) then
-    -- A matching email is not proof of payment.
-    raise exception 'paid' using errcode = 'P0001';
   end if;
   update public.event_registrations set user_id = me.id where id = v_id and user_id is null;
   return (select jsonb_build_object('ticket_code', r.ticket_code, 'is_new', v_new, 'email', r.email, 'name', r.name, 'event_title', e.title, 'starts_at', e.starts_at, 'venue', e.venue)
@@ -1035,162 +1032,11 @@ end $$;
 revoke all on function public.grant_event_ticket(uuid, uuid) from public, anon;
 grant execute on function public.grant_event_ticket(uuid, uuid) to authenticated, service_role;
 
--- ---------- 7c. Cart, coupons, preview lessons ----------
-drop policy if exists coupons_admin on public.coupons;
-create policy coupons_admin on public.coupons for all to authenticated using (public.is_staff()) with check (public.is_staff());
-do $$ begin
-  if not exists (select 1 from pg_constraint where conname = 'coupons_shape') then
-    alter table public.coupons add constraint coupons_shape check (
-      code ~ '^[A-Z0-9_-]{3,40}$' and num_nonnulls(percent_off, amount_off) = 1
-      and (percent_off is null or percent_off between 1 and 100) and (amount_off is null or amount_off > 0)
-      and (max_uses is null or max_uses > 0) and uses >= 0);
-  end if;
-end $$;
-
--- Prices a cart. The browser only ever sends {kind, id} and a code; titles, prices and availability are decided here.
--- p_items: [{"kind": "program" | "event" | "certification", "id": uuid}]. Visitors can price a cart; a coupon needs a signed-in account.
--- Each line's status: ok, owned, closed, full, on_request (paid with no price set) or unavailable. Only ok lines count towards the totals.
-create or replace function public.cart_quote(p_items jsonb, p_code text default '') returns jsonb language plpgsql stable security definer set search_path = public as $$
-declare
-  today date := (now() at time zone 'Asia/Kolkata')::date;
-  me public.profiles%rowtype; it record; p public.programs%rowtype; e public.events%rowtype; c public.certifications%rowtype; cp public.coupons%rowtype;
-  lines jsonb := '[]'; v_status text; v_price int; v_list int; v_slug text; v_title text; v_image text;
-  subtotal int := 0; discount int := 0; v_code text := upper(btrim(coalesce(p_code, ''))); code_error text;
-begin
-  select * into me from public.profiles where id = auth.uid() and is_active;
-  if jsonb_typeof(p_items) is distinct from 'array' or jsonb_array_length(p_items) > 50 then raise exception 'bad cart' using errcode = '22023'; end if;
-  for it in
-    select distinct x ->> 'kind' as kind, (x ->> 'id')::uuid as id from jsonb_array_elements(p_items) x
-    where x ->> 'kind' in ('program', 'event', 'certification') and x ->> 'id' ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
-    order by 1, 2
-  loop
-    v_status := 'ok'; v_price := 0; v_list := null; v_slug := ''; v_title := ''; v_image := '';
-    if it.kind = 'program' then
-      select * into p from public.programs where id = it.id and status = 'published';
-      if not found then v_status := 'unavailable';
-      else
-        v_slug := p.slug; v_title := p.title; v_image := coalesce(nullif(p.image_path, ''), p.banner_path);
-        if p.is_paid then
-          v_price := coalesce(p.discounted_fee_amount, p.fee_amount);
-          if p.discounted_fee_amount is not null and p.fee_amount > p.discounted_fee_amount then v_list := p.fee_amount; end if;
-        end if;
-        if exists (select 1 from public.enrollments where user_id = me.id and program_id = p.id) then v_status := 'owned';
-        elsif (p.registration_deadline is not null and p.registration_deadline < today)
-          or (exists (select 1 from public.batches b where b.program_id = p.id and b.is_published)
-              and not exists (select 1 from public.batches b where b.program_id = p.id and b.is_published and b.registration_open
-                and b.status in ('upcoming', 'registration_open', 'filling_fast') and b.seats_available is distinct from 0
-                and (b.registration_deadline is null or b.registration_deadline >= today))) then v_status := 'closed';
-        elsif v_price is null then v_status := 'on_request';
-        end if;
-      end if;
-    elsif it.kind = 'certification' then
-      select * into c from public.certifications where id = it.id and status = 'published';
-      if not found then v_status := 'unavailable';
-      else
-        v_slug := c.slug; v_title := c.name; v_image := coalesce(nullif(c.banner_path, ''), c.badge_path);
-        if c.is_paid then v_price := c.price; end if;
-        if exists (select 1 from public.enrollments where user_id = me.id and certification_id = c.id) then v_status := 'owned';
-        elsif v_price is null then v_status := 'on_request';
-        end if;
-      end if;
-    else
-      select * into e from public.events where id = it.id and status = 'published';
-      if not found then v_status := 'unavailable';
-      else
-        v_slug := e.slug; v_title := e.title; v_image := e.banner_path;
-        if e.is_paid then v_price := e.price; end if;
-        if exists (select 1 from public.event_registrations r where r.event_id = e.id and r.status <> 'cancelled'
-                   and (r.user_id = me.id or (not e.is_paid and r.user_id is not null and lower(r.email) = lower(me.email)))) then v_status := 'owned';
-        -- Registered for a free event before they had an account: the seat is already theirs, and checkout links it to the account.
-        elsif not e.is_paid and exists (select 1 from public.event_registrations r where r.event_id = e.id and r.status <> 'cancelled' and r.user_id is null and lower(r.email) = lower(me.email)) then null;
-        -- A seat an admin cancelled stays cancelled.
-        elsif exists (select 1 from public.event_registrations r where r.event_id = e.id and r.status = 'cancelled' and (r.user_id = me.id or lower(r.email) = lower(me.email)))
-          or e.phase <> 'registration_open' or (e.registration_deadline is not null and e.registration_deadline < today)
-          or (coalesce(e.ends_at, e.starts_at + interval '2 hours') is not null and coalesce(e.ends_at, e.starts_at + interval '2 hours') < now()) then v_status := 'closed';
-        elsif e.capacity is not null and (select count(*) from public.event_registrations r where r.event_id = e.id and r.status <> 'cancelled') >= e.capacity then v_status := 'full';
-        elsif v_price is null then v_status := 'on_request';
-        end if;
-      end if;
-    end if;
-    if v_status = 'ok' then subtotal := subtotal + v_price; end if;
-    lines := lines || jsonb_build_object('kind', it.kind, 'id', it.id, 'slug', v_slug, 'title', v_title, 'image', coalesce(v_image, ''), 'price', v_price, 'list', v_list, 'status', v_status);
-  end loop;
-
-  if v_code <> '' then
-    if me.id is null then code_error := 'login';
-    else
-      select * into cp from public.coupons k where k.code = v_code and k.is_active and (k.expires_on is null or k.expires_on >= today) and (k.max_uses is null or k.uses < k.max_uses) and not (me.id = any (coalesce(k.used_by, '{}')));
-      if not found then code_error := 'invalid';
-      elsif cp.percent_off is not null then discount := (subtotal::bigint * cp.percent_off / 100)::int;
-      else discount := least(cp.amount_off, subtotal);
-      end if;
-    end if;
-  end if;
-  return jsonb_build_object('lines', lines, 'subtotal', subtotal, 'discount', discount, 'total', subtotal - discount,
-    'coupon', case when v_code <> '' and code_error is null then v_code end, 'coupon_error', code_error);
-end $$;
-revoke all on function public.cart_quote(jsonb, text) from public;
-grant execute on function public.cart_quote(jsonb, text) to anon, authenticated, service_role;
-
--- Gives the signed-in person everything buyable in a cart. The total is worked out again here, so a browser cannot claim it is zero.
--- Not callable by itself: cart_checkout_free and cart_checkout_test below decide whether money left to pay is acceptable.
-create or replace function public.cart_grant(p_items jsonb, p_code text, p_test boolean) returns jsonb language plpgsql security definer set search_path = public as $$
-declare
-  me public.profiles%rowtype; q jsonb; l jsonb; e public.events%rowtype; r public.event_registrations%rowtype;
-  tickets jsonb := '[]'; granted int := 0; v_code text := upper(btrim(coalesce(p_code, '')));
-begin
-  select * into me from public.profiles where id = auth.uid() and is_active;
-  if not found or me.email = '' then raise exception 'not allowed' using errcode = '42501'; end if;
-  -- Locks first, in a fixed order, so two checkouts cannot both take the last use of a code or the last seat of an event.
-  if v_code <> '' then perform 1 from public.coupons k where k.code = v_code for update; end if;
-  perform 1 from public.events ev
-    where ev.id::text in (select lower(x ->> 'id') from jsonb_array_elements(case when jsonb_typeof(p_items) = 'array' then p_items else '[]'::jsonb end) x where x ->> 'kind' = 'event')
-    order by ev.id for update;
-  q := public.cart_quote(p_items, v_code);
-  if q ->> 'coupon_error' is not null then raise exception 'coupon' using errcode = 'P0001'; end if;
-  if not p_test and (q ->> 'total')::int > 0 then raise exception 'payment' using errcode = 'P0001'; end if;
-  for l in select * from jsonb_array_elements(q -> 'lines') loop
-    continue when l ->> 'status' <> 'ok';
-    if l ->> 'kind' = 'program' then
-      insert into public.enrollments (user_id, program_id, source, amount) values (me.id, (l ->> 'id')::uuid, case when (l ->> 'price')::int > 0 and (q ->> 'total')::int > 0 then 'test' else 'free' end, case when (q ->> 'total')::int > 0 then (l ->> 'price')::int else 0 end) on conflict do nothing;
-    elsif l ->> 'kind' = 'certification' then
-      insert into public.enrollments (user_id, certification_id, source, amount) values (me.id, (l ->> 'id')::uuid, case when (l ->> 'price')::int > 0 and (q ->> 'total')::int > 0 then 'test' else 'free' end, case when (q ->> 'total')::int > 0 then (l ->> 'price')::int else 0 end) on conflict do nothing;
-    else
-      select * into e from public.events where id = (l ->> 'id')::uuid;
-      select * into r from public.event_registrations where event_id = e.id and lower(email) = lower(me.email) and status <> 'cancelled';
-      if found then
-        update public.event_registrations set user_id = me.id where id = r.id returning * into r;
-      else
-        insert into public.event_registrations (event_id, user_id, event_title, name, email, phone, source)
-        values (e.id, me.id, e.title, coalesce(nullif(me.full_name, ''), me.email), me.email, me.phone, 'cart') returning * into r;
-      end if;
-      tickets := tickets || jsonb_build_object('ticket_code', r.ticket_code, 'email', r.email, 'name', r.name, 'event_title', e.title, 'starts_at', e.starts_at, 'venue', e.venue);
-    end if;
-    granted := granted + 1;
-  end loop;
-  if granted = 0 then raise exception 'empty' using errcode = 'P0001'; end if;
-  if (q ->> 'discount')::int > 0 then update public.coupons k set uses = k.uses + 1, used_by = coalesce(k.used_by, '{}') || me.id where k.code = q ->> 'coupon'; end if;
-  return jsonb_build_object('granted', granted, 'tickets', tickets);
-end $$;
-revoke all on function public.cart_grant(jsonb, text, boolean) from public, anon, authenticated, service_role;
-
--- A cart that comes to nothing: free items, or paid ones a coupon brings to zero. Anything with money left to pay is refused.
-create or replace function public.cart_checkout_free(p_items jsonb, p_code text default '') returns jsonb language sql security definer set search_path = public as $$
-  select public.cart_grant(p_items, p_code, false)
-$$;
-revoke all on function public.cart_checkout_free(jsonb, text) from public, anon;
-grant execute on function public.cart_checkout_free(jsonb, text) to authenticated, service_role;
-
--- Stands in for Razorpay until it is wired up: grants the cart without taking money. Only the server's secret key can call it, and the
--- server only does so in test mode (lib/cart/actions.ts). When Razorpay lands, its verified callback takes this function's place.
-create or replace function public.cart_checkout_test(p_user uuid, p_items jsonb, p_code text default '') returns jsonb language plpgsql security definer set search_path = public as $$
-begin
-  perform set_config('request.jwt.claim.sub', p_user::text, true);
-  perform set_config('request.jwt.claims', jsonb_build_object('sub', p_user, 'role', 'authenticated')::text, true);
-  return public.cart_grant(p_items, p_code, true);
-end $$;
-revoke all on function public.cart_checkout_test(uuid, jsonb, text) from public, anon, authenticated;
-grant execute on function public.cart_checkout_test(uuid, jsonb, text) to service_role;
+-- ---------- 7c. Preview lessons (cart and coupons were removed) ----------
+drop function if exists public.cart_checkout_test(uuid, jsonb, text);
+drop function if exists public.cart_checkout_free(jsonb, text);
+drop function if exists public.cart_grant(jsonb, text, boolean);
+drop function if exists public.cart_quote(jsonb, text);
 
 -- The lessons an admin marked "free preview", for the public program page. Every other lesson stays behind the enrollment policy.
 create or replace function public.preview_lessons(p_program uuid) returns jsonb language sql stable security definer set search_path = public as $$

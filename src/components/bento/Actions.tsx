@@ -1,51 +1,72 @@
 "use client";
 import Link from "next/link";
-import { useRef } from "react";
+import { useActionState } from "react";
 import { buttonClass } from "@/components/ui";
-import { addToCart, useCart, type CartItem } from "@/lib/cart/store";
+import { attendEvent, claimCertification, enrollFree } from "@/lib/student/actions";
 import { tileClass } from "./Tiles";
 import { useMe } from "./useMe";
 
 const wide = `${buttonClass("primary")} w-full sm:w-auto`;
+const signupThen = (path: string) => `/signup?next=${encodeURIComponent(path)}`;
 
 /** Children are for visitors: hidden once we know someone is signed in. */
 export function GuestOnly({ children, otherwise = null }: { children: React.ReactNode; otherwise?: React.ReactNode }) {
   return useMe()?.signedIn ? otherwise : children;
 }
 
-/** Every way of getting something starts here, free or paid, with or without an account. */
-function CartButton({ item, className, label = "Add to cart" }: { item: CartItem; className: string; label?: string }) {
-  const added = useRef(false);
-  if (useCart().some((x) => x.id === item.id)) {
-    // The button is replaced by this link, so a keyboard user's focus moves with it.
-    return <Link href="/cart" ref={(el) => { if (el && added.current) { added.current = false; el.focus({ preventScroll: true }); } }} className={className}>Go to cart</Link>;
-  }
-  return <button type="button" className={className} onClick={() => { added.current = true; addToCart(item); }}>{label}</button>;
-}
-
 /** The bar pinned to the bottom of a program page: price on the left, the one right next step on the right. */
-export function BuyBar({ id, slug, price, listPrice, paid, payable, open, talkHref }: {
+export function BuyBar({ id, slug, price, listPrice, paid, open, talkHref, talkOnly = false }: {
   id: string; slug: string; price: string; listPrice?: string; paid: boolean;
   /** false once the registration deadline has passed or no batch is taking people */
   open: boolean;
-  /** a paid program with a price set, so there is something to charge */
-  payable: boolean; talkHref: string;
+  talkHref: string;
+  /** true = show only "Talk to us" (no price) */
+  talkOnly?: boolean;
 }) {
   const me = useMe();
-  const enrolled = me?.signedIn && me.programIds.includes(id);
+  const [state, action, pending] = useActionState(enrollFree, undefined);
+  if (talkOnly) {
+    return (
+      <div className="pointer-events-none sticky bottom-0 z-40 flex h-0 flex-col justify-end">
+        <div className="pointer-events-auto mx-auto mb-[max(0.75rem,env(safe-area-inset-bottom))] w-[min(24rem,calc(100%-1.5rem))]">
+          <Link href={talkHref} className={`${buttonClass("primary")} w-full whitespace-nowrap shadow-[0_12px_40px_-12px_rgba(0,0,0,0.55)]`}>Talk to us</Link>
+        </div>
+      </div>
+    );
+  }
+  const enrolled = Boolean(me?.signedIn && me.programIds.includes(id));
   const cls = `${wide} flex-1 whitespace-nowrap`;
+  const showTalk = !(paid && open && me !== null && !enrolled);
+  let primary: React.ReactNode;
+  if (!me) {
+    // Wait for the session before choosing, keeping the bar's width steady.
+    primary = <span aria-hidden className={`${cls} invisible`}>{open ? (paid ? "Talk to us" : "Enroll now") : "Registration is closed"}</span>;
+  } else if (enrolled) {
+    primary = <Link href={`/learn/${slug}`} className={cls}>Continue learning</Link>;
+  } else if (!open) {
+    primary = <span className="inline-flex min-h-12 flex-1 items-center justify-center whitespace-nowrap px-4 text-[15px] font-semibold text-[#a3a3a3]">Registration is closed</span>;
+  } else if (paid) {
+    primary = <Link href={talkHref} className={cls}>Talk to us</Link>;
+  } else if (!me.signedIn) {
+    primary = <Link href={signupThen(`/programs/${slug}`)} className={cls}>Sign up to enroll</Link>;
+  } else {
+    primary = (
+      <form action={action} className="flex flex-1">
+        <input type="hidden" name="id" value={id} /><input type="hidden" name="slug" value={slug} />
+        <button type="submit" disabled={pending} className={cls}>{pending ? "Enrolling…" : "Enroll now"}</button>
+      </form>
+    );
+  }
   return (
     // No height of its own (the bar hangs upwards from it), so it never leaves an empty strip above the footer.
     <div className="pointer-events-none sticky bottom-0 z-40 flex h-0 flex-col justify-end">
       <div className="pointer-events-auto mx-3 mb-[max(0.75rem,env(safe-area-inset-bottom))] w-[min(48rem,100%-1.5rem)] self-center rounded-[2rem] border border-[#2e2e2e] bg-[#141414] p-2 text-[#fafafa] shadow-[0_12px_40px_-12px_rgba(0,0,0,0.7)] on-dark">
+        {state?.error && <p role="alert" className="px-4 pb-2 pt-1 text-sm font-medium text-[#ff8a80]">{state.error}</p>}
         <div className="flex flex-wrap items-center justify-between gap-2 sm:flex-nowrap">
           <p className="pl-4 text-lg font-bold">{price}{listPrice && <span className="ml-2 text-sm font-medium text-[#a3a3a3] line-through"><span className="sr-only">Was </span>{listPrice}</span>}</p>
           <div className="flex w-full gap-2 sm:w-auto">
-            <Link href={talkHref} className="inline-flex min-h-12 flex-1 items-center justify-center whitespace-nowrap rounded-full border border-[#6b6b6b] px-5 text-[15px] font-semibold hover:border-[#4aae5e] sm:flex-none">Talk to us</Link>
-            {!me ? (!paid || payable) && <span aria-hidden className={`${cls} invisible`}>Add to cart</span>
-              : enrolled ? <Link href={`/learn/${slug}`} className={cls}>Continue learning</Link>
-              : !open ? <span className="inline-flex min-h-12 flex-1 items-center justify-center whitespace-nowrap px-4 text-[15px] font-semibold text-[#a3a3a3]">Registration is closed</span>
-              : (!paid || payable) && <CartButton item={{ kind: "program", id }} className={cls} />}
+            {showTalk && <Link href={talkHref} className="inline-flex min-h-12 flex-1 items-center justify-center whitespace-nowrap rounded-full border border-[#6b6b6b] px-5 text-[15px] font-semibold hover:border-[#4aae5e] sm:flex-none">Talk to us</Link>}
+            {primary}
           </div>
         </div>
       </div>
@@ -53,12 +74,13 @@ export function BuyBar({ id, slug, price, listPrice, paid, payable, open, talkHr
   );
 }
 
-/** The Attend card on an event page. Seats are counted by the database, so "all seats are taken" is learnt in the cart. */
-export function AttendCard({ id, price, paid, payable, when, where, deadline, state, live }: {
-  id: string; slug: string; price: string; paid: boolean; payable: boolean; when: string; where: string; deadline: string;
+/** The Attend card on an event page. All events are free for now, so a signed-in student takes a seat directly. */
+export function AttendCard({ id, slug, price, when, where, deadline, state, live }: {
+  id: string; slug: string; price: string; when: string; where: string; deadline: string;
   state: "open" | "soon" | "closed" | "ended"; live: boolean;
 }) {
   const me = useMe();
+  const [res, action, pending] = useActionState(attendEvent, undefined);
   const code = me?.signedIn ? me.tickets[id] : undefined;
   const primary = `${buttonClass("primary")} w-full`;
   const off = "inline-flex min-h-12 w-full items-center justify-center rounded-full border border-line-strong px-6 font-semibold text-muted";
@@ -75,21 +97,44 @@ export function AttendCard({ id, price, paid, payable, when, where, deadline, st
           : state === "ended" ? <p className={off}>Event ended</p>
           : state === "closed" ? <p className={off}>Registration is closed</p>
           : state === "soon" ? <p className={off}>Registration opens soon</p>
-          : !me ? <span aria-hidden className={`${primary} invisible`}>Add to cart</span>
-          : paid && !payable ? <Link href="/contact" className={primary}>Talk to us</Link>
-          : <CartButton item={{ kind: "event", id }} className={primary} />}
+          : !me ? <span aria-hidden className={`${primary} invisible`}>Attend</span>
+          : !me.signedIn ? <Link href={signupThen(`/events/${slug}`)} className={primary}>Sign up to attend</Link>
+          : (
+            <form action={action}>
+              <input type="hidden" name="id" value={id} />
+              <button type="submit" disabled={pending} className={primary}>{pending ? "Saving your seat…" : "Attend"}</button>
+            </form>
+          )}
+        {res?.error && <p role="alert" className="mt-3 text-sm font-medium text-error">{res.error}</p>}
       </div>
-      {state === "open" && !paid && !code && <p className="mt-4 text-sm text-muted">We email your ticket, and remind you before it starts.</p>}
+      {state === "open" && !code && <p className="mt-4 text-sm text-muted">We email your ticket, and remind you before it starts.</p>}
     </aside>
   );
 }
 
 /** The main button on a certification page. `price` is empty when nothing can be charged, and it is the only place the price shows. */
-export function CertAction({ id, paid, price }: { id: string; slug: string; paid: boolean; price: string }) {
+export function CertAction({ id, slug, paid, price, talkOnly = false, talkHref = "/contact" }: { id: string; slug: string; paid: boolean; price: string; talkOnly?: boolean; talkHref?: string }) {
   const me = useMe();
-  if (!me) return null;
+  const [state, action, pending] = useActionState(claimCertification, undefined);
   const primary = buttonClass("primary");
+  if (talkOnly) return <Link href={talkHref} className={primary}>Talk to us</Link>;
+  if (!me) return null;
   if (me.signedIn && me.certificationIds.includes(id)) return <Link href="/account/certifications" className={primary}>You have this. View it</Link>;
-  if (paid && !price) return null;
-  return <CartButton item={{ kind: "certification", id }} className={primary} label={price ? `Add to cart · ${price}` : "Add to cart"} />;
+  if (paid) {
+    if (!price) return null;
+    return (
+      <div className="flex flex-wrap items-center gap-4">
+        <p className="display text-3xl sm:text-4xl">{price}</p>
+        <Link href={talkHref} className={primary}>Talk to us</Link>
+      </div>
+    );
+  }
+  if (!me.signedIn) return <Link href={signupThen(`/certifications/${slug}`)} className={primary}>Sign up to get it free</Link>;
+  return (
+    <form action={action}>
+      <input type="hidden" name="id" value={id} />
+      <button type="submit" disabled={pending} className={primary}>{pending ? "Adding…" : "Get it free"}</button>
+      {state?.error && <p role="alert" className="mt-2 text-sm font-medium text-error">{state.error}</p>}
+    </form>
+  );
 }

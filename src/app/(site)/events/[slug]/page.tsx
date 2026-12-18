@@ -79,7 +79,7 @@ export default async function EventPage({ params }: Params) {
             )}
             {faqs.length > 0 && <div className={card}><h2 className={h2}>Questions</h2><FAQAccordion items={faqs} /></div>}
           </div>
-          <AttendCard id={e.id} slug={e.slug} price={paidPrice(e)} paid={e.isPaid} payable={e.isPaid && Boolean(e.price)} state={state}
+          <AttendCard id={e.id} slug={e.slug} price={paidPrice(e)} state={state}
             live={noticeKind(e.startsAt, e.endsAt) === "live"} where={e.venue}
             deadline={e.registrationDeadline ? formatDate(e.registrationDeadline) : ""}
             when={e.startsAt ? `${formatDateTime(e.startsAt)}${e.endsAt ? ` to ${formatDateTime(e.endsAt)}` : ""}. ${EVENTS_PAGE.timeNote}` : "Date to be announced"} />

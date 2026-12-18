@@ -14,7 +14,6 @@ const I = {
   certs: icon("M12 15a6 6 0 1 0 0-12 6 6 0 0 0 0 12zM8.5 14L7 21l5-2.500 5 2.500-1.500-7"),
   purchases: icon("M6 3h12v18l-3-2-3 2-3-2-3 2V3zM9 8h6M9 12h6"),
   profile: icon("M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c0-4 3.500-6 8-6s8 2 8 6"),
-  cart: icon("M3 4h2l2.500 11h10L20 7H6M9 20h.01M17 20h.01"),
   explore: icon("M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM15.500 8.500l-2 5-5 2 2-5z"),
   admin: icon("M12 3l8 3v6c0 4.500-3.500 7.500-8 9-4.500-1.500-8-4.500-8-9V6z"),
   out: icon("M10 4H4v16h6M15 8l4 4-4 4M19 12H9"),
@@ -41,7 +40,6 @@ export function Shell({ admin, coming, children }: { admin: boolean; coming: num
   const item = (p: (typeof pages)[number]) => <li key={p.href}><Link href={p.href} aria-current={on(p.href) ? "page" : undefined} className={row}>{p.i}{p.label}</Link></li>;
   const rest = (
     <>
-      <li><Link href="/cart" className={row}>{I.cart}Cart</Link></li>
       <li><Link href="/programs" className={row}>{I.explore}Explore</Link></li>
       {admin && <li><Link href="/admin" className={row}>{I.admin}Open the admin</Link></li>}
       <li><form action={signOut}><button type="submit" className={row}>{I.out}Log out</button></form></li>
@@ -66,7 +64,6 @@ export function Shell({ admin, coming, children }: { admin: boolean; coming: num
             {I.bell}<span className="sr-only">{coming ? `Notifications: ${coming} ${coming === 1 ? "event" : "events"} coming up` : "Notifications: nothing new"}</span>
             {coming > 0 && <span aria-hidden className="absolute right-2.5 top-2.5 size-2.5 rounded-full bg-glow" />}
           </Link>
-          <Link href="/cart" className={round}>{I.cart}<span className="sr-only">Cart</span></Link>
         </div>
       </div>
 

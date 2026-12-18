@@ -37,6 +37,10 @@ describe("parseProgramForm", () => {
     expect(value.mode).toBeNull();
     expect(errors.mode && errors.level).toBeTruthy();
   });
+  it("reads the Talk to us toggle", () => {
+    expect(parseProgramForm(form({ title: "X", talkToUs: "on" })).value.talkToUs).toBe(true);
+    expect(parseProgramForm(form({ title: "X" })).value.talkToUs).toBe(false);
+  });
   it("drops blank rows and flags half-filled ones", () => {
     const ok = parseProgramForm(form({ title: "X", "modules[0][title]": "", "faqs[0][question]": "", "faqs[0][answer]": "" }));
     expect(ok.value.modules).toEqual([]);

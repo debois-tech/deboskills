@@ -70,7 +70,7 @@ export function CertificationForm({ cert, media, categories, providers, tags }: 
       </Group>
 
       <Group title="Price" hint="Free unless you tick this.">
-        <CostFields paid={c?.isPaid} price={c?.price} error={e.price} />
+        <CostFields paid={c?.isPaid} price={c?.price} error={e.price} talkToUs={c?.talkToUs ?? false} />
       </Group>
 
       <Group title="Tags" hint="Students who picked one of these interests see this certification first.">

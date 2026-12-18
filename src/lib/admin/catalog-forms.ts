@@ -64,7 +64,7 @@ export type CertificationInput = {
   prepAvailable: boolean; examGuidance: boolean; examFeeIncluded: boolean; practiceTests: boolean; trainingDetails: string; studyResources: string;
   isFeatured: boolean; status: ProgramStatus; seoTitle: string; seoDescription: string;
   faqs: { question: string; answer: string; isPublished: boolean }[];
-  isPaid: boolean; price: number | null; tagIds: string[];
+  isPaid: boolean; price: number | null; talkToUs: boolean; tagIds: string[];
 };
 
 export function parseCertificationForm(fd: FormData): { value: CertificationInput; errors: ProgramErrors } {
@@ -87,7 +87,7 @@ export function parseCertificationForm(fd: FormData): { value: CertificationInpu
   return {
     errors,
     value: {
-      ...readCost(fd, errors),
+      ...readCost(fd, errors), talkToUs: checked(fd, "talkToUs"),
       name, slug, providerId, categoryId, summary: text(fd, "summary", 400), description: text(fd, "description", 8000), skills: lines(text(fd, "skills", 4000)),
       intendedAudience: text(fd, "intendedAudience", 2000), prerequisites: text(fd, "prerequisites", 2000), badge: text(fd, "badge", 80), banner: text(fd, "banner", 80),
       officialUrl: officialUrl ?? "", examCode: text(fd, "examCode", 40), examDuration: text(fd, "examDuration", 80), examFormat: text(fd, "examFormat", 200),

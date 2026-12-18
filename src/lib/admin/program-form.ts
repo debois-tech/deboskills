@@ -16,7 +16,7 @@ export type ProgramInput = {
   modules: { title: string; topics: string[]; tools: string[]; deliverable: string }[];
   faqs: { question: string; answer: string; isPublished: boolean }[];
   certifications: { certificationId: string; relationship: CertRelationship }[];
-  tagIds: string[]; isPaid: boolean; venue: string;
+  tagIds: string[]; isPaid: boolean; talkToUs: boolean; venue: string;
   /** what enrolled students get; a lesson keeps its id across saves so their progress stays attached to it */
   content: { lessons: { id: string; title: string; video_url: string; section: string; preview: boolean }[]; booklet: string; links: { title: string; url: string }[] };
 };
@@ -117,7 +117,7 @@ export function parseProgramForm(fd: FormData): { value: ProgramInput; errors: P
   return {
     errors,
     value: {
-      tagIds: readTagIds(fd), isPaid: checked(fd, "isPaid"), venue: text(fd, "venue", 600),
+      tagIds: readTagIds(fd), isPaid: checked(fd, "isPaid"), talkToUs: checked(fd, "talkToUs"), venue: text(fd, "venue", 600),
       content: { lessons, booklet: text(fd, "booklet", 100000), links: links.map((l) => ({ ...l, url: l.url ?? "" })) },
       title, slug, categoryId: categoryRaw && isUuid(categoryRaw) ? categoryRaw : null, summary: text(fd, "summary", 400), overview: text(fd, "overview", 8000), duration: text(fd, "duration", 60),
       mode: pick(DELIVERY_MODES, modeRaw), level: pick(SKILL_LEVELS, levelRaw),

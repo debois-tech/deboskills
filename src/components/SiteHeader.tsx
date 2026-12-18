@@ -1,15 +1,16 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { track } from "@/lib/analytics";
 import { Logo } from "./Logo";
 import { useMe } from "./bento/useMe";
-import { useCart } from "@/lib/cart/store";
 import type { Me } from "@/lib/student/me";
 import { NOTICE_LABEL } from "@/lib/student/notices";
 import type { NavLink } from "@/lib/site-settings";
 import { buttonClass } from "./ui";
+
+const useIsoLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;
 
 /** The bell: events the person holds a ticket for, soonest first. A native popover: outside click and Escape close it. */
 function Bell({ notices }: { notices: Extract<Me, { signedIn: true }>["notices"] }) {
@@ -45,17 +46,6 @@ function Bell({ notices }: { notices: Extract<Me, { signedIn: true }>["notices"]
   );
 }
 
-function CartLink() {
-  const n = useCart().length;
-  return (
-    <Link href="/cart" className="glass-link relative inline-flex size-11 items-center justify-center rounded-full">
-      <span className="sr-only">{n ? `Cart, ${n} ${n === 1 ? "item" : "items"}` : "Cart"}</span>
-      <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M2.5 3.5h2.6l2.3 10.6a1.5 1.5 0 0 0 1.5 1.2h8.4a1.5 1.5 0 0 0 1.5-1.2L20.5 7H6" /><circle cx="9.5" cy="19.5" r="1.4" /><circle cx="17" cy="19.5" r="1.4" /></svg>
-      {n > 0 && <span aria-hidden className="absolute right-0.5 top-0.5 inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-[#4aae5e] px-1 text-[11px] font-bold leading-none tabular-nums text-black">{n}</span>}
-    </Link>
-  );
-}
-
 /**
  * Liquid-glass navigation (a web approximation of the material; there is no official Apple CSS for it). The pill reads what is
  * underneath it and switches between dark and light glass so text always sits on the right surface, and it condenses once you scroll.
@@ -72,10 +62,11 @@ export function SiteHeader({ items, cta, logoSrc = "" }: { items: NavLink[]; cta
   const pillRef = useRef<HTMLDivElement>(null);
 
   // Tone and condensed state are written straight to data attributes: no re-render on every scroll frame.
-  useEffect(() => {
+  // On a route change the new page starts at the top, so reset the pill without animating it back from the old page's scroll state.
+  useIsoLayoutEffect(() => {
     const pill = pillRef.current, host = pill?.parentElement;
     if (!pill || !host) return;
-    let raf = 0;
+    let raf = 0, settle = 0;
     const update = () => {
       raf = 0;
       host.dataset.scrolled = window.scrollY > 24 ? "true" : "false";
@@ -91,10 +82,21 @@ export function SiteHeader({ items, cta, logoSrc = "" }: { items: NavLink[]; cta
       host.dataset.tone = lightVotes >= 2 ? "light" : "dark";
     };
     const onScroll = () => { if (!raf) raf = requestAnimationFrame(update); };
-    update();
+    pill.dataset.instant = "";
+    host.dataset.scrolled = "false";
+    settle = requestAnimationFrame(() => {
+      update();
+      settle = requestAnimationFrame(() => { delete pill.dataset.instant; });
+    });
     window.addEventListener("scroll", onScroll, { passive: true });
     window.addEventListener("resize", onScroll);
-    return () => { window.removeEventListener("scroll", onScroll); window.removeEventListener("resize", onScroll); if (raf) cancelAnimationFrame(raf); };
+    return () => {
+      window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("resize", onScroll);
+      if (raf) cancelAnimationFrame(raf);
+      if (settle) cancelAnimationFrame(settle);
+      delete pill.dataset.instant;
+    };
   }, [pathname]);
 
   useEffect(() => {
@@ -128,7 +130,6 @@ export function SiteHeader({ items, cta, logoSrc = "" }: { items: NavLink[]; cta
 
         <div className="flex items-center gap-0.5 sm:gap-2">
           {me?.signedIn && <Bell key={pathname} notices={me.notices} />}
-          <CartLink />
           <Link href={account.href} className="glass-link hidden whitespace-nowrap rounded-full px-3.5 py-2 text-[13.5px] font-semibold lg:inline-flex">{account.label}</Link>
           <span className={me?.signedIn ? "hidden" : "hidden sm:block"}>
             <Link href={cta.href} onClick={() => track("click_apply_now", { cta_id: "header", destination: cta.href })}

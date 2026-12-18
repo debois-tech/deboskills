@@ -11,6 +11,7 @@ const base = {
   isSample: true, status: "published" as const, imagePath: "", bannerPath: "", socialImagePath: "", seoTitle: "", seoDescription: "",
   categoryId: "", projects: [] as string[], methodology: "", installmentText: "", paymentInstructions: "", registrationDeadline: null,
   isFeatured: false, certifications: [] as Program["certifications"], tagIds: [] as string[], venue: "", lessonTitles: [] as string[],
+  talkToUs: false,
 };
 
 export const SAMPLE_PROGRAMS: Program[] = [

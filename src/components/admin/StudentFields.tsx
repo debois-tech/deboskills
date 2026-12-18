@@ -3,17 +3,18 @@ import { useState } from "react";
 import type { Tag } from "@/lib/data/types";
 import { adminField, adminLabel } from "./ui";
 
-/** The "This has a cost" toggle with its price field. */
-export function CostFields({ paid: initial = false, price, error }: { paid?: boolean; price?: number | null; error?: string }) {
+/** The "This has a cost" toggle with its price field. Certifications also pass `talkToUs` (false by default) to show the Talk to us switch. */
+export function CostFields({ paid: initial = false, price, error, talkToUs }: { paid?: boolean; price?: number | null; error?: string; talkToUs?: boolean }) {
   const [paid, setPaid] = useState(initial);
   return (
-    <div>
+    <div className="space-y-3">
       <label className="flex min-h-11 items-center gap-3 font-semibold"><input type="checkbox" name="isPaid" checked={paid} onChange={(e) => setPaid(e.target.checked)} className="size-5 accent-[var(--brand)]" />This has a cost</label>
-      <div hidden={!paid} className="mt-3 max-w-xs">
+      <div hidden={!paid} className="max-w-xs">
         <label htmlFor="price" className={adminLabel}>Price (₹)</label>
         <input id="price" name="price" inputMode="numeric" defaultValue={price ?? ""} maxLength={12} className={adminField} aria-invalid={error ? true : undefined} aria-describedby={error ? "price-err" : undefined} />
         {error && <p id="price-err" className="mt-1 text-sm font-medium text-error">{error}</p>}
       </div>
+      {talkToUs !== undefined && <label className="flex min-h-11 items-center gap-3 font-semibold"><input type="checkbox" name="talkToUs" defaultChecked={talkToUs} className="size-5 accent-[var(--brand)]" />Talk to us only (no price)</label>}
     </div>
   );
 }

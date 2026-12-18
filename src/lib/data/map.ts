@@ -53,7 +53,7 @@ export function rowToProgram(r: Row): Program {
     feeAmount: num(r.fee_amount), discountedFeeAmount: num(r.discounted_fee_amount), installmentText: str(r.installment_text),
     paymentInstructions: str(r.payment_instructions), feeInclusions: str(r.fee_inclusions),
     registrationDeadline: r.registration_deadline ? str(r.registration_deadline) : null, isFeatured: r.is_featured === true,
-    tagIds: arr(r.tag_ids), isPaid: r.is_paid !== false, venue: str(r.venue), lessonTitles: arr(r.lesson_titles),
+    tagIds: arr(r.tag_ids), isPaid: r.is_paid !== false, talkToUs: r.talk_to_us === true, venue: str(r.venue), lessonTitles: arr(r.lesson_titles),
     imagePath: str(r.image_path), bannerPath: str(r.banner_path), socialImagePath: str(r.social_image_path),
     status: r.status as ProgramStatus, seoTitle: str(r.seo_title), seoDescription: str(r.seo_description),
     modules, batches, faqs: toFaqs(r.faqs, str(r.id)), certifications,
@@ -76,7 +76,7 @@ export function rowToCertification(r: Row): Certification {
     prepAvailable: r.prep_available === true, examGuidance: r.exam_guidance === true, examFeeIncluded: r.exam_fee_included === true,
     practiceTests: r.practice_tests === true, trainingDetails: str(r.training_details), studyResources: str(r.study_resources),
     isFeatured: r.is_featured === true, status: r.status as ProgramStatus, seoTitle: str(r.seo_title), seoDescription: str(r.seo_description),
-    tagIds: arr(r.tag_ids), isPaid: r.is_paid === true, price: num(r.price),
+    tagIds: arr(r.tag_ids), isPaid: r.is_paid === true, price: num(r.price), talkToUs: r.talk_to_us === true,
     faqs: toFaqs(r.faqs, null),
     programs: rows(r.program_certifications).flatMap((pc) => {
       const p = one(pc.programs);

@@ -216,25 +216,18 @@ test("program page shows the price in rupees, the open batch and no certificatio
   await expect(page.getByRole("heading", { name: "Certifications and credentials." })).toHaveCount(0);
 });
 
-test("paid and free programs both go into the cart first, and a visitor needs no account for that", async ({ page }) => {
-  for (const [n, slug] of ["sample-ai-ml", "sample-multi-cloud"].entries()) {
+test("program pages no longer offer a cart, and paid programs fall back to Talk to us", async ({ page }) => {
+  for (const slug of ["sample-ai-ml", "sample-multi-cloud"]) {
     await page.goto(`/programs/${slug}`);
-    await expect(page.locator(`#main a[href*="checkout"]`)).toHaveCount(0);
-    await page.getByRole("button", { name: "Add to cart" }).click();
-    await expect(page.getByRole("link", { name: "Go to cart" })).toBeVisible();
-    await expect(page.getByRole("banner").getByRole("link", { name: n ? "Cart, 2 items" : "Cart, 1 item" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Add to cart" })).toHaveCount(0);
+    await expect(page.getByRole("link", { name: "Go to cart" })).toHaveCount(0);
+    await expect(page.getByRole("banner").getByRole("link", { name: /^Cart/ })).toHaveCount(0);
+    await expect(page.getByRole("link", { name: "Talk to us" })).toBeVisible();
   }
 });
 
-test("the cart says when it is empty, and says so honestly when it cannot be priced", async ({ page }) => {
-  await page.goto("/cart");
-  await expect(page.getByRole("heading", { name: "Your cart is empty." })).toBeVisible();
-  for (const label of ["Programs", "Events", "Certifications"]) await expect(page.locator("#main").getByRole("link", { name: label })).toBeVisible();
-  await page.evaluate(() => localStorage.setItem("deboskills.cart", JSON.stringify([{ kind: "program", id: "sample-ai-ml" }])));
-  await page.reload();
-  await expect(page.getByRole("heading", { name: "Your cart did not load." })).toBeVisible();
-  await page.getByRole("button", { name: "Empty the cart" }).click();
-  await expect(page.getByRole("heading", { name: "Your cart is empty." })).toBeVisible();
+test("the old cart and checkout addresses are gone", async ({ request }) => {
+  for (const route of ["/cart", "/checkout", "/checkout/success"]) expect((await request.get(route)).status()).toBe(404);
 });
 
 test("signup is three steps and needs interests before it can be finished", async ({ page }) => {
@@ -257,7 +250,7 @@ test("signup is three steps and needs interests before it can be finished", asyn
 });
 
 test("student pages send a signed-out visitor to the login page", async ({ page }) => {
-  for (const route of ["/learn/sample-ai-ml", "/checkout", "/account/courses", "/account/events", "/account/certifications", "/account/purchases", "/account/profile", "/account/tickets/DT-0000000000"]) {
+  for (const route of ["/learn/sample-ai-ml", "/account/courses", "/account/events", "/account/certifications", "/account/purchases", "/account/profile", "/account/tickets/DT-0000000000"]) {
     await page.goto(route);
     // with Supabase configured the proxy also remembers where to come back to
     await expect(page, route).toHaveURL(/\/login(\?next=%2F.+)?$/);
