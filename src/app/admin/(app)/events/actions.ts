@@ -18,12 +18,12 @@ export async function saveEvent(_prev: EventState, fd: FormData): Promise<EventS
     const row = {
       slug: v.slug, title: v.title, summary: v.summary, description: v.description, type: v.type, mode: v.mode, venue: v.venue, starts_at: v.startsAt, ends_at: v.endsAt,
       agenda: v.agenda, registration_deadline: v.registrationDeadline, capacity: v.capacity, banner_path: v.banner, is_featured: v.isFeatured, phase: v.phase, status: v.status,
-      seo_title: v.seoTitle, seo_description: v.seoDescription,
+      seo_title: v.seoTitle, seo_description: v.seoDescription, tag_ids: v.tagIds, is_paid: v.isPaid, price: v.price,
     };
     // The event with its speakers, resources and FAQs is saved by ONE database call, so a failure changes nothing.
     return {
       rpc: "save_event",
-      payload: { row, speakers: v.speakers, resources: v.resources, faqs: v.faqs.map((f) => ({ question: f.question, answer: f.answer, is_published: f.isPublished })) },
+      payload: { row, join_url: v.joinUrl, speakers: v.speakers, resources: v.resources, faqs: v.faqs.map((f) => ({ question: f.question, answer: f.answer, is_published: f.isPublished })) },
       summary: `${v.title} (${v.status}, ${v.phase})`,
     };
   });

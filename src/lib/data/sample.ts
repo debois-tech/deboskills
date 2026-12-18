@@ -1,4 +1,7 @@
-import type { Faq, Program } from "./types";
+import type { Faq, Program, Tag } from "./types";
+
+export const SAMPLE_TAGS: Tag[] = ["AI and ML", "Cloud", "Web development", "Data", "Security", "Design"]
+  .map((name, i) => ({ id: `00000000-0000-4000-8000-00000000000${i + 1}`, slug: name.toLowerCase().replace(/ /g, "-"), name }));
 
 /**
  * DEV-ONLY sample data (SAMPLE_DATA=1). Nothing here is real: names, durations, fees and dates are placeholders so the UI can be
@@ -7,12 +10,13 @@ import type { Faq, Program } from "./types";
 const base = {
   isSample: true, status: "published" as const, imagePath: "", bannerPath: "", socialImagePath: "", seoTitle: "", seoDescription: "",
   categoryId: "", projects: [] as string[], methodology: "", installmentText: "", paymentInstructions: "", registrationDeadline: null,
-  isFeatured: false, certifications: [] as Program["certifications"],
+  isFeatured: false, certifications: [] as Program["certifications"], tagIds: [] as string[], venue: "", lessonTitles: [] as string[],
+  talkToUs: false,
 };
 
 export const SAMPLE_PROGRAMS: Program[] = [
   {
-    ...base, id: "sample-ai-ml", slug: "sample-ai-ml", title: "Sample: AI and ML", category: "AI and ML", categorySlug: "ai-ml", isFeatured: true,
+    ...base, isPaid: true, id: "sample-ai-ml", slug: "sample-ai-ml", title: "Sample: AI and ML", category: "AI and ML", categorySlug: "ai-ml", isFeatured: true,
     summary: "Placeholder program used to review the layout. Not a real offering.",
     overview: "This is sample text for reviewing the program page. The real overview is written by the team in the admin dashboard.",
     duration: "12 weeks", mode: "hybrid", level: "intermediate",
@@ -32,7 +36,7 @@ export const SAMPLE_PROGRAMS: Program[] = [
     faqs: [{ question: "Sample question about this program?", answer: "Sample answer text.", programId: "sample-ai-ml", isPublished: true }],
   },
   {
-    ...base, id: "sample-multi-cloud", slug: "sample-multi-cloud", title: "Sample: Multi-Cloud Engineering", category: "Cloud and DevOps", categorySlug: "cloud-devops",
+    ...base, isPaid: false, lessonTitles: ["Sample lesson one", "Sample lesson two"], id: "sample-multi-cloud", slug: "sample-multi-cloud", title: "Sample: Multi-Cloud Engineering", category: "Cloud and DevOps", categorySlug: "cloud-devops",
     summary: "Placeholder program used to review the layout. Not a real offering.",
     overview: "This is sample text for reviewing the program page. The real overview is written by the team in the admin dashboard.",
     duration: "10 weeks", mode: "online", level: "beginner",

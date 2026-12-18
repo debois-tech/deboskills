@@ -5,14 +5,14 @@ import { serverClient } from "@/lib/supabase/server";
 import { setProgramStatus } from "../actions";
 
 export const metadata = { title: "Programs" };
-type Row = { id: string; slug: string; title: string; status: string; updated_at: string; program_categories: { name: string } | null };
+type Row = { id: string; slug: string; title: string; status: string; updated_at: string; lesson_titles: string[] | null; program_categories: { name: string } | null };
 
 export default async function ProgramsAdminPage({ searchParams }: { searchParams: Promise<{ saved?: string; deleted?: string; error?: string }> }) {
   const admin = await requireRole(ACCESS.programsView);
   const { saved, deleted, error } = await searchParams;
   const canWrite = can(admin, "programsWrite");
   const canPublish = can(admin, "programsPublish");
-  const { data } = await (await serverClient()).from("programs").select("id, slug, title, status, updated_at, program_categories(name)").order("updated_at", { ascending: false });
+  const { data } = await (await serverClient()).from("programs").select("id, slug, title, status, updated_at, lesson_titles, program_categories(name)").order("updated_at", { ascending: false });
   const rows = (data ?? []) as unknown as Row[];
 
   return (
@@ -37,6 +37,7 @@ export default async function ProgramsAdminPage({ searchParams }: { searchParams
                   <td className={`${td} whitespace-nowrap`}>
                     <div className="flex flex-wrap gap-2">
                       {canWrite && <Link href={`/admin/programs/${p.id}`} className={adminButtonQuiet}>Edit</Link>}
+                      {canWrite && <Link href={`/admin/programs/${p.id}?step=lessons`} className={adminButtonQuiet}>Lessons ({p.lesson_titles?.length ?? 0})</Link>}
                       {canPublish && (
                         <StatusToggle action={setProgramStatus} id={p.id} published={p.status === "published"} />
                       )}

@@ -1,4 +1,5 @@
 "use client";
+import { useMe } from "./bento/useMe";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { track } from "@/lib/analytics";
@@ -10,6 +11,7 @@ import { buttonClass } from "./ui";
  * Before hydration it is simply not shown; every section is still reachable by scrolling.
  */
 export function StickySubnav({ items, applyHref }: { items: { id: string; label: string }[]; applyHref: string }) {
+  const me = useMe();
   const [show, setShow] = useState(false);
   const [active, setActive] = useState(items[0]?.id ?? "");
 
@@ -43,7 +45,7 @@ export function StickySubnav({ items, applyHref }: { items: { id: string; label:
             </li>
           ))}
         </ul>
-        <Link href={applyHref} onClick={() => track("click_apply_now", { cta_id: "subnav", destination: applyHref })} className={`${buttonClass("primary")} !min-h-9 shrink-0 !px-4 !py-1.5 !text-[13.5px]`}>Apply now</Link>
+        {!(me?.signedIn && applyHref.startsWith("/signup")) && <Link href={applyHref} onClick={() => track("click_apply_now", { cta_id: "subnav", destination: applyHref })} className={`${buttonClass("primary")} !min-h-9 shrink-0 !px-4 !py-1.5 !text-[13.5px]`}>Apply now</Link>}
       </div>
     </nav>
   );

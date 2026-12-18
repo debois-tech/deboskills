@@ -65,11 +65,11 @@ export function Badge({ children }: { children: ReactNode }) {
   return <span className="inline-flex items-center rounded-full border border-brand-text/40 px-2.5 py-0.5 font-mono text-xs font-medium text-brand-text">{children}</span>;
 }
 
-/** Top of every inner page: black, one h1, optional actions. Followed by a PixelEdge when the next section is white. */
-export function PageHero({ title, lead, children, footer }: { title: string; lead?: string; children?: ReactNode; footer?: ReactNode }) {
+/** Top of every inner page: black, one h1, optional actions. Followed by a PixelEdge when the next section is white. `compact` is for listings, where the cards follow straight on. */
+export function PageHero({ title, lead, children, footer, compact }: { title: string; lead?: string; children?: ReactNode; footer?: ReactNode; compact?: boolean }) {
   return (
     <div className="hero bg-paper text-ink on-dark">
-      <div className="container-x pb-12 pt-10 sm:pb-24 sm:pt-24">
+      <div className={`container-x pt-10 sm:pt-24 ${compact ? "pb-6 sm:pb-10 [&>header]:mb-10 sm:[&>header]:mb-12" : "pb-12 sm:pb-24"}`}>
         <SectionHeader as="h1" title={title} lead={lead} />
         {children && <div className="-mt-6 flex flex-wrap gap-3">{children}</div>}
         {footer && <div className="mt-10 sm:mt-14">{footer}</div>}

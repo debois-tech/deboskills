@@ -3,7 +3,7 @@ import { useRef, useState } from "react";
 import { adminButtonQuiet, adminField, adminLabel } from "./ui";
 
 export type RowField = {
-  key: string; label: string; kind: "text" | "textarea" | "date" | "select" | "checkbox"; hint?: string;
+  key: string; label: string; kind: "text" | "textarea" | "date" | "select" | "checkbox" | "hidden"; hint?: string;
   options?: { value: string; label: string }[];
 };
 type Row = { _id: number; values: Record<string, string | boolean> };
@@ -32,6 +32,7 @@ export function RowsEditor({ name, itemLabel, fields, initial, error }: {
                 {fields.map((f) => {
                   const id = `${name}-${r._id}-${f.key}`, fname = `${name}[${r._id}][${f.key}]`, v = r.values[f.key];
                   const wide = f.kind === "textarea" ? "sm:col-span-2" : "";
+                  if (f.kind === "hidden") return <input key={f.key} type="hidden" name={fname} value={String(v ?? "")} />;
                   if (f.kind === "checkbox") return (
                     <label key={f.key} htmlFor={id} className={`flex min-h-11 items-center gap-3 text-sm font-semibold ${wide}`}>
                       <input id={id} name={fname} type="checkbox" defaultChecked={v === undefined ? true : v === true} className="size-5 accent-[var(--brand)]" />{f.label}

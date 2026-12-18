@@ -33,12 +33,14 @@ export async function saveProgram(_prev: FormState, fd: FormData): Promise<FormS
       payment_instructions: v.paymentInstructions, fee_inclusions: v.feeInclusions, registration_deadline: v.registrationDeadline, is_featured: v.isFeatured,
       image_path: v.image, banner_path: v.banner, social_image_path: v.socialImage,
       status: v.status, seo_title: v.seoTitle, seo_description: v.seoDescription,
+      tag_ids: v.tagIds, is_paid: v.isPaid, talk_to_us: v.talkToUs, venue: v.venue, lesson_titles: v.content.lessons.map((l) => l.title),
     };
     // The program row and everything under it (modules, FAQs, certification links) are saved by ONE database call, so a failure changes nothing.
     return {
       rpc: "save_program",
       payload: {
         row,
+        content: v.content,
         modules: v.modules,
         faqs: v.faqs.map((f) => ({ question: f.question, answer: f.answer, is_published: f.isPublished })),
         certifications: v.certifications.map((c) => ({ certification_id: c.certificationId, relationship: c.relationship })),
@@ -77,11 +79,10 @@ export async function updateLead(fd: FormData) {
   const admin = await requireRole(ACCESS.leads);
   const id = str(fd, "id"), status = str(fd, "status", 40), assignee = str(fd, "assignedTo", 40);
   if (!isUuid(id) || !(LEAD_STATUS_VALUES as readonly string[]).includes(status) || (assignee && !isUuid(assignee))) redirect("/admin/leads");
-  // Only Super Admin and Admissions Manager may reassign; a Counsellor changes status only (the database also refuses a hand-off).
   const canAssign = can(admin, "leadsAssign");
   const { error } = await (await serverClient()).from("leads").update(canAssign ? { status, assigned_to: assignee || null } : { status }).eq("id", id);
   if (!error) await logActivity(admin, canAssign ? "lead.update" : "lead.status", "lead", id, canAssign && assignee ? `${status}, assigned` : status);
-  redirect(`/admin/leads/${id}?${error ? `error=${encodeURIComponent("The lead could not be updated.")}` : "saved=1"}`);
+  redirect(`/admin/leads/${id}?${error ? `error=${encodeURIComponent("The enquiry could not be updated.")}` : "saved=1"}`);
 }
 
 export async function addNote(fd: FormData) {
@@ -99,8 +100,8 @@ export async function updateMember(fd: FormData) {
   const admin = await requireRole(ACCESS.users);
   const id = str(fd, "id"), role = str(fd, "role", 30), active = fd.get("isActive") === "on";
   if (!isUuid(id) || !(ROLES as readonly string[]).includes(role)) redirect("/admin/users");
-  // A Super Admin cannot lock themselves out.
-  if (id === admin.userId && (role !== "super_admin" || !active)) redirect(`/admin/users?error=${encodeURIComponent("You cannot remove your own Super Admin access.")}`);
+  // An admin cannot lock themselves out.
+  if (id === admin.userId && (role !== "admin" || !active)) redirect(`/admin/users?error=${encodeURIComponent("You cannot remove your own admin access.")}`);
   const { data: changed, error } = await (await serverClient()).from("profiles").update({ role, is_active: active }).eq("id", id).select("id");
   if (!error && changed?.length) await logActivity(admin, "user.permission", "user", id, `${role}, ${active ? "active" : "inactive"}`);
   redirect(`/admin/users?${error || !changed?.length ? `error=${encodeURIComponent("The change could not be saved.")}` : "saved=1"}`);

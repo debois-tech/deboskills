@@ -1,5 +1,7 @@
 import { CERT_RELATIONSHIPS, DELIVERY_MODES, PROGRAM_STATUSES, SKILL_LEVELS, type CertRelationship, type DeliveryMode, type ProgramStatus, type SkillLevel } from "@/lib/data/types";
 import { isUuid } from "@/lib/ids";
+import { videoLinkProblem } from "@/lib/student/youtube";
+import { httpUrl } from "@/lib/url";
 
 /** Pure parsing and validation of the admin forms. Kept free of Next and Supabase so it can be unit tested. */
 export type ProgramInput = {
@@ -14,17 +16,23 @@ export type ProgramInput = {
   modules: { title: string; topics: string[]; tools: string[]; deliverable: string }[];
   faqs: { question: string; answer: string; isPublished: boolean }[];
   certifications: { certificationId: string; relationship: CertRelationship }[];
+  tagIds: string[]; isPaid: boolean; talkToUs: boolean; venue: string;
+  /** what enrolled students get; a lesson keeps its id across saves so their progress stays attached to it */
+  content: { lessons: { id: string; title: string; video_url: string; section: string; preview: boolean }[]; booklet: string; links: { title: string; url: string }[] };
 };
 export type ProgramErrors = Partial<Record<string, string>>;
 
 export const slugify = (s: string) => s.toLowerCase().normalize("NFKD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 80);
 
 /** One item per non-blank line, trimmed, capped. */
-export const lines = (s: string, max = 40) => [...new Set(s.split(/\r?\n/).map((l) => l.trim().slice(0, 200)).filter(Boolean))].slice(0, max);
+export const lines = (s: string, max = 40, unique = true) => {
+  const all = s.split(/\r?\n/).map((l) => l.trim().slice(0, 200)).filter(Boolean);
+  return (unique ? [...new Set(all)] : all).slice(0, max);
+};
 
 type Rows = Record<string, string>[];
 /** Reads repeated fields named `prefix[0][key]`, `prefix[1][key]`... into rows, in index order. Removed rows leave harmless gaps. */
-export function readRows(fd: FormData, prefix: string): Rows {
+export function readRows(fd: FormData, prefix: string, max = 60): Rows {
   const re = new RegExp(`^${prefix}\\[(\\d+)\\]\\[(\\w+)\\]$`);
   const byIndex = new Map<number, Record<string, string>>();
   for (const [k, v] of fd.entries()) {
@@ -33,7 +41,7 @@ export function readRows(fd: FormData, prefix: string): Rows {
     const i = Number(m[1]);
     byIndex.set(i, { ...(byIndex.get(i) ?? {}), [m[2]]: v });
   }
-  return [...byIndex.entries()].sort((a, b) => a[0] - b[0]).map(([, r]) => r).slice(0, 60);
+  return [...byIndex.entries()].sort((a, b) => a[0] - b[0]).map(([, r]) => r).slice(0, max);
 }
 
 export const pick = <T extends string>(list: readonly T[], v: string): T | null => (list as readonly string[]).includes(v) ? (v as T) : null;
@@ -90,9 +98,27 @@ export function parseProgramForm(fd: FormData): { value: ProgramInput; errors: P
   const certifications = [...new Set(fd.getAll("cert").filter((v): v is string => typeof v === "string" && isUuid(v)))]
     .map((certificationId) => ({ certificationId, relationship: pick(CERT_RELATIONSHIPS, text(fd, `rel:${certificationId}`, 30)) ?? ("preparation" as CertRelationship) }));
 
+  const lessonRows = readRows(fd, "lessons", 501);
+  // A link that was already stored keeps working as it did, so an old Vimeo or Drive lesson does not block saving the fee.
+  const stored = new Set(lessonRows.map((r) => (r.saved ?? "").trim()).filter((u) => u && httpUrl(u)));
+  const lessons = lessonRows
+    .map((r) => ({ id: isUuid(r.id ?? "") ? r.id : crypto.randomUUID(), title: (r.title ?? "").trim().slice(0, 200), video_url: (r.video_url ?? "").trim().slice(0, 300), section: (r.section ?? "").trim().slice(0, 120), preview: r.preview === "on" }))
+    .filter((l) => l.title || l.video_url);
+  for (const [i, l] of lessons.entries()) {
+    const problem = l.title ? (stored.has(l.video_url) ? "" : videoLinkProblem(l.video_url)) : "Give this lesson a title.";
+    if (problem) { errors.lessons = `Lesson ${i + 1}${l.title ? ` (${l.title})` : ""}: ${problem}`; break; }
+  }
+  if (lessons.length > 500) errors.lessons = "A program can have up to 500 lessons.";
+  const links = readRows(fd, "links")
+    .map((r) => ({ title: (r.title ?? "").trim().slice(0, 160), url: httpUrl((r.url ?? "").trim().slice(0, 300)) }))
+    .filter((l) => l.title || l.url !== "");
+  if (links.some((l) => !l.title || !l.url)) errors.links = "Every link needs a title and a full web address starting with https://.";
+
   return {
     errors,
     value: {
+      tagIds: readTagIds(fd), isPaid: checked(fd, "isPaid"), talkToUs: checked(fd, "talkToUs"), venue: text(fd, "venue", 600),
+      content: { lessons, booklet: text(fd, "booklet", 100000), links: links.map((l) => ({ ...l, url: l.url ?? "" })) },
       title, slug, categoryId: categoryRaw && isUuid(categoryRaw) ? categoryRaw : null, summary: text(fd, "summary", 400), overview: text(fd, "overview", 8000), duration: text(fd, "duration", 60),
       mode: pick(DELIVERY_MODES, modeRaw), level: pick(SKILL_LEVELS, levelRaw),
       targetAudience: text(fd, "targetAudience", 2000), prerequisites: text(fd, "prerequisites", 2000), eligibility: text(fd, "eligibility", 2000),
@@ -104,6 +130,9 @@ export function parseProgramForm(fd: FormData): { value: ProgramInput; errors: P
     },
   };
 }
+
+/** Ticked tag checkboxes: uuids only, each once. */
+export const readTagIds = (fd: FormData) => [...new Set(fd.getAll("tagIds").filter((v): v is string => typeof v === "string" && isUuid(v)))].slice(0, 100);
 
 /** CSV cell: quoted, quotes doubled, and a leading = + - @ or tab/CR is neutralised so a spreadsheet never runs it as a formula. */
 export function csvCell(v: unknown): string {

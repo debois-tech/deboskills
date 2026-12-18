@@ -1,17 +1,19 @@
+import { GuestOnly } from "./bento/Actions";
 import { BATCH_LABEL, LEVEL_LABEL, MODE_LABEL, batchIsOpen, nextBatch, type Batch, type Module, type Program } from "@/lib/data/types";
 import { formatDate, formatInr, priceOf } from "@/lib/format";
+import { programPrice } from "@/lib/student/items";
 import { Tag } from "./ui";
 
-/** Duration, format, level, next start and fee, straight from the data. Missing values are omitted, except the fee, which says it is not published. */
+/** Duration, format, level, next start and fee, straight from the data. Missing values are omitted, except the fee, which reads the same as the buy bar. */
 export function ProgramSnapshot({ program: p }: { program: Program }) {
   const next = nextBatch(p.batches);
-  const price = priceOf(p);
+  const price = p.isPaid ? priceOf(p) : null;
   const rows: [string, string][] = [
     ["Duration", p.duration],
     ["Format", p.mode ? MODE_LABEL[p.mode] : ""],
     ["Level", p.level ? LEVEL_LABEL[p.level] : ""],
     ["Next start", next ? (next.startDate ? formatDate(next.startDate) : "To be announced") : ""],
-    ["Fee", price ? price.pay : "Not published yet"],
+    ["Fee", p.talkToUs ? "" : programPrice(p)],
   ];
   return (
     <dl className="grid grid-cols-2 gap-x-6 gap-y-5 border-t border-line pt-6 sm:grid-cols-3 lg:grid-cols-5">
@@ -69,7 +71,7 @@ export function CurriculumAccordion({ modules }: { modules: Module[] }) {
 }
 
 /** Batches as cards (no horizontal-scroll table, so it reads the same order on a phone). The batch fee replaces the program fee when set. */
-export function BatchList({ batches, applyHref }: { batches: Batch[]; applyHref: string }) {
+export function BatchList({ batches, applyHref, hideFee = false }: { batches: Batch[]; applyHref: string; hideFee?: boolean }) {
   return (
     <ul className="grid gap-4 md:grid-cols-2">
       {batches.map((b) => {
@@ -80,14 +82,14 @@ export function BatchList({ batches, applyHref }: { batches: Batch[]; applyHref:
           b.endDate && `Ends ${formatDate(b.endDate)}`,
           b.seatsAvailable != null && `${b.seatsAvailable} ${b.seatsAvailable === 1 ? "seat" : "seats"} available`,
           b.registrationDeadline && `Register by ${formatDate(b.registrationDeadline)}`,
-          b.feeOverride != null && `Fee for this batch: ${formatInr(b.feeOverride)}`,
+          !hideFee && b.feeOverride != null && `Fee for this batch: ${formatInr(b.feeOverride)}`,
         ].filter(Boolean) as string[];
         return (
           <li key={b.id} className="rounded-[var(--radius)] border border-line bg-wash p-6">
             <p className="font-mono text-xs font-semibold uppercase tracking-[0.08em] text-brand-text">{BATCH_LABEL[b.status]}{b.code ? `, ${b.code}` : ""}</p>
             <p className="display mt-3 text-2xl sm:text-3xl">{b.startDate ? formatDate(b.startDate) : "Date to be announced"}</p>
             {lines.length > 0 && <ul className="mt-3 space-y-1 text-muted">{lines.map((l) => <li key={l}>{l}</li>)}</ul>}
-            <p className="mt-4 text-sm font-semibold">{open ? <a href={applyHref} className="inline-flex min-h-11 items-center underline underline-offset-4">Registration is open. Apply now</a> : "Registration is closed"}</p>
+            <p className="mt-4 text-sm font-semibold">{open ? <GuestOnly otherwise="Registration is open"><a href={applyHref} className="inline-flex min-h-11 items-center underline underline-offset-4">Registration is open. Apply now</a></GuestOnly> : "Registration is closed"}</p>
           </li>
         );
       })}

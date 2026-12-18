@@ -1,5 +1,5 @@
 // Regression check for the database: runs schema.sql on an in-memory Postgres (PGlite) with stubbed Supabase auth/storage, then proves the
-// Row Level Security rules for all five roles and the atomic functions. Run with `npm run check:schema` after any change to the schema
+// Row Level Security rules for both roles (admin, student) and the atomic functions. Run with `npm run check:schema` after any change to the schema
 // (it reads schema.sql, so run `npm run schema:sql` first). Migrations are built from the same schema + appendix, so this covers them too.
 import { PGlite } from "@electric-sql/pglite";
 import { readFileSync } from "node:fs";
@@ -49,18 +49,22 @@ ok(true, "the appendix is re-runnable (every migration replays it)");
 const noRls = (await db.query(`select c.relname from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public' and c.relkind = 'r' and not c.relrowsecurity and c.relname <> '_prisma_migrations'`)).rows;
 ok(noRls.length === 0, `every public table (except Prisma's own, whose grants are revoked) has Row Level Security on${noRls.length ? ": " + noRls.map((r) => r.relname).join(", ") : ""}`);
 const anonGrants = (await db.query(`select distinct table_name from information_schema.role_table_grants where grantee = 'anon' and table_schema = 'public' order by 1`)).rows.map((r) => r.table_name).join();
-ok(anonGrants === "batches,certification_providers,certifications,event_resources,event_speakers,events,faqs,homepage_sections,internships,mentors,nav_items,pages,program_categories,program_certifications,program_mentors,program_modules,programs,seo_overrides,site_settings,student_projects,testimonials", `anon can only touch the public catalogue tables (${anonGrants})`);
+ok(anonGrants === "batches,certification_providers,certifications,event_resources,event_speakers,events,faqs,homepage_sections,internships,mentors,nav_items,pages,program_categories,program_certifications,program_mentors,program_modules,programs,seo_overrides,site_settings,student_projects,tags,testimonials", `anon can only touch the public catalogue tables (${anonGrants})`);
+
+ok((await db.query(`select count(*)::int n from pg_tables where schemaname = 'public' and tablename <> '_prisma_migrations' and has_table_privilege('authenticated', format('%I.%I', schemaname, tablename), 'TRUNCATE')`)).rows[0].n === 0, "signed-in users cannot TRUNCATE any table");
 
 const as = async (role, sub = "") => { await db.exec(`reset role; select set_config('request.jwt.claim.sub', '${sub}', false); set role ${role};`); };
 const mk = async (email) => (await db.query(`insert into auth.users (email) values ('${email}') returning id`)).rows[0].id;
+// admin, cm, am and ev are four separate ADMINS (the names say which area each one exercises); co and co2 are students; nobody is deactivated.
 const admin = await mk("admin@x.com"), cm = await mk("cm@x.com"), am = await mk("am@x.com"), co = await mk("co@x.com"), co2 = await mk("co2@x.com"), ev = await mk("ev@x.com"), nobody = await mk("nobody@x.com");
-ok((await db.query("select count(*)::int n from profiles where is_active")).rows[0].n === 0, "new auth users get INACTIVE profiles");
-ok((await db.query("select role from profiles limit 1")).rows[0].role === "counsellor", "the default role is the least powerful one (counsellor)");
-await db.exec(`update profiles set is_active = true, role = 'super_admin' where id = '${admin}';
-  update profiles set is_active = true, role = 'content_manager' where id = '${cm}';
-  update profiles set is_active = true, role = 'admissions_manager' where id = '${am}';
-  update profiles set is_active = true, role = 'counsellor' where id in ('${co}', '${co2}');
-  update profiles set is_active = true, role = 'event_manager' where id = '${ev}';`);
+ok((await db.query("select count(*)::int n from profiles where is_active and role = 'student'")).rows[0].n === 7, "every new auth user is an active STUDENT");
+{
+  const id = (await db.query(`insert into auth.users (email, raw_user_meta_data) values ('sneaky@x.com', '{"full_name":"S","phone":"9876543210","role":"admin"}') returning id`)).rows[0].id;
+  const p = (await db.query(`select role, phone from profiles where id = '${id}'`)).rows[0];
+  ok(p.role === "student" && p.phone === "9876543210", "sign-up metadata sets name and phone but can never set the role");
+}
+await db.exec(`update profiles set role = 'admin' where id in ('${admin}', '${cm}', '${am}', '${ev}');
+  update profiles set role = 'admin', is_active = false where id = '${nobody}';`);
 
 // ---- programs and the public ----
 await as("authenticated", cm);
@@ -109,14 +113,19 @@ await rejects(() => db.query(`select submit_lead('{"name":"a"}'::jsonb)`), "anon
 await rejects(() => db.query("select * from media_assets"), "anon cannot read the media table");
 await rejects(() => db.query("select * from activity_logs"), "anon cannot read the activity log");
 
-await as("authenticated", ev);
-await rejects(() => db.query(`select save_program_children('${pubId}','{"modules":[{"title":"Z"}]}')`), "event_manager cannot rewrite program modules (RLS)");
-await rejects(() => db.query("insert into certification_providers (slug, name) values ('z','z')"), "event_manager cannot create providers");
-await rejects(() => db.query("insert into batches (program_id, code) select id, 'Z' from programs limit 1"), "event_manager cannot create batches");
-await rejects(() => db.query("insert into programs (slug,title) values ('ev','ev')"), "event_manager cannot create programs");
+await as("authenticated", co);
+ok((await db.query("select count(*)::int n from programs")).rows[0].n === 1, "a student sees only published programs (no drafts)");
+ok((await db.query("select count(*)::int n from certifications")).rows[0].n === 1, "a student sees no draft certifications");
+ok((await db.query("select public.is_staff() v")).rows[0].v === false, "a student is not staff");
+ok((await sees("select * from profiles")) === 1, "a student can read their own profile and nobody else's");
+ok((await touches(`update profiles set role = 'admin' where id = '${co}'`)) === 0, "a student cannot promote themselves");
+await rejects(() => db.query(`select save_program_children('${pubId}','{"modules":[{"title":"Z"}]}')`), "a student cannot rewrite program modules (RLS)");
+await rejects(() => db.query("insert into certification_providers (slug, name) values ('z','z')"), "a student cannot create providers");
+await rejects(() => db.query("insert into batches (program_id, code) select id, 'Z' from programs limit 1"), "a student cannot create batches");
+await rejects(() => db.query("insert into programs (slug,title) values ('ev','ev')"), "a student cannot create programs");
 
 await as("authenticated", nobody);
-ok((await db.query("select count(*)::int n from programs")).rows[0].n === 1, "an inactive user sees only what the public sees");
+ok((await db.query("select count(*)::int n from programs")).rows[0].n === 1, "a deactivated admin sees only what the public sees");
 ok((await db.query("select count(*)::int n from certifications")).rows[0].n === 1, "an inactive user sees no draft certifications");
 ok((await sees("select * from leads")) === 0, "an inactive user cannot read leads");
 
@@ -134,36 +143,22 @@ const rd = (await submit("9333344444", "e@x.com", "null", "'hidden-cert'")).rows
 ok(rd.certification_name === "", "submit_lead ignores a draft certification");
 
 await as("authenticated", am);
-ok((await db.query("select count(*)::int n from leads")).rows[0].n === 4, "admissions_manager sees every lead");
-ok((await db.query("select count(*)::int n from lead_submissions")).rows[0].n === 5, "admissions_manager sees all submissions (history kept)");
+ok((await db.query("select count(*)::int n from leads")).rows[0].n === 4, "an admin sees every lead");
+ok((await db.query("select count(*)::int n from lead_submissions")).rows[0].n === 5, "an admin sees all submissions (history kept)");
 ok((await db.query("select count(*)::int n from leads where certification_name = 'Cloud Practitioner'")).rows[0].n === 1, "the certification title is copied onto the lead");
 const lead = (await db.query("select * from leads where phone_normalised = '9876543210'")).rows[0];
 ok(lead.email === "b@x.com" && lead.utm_source === "google" && lead.program_id !== null, "latest email kept, first-touch UTM kept, program not blanked by a repeat with no program");
-await db.query(`update leads set assigned_to = '${co}' where id = '${lead.id}'`);
-ok((await db.query(`select assigned_to from leads where id='${lead.id}'`)).rows[0].assigned_to === co, "admissions_manager can assign a lead to a counsellor");
+await db.query(`update leads set assigned_to = '${cm}' where id = '${lead.id}'`);
+ok((await db.query(`select assigned_to from leads where id='${lead.id}'`)).rows[0].assigned_to === cm, "an admin can assign a lead to another admin");
+await db.query(`insert into lead_notes (lead_id, author_id, body) values ('${lead.id}', '${am}', 'called')`);
+await rejects(() => db.query(`insert into lead_notes (lead_id, author_id, body) values ('${lead.id}', '${admin}', 'forged author')`), "a note cannot be written in someone else's name");
 
 await as("authenticated", co);
-ok((await db.query("select count(*)::int n from leads")).rows[0].n === 1, "a counsellor sees only the lead assigned to them");
-ok((await sees("select * from lead_submissions")) === 2, "a counsellor sees the history of their own lead only");
-await db.query(`update leads set status = 'contacted' where id = '${lead.id}'`);
-ok((await db.query(`select status from leads where id='${lead.id}'`)).rows[0].status === "contacted", "a counsellor can change the status of their lead");
-await rejects(() => db.query(`update leads set assigned_to = '${co2}' where id = '${lead.id}'`), "a counsellor cannot hand their lead to someone else");
-await rejects(() => db.query(`update leads set email = 'changed@x.com' where id = '${lead.id}'`), "a counsellor cannot edit a lead's contact details (status only)");
-await rejects(() => db.query(`update leads set consent = false, phone = '1' where id = '${lead.id}'`), "a counsellor cannot edit consent or phone either");
-await db.query(`insert into lead_notes (lead_id, author_id, body) values ('${lead.id}', '${co}', 'called')`);
-await rejects(() => db.query(`insert into lead_notes (lead_id, author_id, body) values ('${lead.id}', '${admin}', 'forged author')`), "a note cannot be written in someone else's name");
-const other = (await db.query("select id from leads where phone_normalised = '9111122222'")).rows[0];
-ok((await sees(`select 1 from leads where id = '${other?.id ?? "00000000-0000-0000-0000-000000000000"}'`)) === 0, "a counsellor cannot see an unassigned lead");
-
-await as("authenticated", co2);
-ok((await sees("select * from leads")) === 0, "another counsellor sees none of it");
-await rejects(() => db.query(`insert into lead_notes (lead_id, author_id, body) values ('${lead.id}', '${co2}', 'sneaky')`), "a counsellor cannot add a note to a lead that is not theirs");
-
-await as("authenticated", ev);
-ok((await sees("select * from leads")) === 0, "event_manager cannot read leads");
-await as("authenticated", cm);
-ok((await sees("select * from leads")) === 0, "content_manager cannot read leads");
-ok((await touches("update profiles set role = 'super_admin' where id = '" + cm + "'")) === 0, "content_manager cannot promote themselves");
+ok((await sees("select * from leads")) === 0, "a student cannot read leads");
+ok((await sees("select * from lead_submissions")) === 0, "a student cannot read lead history");
+ok((await sees("select * from lead_notes")) === 0, "a student cannot read lead notes");
+ok((await touches(`update leads set status = 'contacted' where id = '${lead.id}'`)) === 0, "a student cannot change a lead");
+await rejects(() => db.query(`insert into lead_notes (lead_id, author_id, body) values ('${lead.id}', '${co}', 'sneaky')`), "a student cannot add a note to a lead");
 
 await as("authenticated", am);
 await db.query(`update leads set status = 'lost'`);
@@ -186,21 +181,21 @@ await as("anon");
 ok((await db.query("select count(*)::int n from program_categories")).rows[0].n === 1, "anyone can read categories");
 await rejects(() => db.query("insert into program_categories (slug, name) values ('x','x')"), "anon cannot add a category");
 await as("authenticated", co);
-await rejects(() => db.query("insert into program_categories (slug, name) values ('y','y')"), "a counsellor cannot add a category");
+await rejects(() => db.query("insert into program_categories (slug, name) values ('y','y')"), "a student cannot add a category");
 
 // ---- media library ----
 await as("authenticated", cm);
 await db.exec(`insert into media_assets (path, alt, mime, size_bytes, uploaded_by) values ('a.png', 'A', 'image/png', 10, '${cm}')`);
 await as("authenticated", ev);
-ok((await sees("select * from media_assets")) === 1, "event_manager can use the media library");
+ok((await sees("select * from media_assets")) === 1, "an admin can use the media library");
 await as("authenticated", co);
-ok((await sees("select * from media_assets")) === 0, "a counsellor cannot see the media library");
-await rejects(() => db.query(`insert into media_assets (path, alt, mime, size_bytes) values ('b.png','B','image/png',1)`), "a counsellor cannot add media rows");
+ok((await sees("select * from media_assets")) === 0, "a student cannot see the media library");
+await rejects(() => db.query(`insert into media_assets (path, alt, mime, size_bytes) values ('b.png','B','image/png',1)`), "a student cannot add media rows");
 await as("authenticated", cm);
 await db.query("insert into storage.objects (bucket_id, name) values ('media', 'a.png')");
-ok(true, "content_manager can write to the media bucket");
+ok(true, "an admin can write to the media bucket");
 await as("authenticated", co);
-await rejects(() => db.query("insert into storage.objects (bucket_id, name) values ('media', 'evil.png')"), "a counsellor cannot write to the media bucket");
+await rejects(() => db.query("insert into storage.objects (bucket_id, name) values ('media', 'evil.png')"), "a student cannot write to the media bucket");
 await rejects(() => db.query("insert into storage.objects (bucket_id, name) values ('resumes', 'cv.pdf')"), "nobody but the server can write to the private resumes bucket");
 await as("anon");
 ok((await sees("select * from storage.objects where bucket_id = 'media'")) === 1, "media files are publicly readable");
@@ -213,9 +208,10 @@ await as("authenticated", cm);
 await db.exec(`insert into activity_logs (actor_id, action, entity) values ('${cm}', 'program.update', 'program')`);
 ok(true, "an admin can log an action in their own name");
 await rejects(() => db.query(`insert into activity_logs (actor_id, action, entity) values ('${admin}', 'forged', 'program')`), "an admin cannot log an action in someone else's name");
-ok((await sees("select * from activity_logs")) === 0, "content_manager cannot read the activity log");
+await as("authenticated", co);
+ok((await sees("select * from activity_logs")) === 0, "a student cannot read the activity log");
 await as("authenticated", admin);
-ok((await sees("select * from activity_logs")) === 1, "super_admin reads the activity log");
+ok((await sees("select * from activity_logs")) === 1, "an admin reads the activity log");
 ok((await touches("delete from activity_logs")) === 0, "nobody can delete activity log rows");
 
 // ---- one call saves a program (or certification) with everything under it, or nothing ----
@@ -258,11 +254,10 @@ ok((await touches("delete from activity_logs")) === 0, "nobody can delete activi
   await rejects(() => db.query("select upsert_row('programs', gen_random_uuid(), '{}'::jsonb, true)"), "anon cannot call upsert_row", /permission denied for function upsert_row\b/);
   ok((await db.query("select public.can_edit_content() v, public.is_staff() s")).rows.every((x) => x.v === false && x.s === false), "role helpers answer false (never null) for anon");
 
-  await as("authenticated", ev);
-  await rejects(() => db.query("select save_program($1::uuid, $2::jsonb)", [randomUUID(), body({ slug: "ev-made", title: "Nope" })]), "event_manager cannot save a program", "42501");
-  await rejects(() => db.query("select save_program($1::uuid, $2::jsonb)", [pid, body({ title: "Hijacked" }, { is_new: false })]), "event_manager cannot rewrite a program either", "42501");
   await as("authenticated", co);
-  await rejects(() => db.query("select save_certification($1::uuid, $2::jsonb)", [cid, JSON.stringify({ is_new: false, row: { name: "Hijacked" }, faqs: [] })]), "a counsellor cannot rewrite a certification", "42501");
+  await rejects(() => db.query("select save_program($1::uuid, $2::jsonb)", [randomUUID(), body({ slug: "student-made", title: "Nope" })]), "a student cannot save a program", "42501");
+  await rejects(() => db.query("select save_program($1::uuid, $2::jsonb)", [pid, body({ title: "Hijacked" }, { is_new: false })]), "a student cannot rewrite a program either", "42501");
+  await rejects(() => db.query("select save_certification($1::uuid, $2::jsonb)", [cid, JSON.stringify({ is_new: false, row: { name: "Hijacked" }, faqs: [] })]), "a student cannot rewrite a certification", "42501");
   await as("authenticated", cm);
   ok((await db.query("select title from programs where id = $1", [pid])).rows[0].title === "Renamed", "the refused saves changed nothing");
 
@@ -295,29 +290,20 @@ ok((await touches("delete from activity_logs")) === 0, "nobody can delete activi
   ok(await n("select count(*)::int n from applications where lead_id is not null") === 3, "each distinct application is linked to that lead (an identical resend within 10 minutes returns the existing one)");
 
   await as("authenticated", am);
-  ok(await n("select count(*)::int n from applications") === 3, "admissions_manager sees every application");
+  ok(await n("select count(*)::int n from applications") === 3, "an admin sees every application");
   const appId = a1.application_id;
-  await db.query("update applications set assigned_to = $1, status = 'contacted' where id = $2", [co, appId]);
+  await db.query("update applications set assigned_to = $1, status = 'contacted' where id = $2", [cm, appId]);
   const kinds = (await db.query("select kind from application_events where application_id = $1 order by kind", [appId])).rows.map((r) => r.kind);
-  ok(kinds.join() === "assign,status", "a status change and a counsellor change are written to the history by the database");
-
-  await as("authenticated", co);
-  ok(await n("select count(*)::int n from applications") === 1, "a counsellor sees only the application assigned to them");
-  await db.query("update applications set status = 'qualified' where id = $1", [appId]);
-  ok(await n("select count(*)::int n from application_events where application_id = $1 and kind = 'status'", [appId]) === 2, "a counsellor's status change is logged too");
-  await rejects(() => db.query("update applications set email = 'x@y.com' where id = $1", [appId]), "a counsellor cannot edit an application's details", "42501");
-  await rejects(() => db.query("update applications set assigned_to = $1 where id = $2", [co2, appId]), "a counsellor cannot hand an application to someone else", "42501");
-  await db.query("insert into application_events (application_id, actor_id, kind, detail) values ($1, $2, 'note', 'called')", [appId, co]);
+  ok(kinds.join() === "assign,status", "a status change and an owner change are written to the history by the database");
+  await db.query("insert into application_events (application_id, actor_id, kind, detail) values ($1, $2, 'note', 'called')", [appId, am]);
   await rejects(() => db.query("insert into application_events (application_id, actor_id, kind, detail) values ($1, $2, 'note', 'forged')", [appId, admin]), "a note cannot be written in someone else's name", "42501");
-  await rejects(() => db.query("insert into application_events (application_id, actor_id, kind, detail) values ($1, $2, 'status', 'fake history')", [appId, co]), "history entries cannot be forged directly (only notes can be inserted)", "42501");
+  await rejects(() => db.query("insert into application_events (application_id, actor_id, kind, detail) values ($1, $2, 'status', 'fake history')", [appId, am]), "history entries cannot be forged directly (only notes can be inserted)", "42501");
 
   await as("authenticated", co2);
-  ok(await n("select count(*)::int n from applications") === 0, "another counsellor sees none of it");
+  ok(await n("select count(*)::int n from applications") === 0, "a student cannot read applications");
+  ok(await n("select count(*)::int n from application_events") === 0, "nor their history");
+  ok(await touches(`update applications set status = 'qualified' where id = '${appId}'`) === 0, "nor change one");
   await rejects(() => db.query("insert into application_events (application_id, actor_id, kind, detail) values ($1, $2, 'note', 'sneaky')", [appId, co2]), "and cannot add a note to it", "42501");
-  for (const [who, name] of [[cm, "content_manager"], [ev, "event_manager"]]) {
-    await as("authenticated", who);
-    ok(await n("select count(*)::int n from applications") === 0, `${name} cannot read applications`);
-  }
   await as("authenticated", am);
   await rejects(() => db.query("insert into applications (name, email, phone) values ('a','a@a','1')"), "nobody inserts an application directly (only submit_application)", "42501");
   await as("anon");
@@ -371,13 +357,11 @@ ok((await touches("delete from activity_logs")) === 0, "nobody can delete activi
   await rejects(() => apply("int-today", { email: "g@x.com", resume_path: sameFile }), "one resume file cannot belong to two applications", "23505");
 
   await as("authenticated", am);
-  ok(await n("select count(*)::int n from internship_applications") === 3, "admissions_manager sees internship applications");
+  ok(await n("select count(*)::int n from internship_applications") === 3, "an admin sees internship applications");
   await db.query("update internship_applications set status = 'contacted' where email = 'd@x.com'");
-  ok(await n("select count(*)::int n from internship_applications where status = 'contacted'") === 1, "admissions_manager can change an internship application's status");
-  for (const [who, name] of [[co, "counsellor"], [cm, "content_manager"], [ev, "event_manager"]]) {
-    await as("authenticated", who);
-    ok(await n("select count(*)::int n from internship_applications") === 0, `${name} cannot see internship applications`);
-  }
+  ok(await n("select count(*)::int n from internship_applications where status = 'contacted'") === 1, "an admin can change an internship application's status");
+  await as("authenticated", co);
+  ok(await n("select count(*)::int n from internship_applications") === 0, "a student cannot see internship applications");
   await rejects(() => db.query("insert into internship_applications (name, email, phone) values ('a','a@a','1')"), "nobody inserts an internship application directly");
   await as("authenticated", cm);
   await rejects(() => db.query("select submit_internship_application('{}'::jsonb)"), "a signed-in admin cannot call submit_internship_application", /permission denied for function submit_internship_application\b/);
@@ -386,15 +370,13 @@ ok((await touches("delete from activity_logs")) === 0, "nobody can delete activi
   await db.exec("reset role");
   await db.exec("insert into storage.objects (bucket_id, name) values ('resumes', 'uploads/seed.pdf')");
   await as("authenticated", am);
-  ok(await n("select count(*)::int n from storage.objects where bucket_id = 'resumes'") === 1, "admissions_manager can open resume files");
-  for (const [who, name] of [[co, "counsellor"], [cm, "content_manager"]]) {
-    await as("authenticated", who);
-    ok(await n("select count(*)::int n from storage.objects where bucket_id = 'resumes'") === 0, `${name} cannot open resume files`);
-  }
+  ok(await n("select count(*)::int n from storage.objects where bucket_id = 'resumes'") === 1, "an admin can open resume files");
+  await as("authenticated", co);
+  ok(await n("select count(*)::int n from storage.objects where bucket_id = 'resumes'") === 0, "a student cannot open resume files");
   await as("anon");
   ok(await n("select count(*)::int n from storage.objects where bucket_id = 'resumes'") === 0, "the public cannot open resume files");
   await as("authenticated", am);
-  await rejects(() => db.query("insert into storage.objects (bucket_id, name) values ('resumes', 'uploads/direct.pdf')"), "even admissions staff cannot upload a resume directly", "42501");
+  await rejects(() => db.query("insert into storage.objects (bucket_id, name) values ('resumes', 'uploads/direct.pdf')"), "even an admin cannot upload a resume directly", "42501");
 }
 
 // ---- events (Stage 2) ----
@@ -421,13 +403,15 @@ ok((await touches("delete from activity_logs")) === 0, "nobody can delete activi
   await db.query("select save_event($1::uuid, $2::jsonb)", [evOpen, JSON.stringify({ is_new: false, row: { title: "ev-open" }, speakers: [{ name: "Dr A" }], resources: [], faqs: [{ question: "Q", answer: "A", is_published: true }] })]);
   await rejects(() => db.query("select save_event($1::uuid, $2::jsonb)", [randomUUID(), JSON.stringify({ is_new: false, row: { title: "Ghost" } })]), "editing an event that does not exist is refused", "42501");
 
+  await as("authenticated", co);
+  await rejects(() => db.query("select save_event($1::uuid, $2::jsonb)", [randomUUID(), JSON.stringify({ is_new: true, row: { slug: "cm-made", title: "cm" } })]), "a student cannot create events", "42501");
   await as("authenticated", cm);
-  await rejects(() => db.query("select save_event($1::uuid, $2::jsonb)", [randomUUID(), JSON.stringify({ is_new: true, row: { slug: "cm-made", title: "cm" } })]), "content_manager cannot create events (they belong to the event manager)", "42501");
-  ok(await n("select count(*)::int n from faqs where event_id = $1", [evOpen]) === 1, "a content manager can read the FAQs of an event");
+  ok(await n("select count(*)::int n from faqs where event_id = $1", [evOpen]) === 1, "an admin can read the FAQs of an event");
   await db.query("update faqs set answer = 'edited by content' where event_id = $1", [evOpen]);
+  await as("authenticated", co);
+  await rejects(() => db.query("select replace_global_faqs('[{\"question\":\"x\",\"answer\":\"y\"}]'::jsonb)"), "a student cannot rewrite the site-wide FAQs", "42501");
   await as("authenticated", ev);
-  await rejects(() => db.query("select replace_global_faqs('[{\"question\":\"x\",\"answer\":\"y\"}]'::jsonb)"), "event_manager cannot rewrite the site-wide FAQs", "42501");
-  ok(await n("select count(*)::int n from faqs where event_id is not null") === 6, "but the event manager sees and keeps event FAQs");
+  ok(await n("select count(*)::int n from faqs where event_id is not null") === 6, "an admin sees all event FAQs, drafts included");
 
   await as("anon");
   ok(await n("select count(*)::int n from events") === 5, "anon sees published events only");
@@ -449,13 +433,11 @@ ok((await touches("delete from activity_logs")) === 0, "nobody can delete activi
   ok((await reg("ev-today", { email: "d@x.com" })).rows[0].r.registration_id, "the deadline day itself is still open");
 
   await as("authenticated", ev);
-  ok(await n("select count(*)::int n from event_registrations") === 4, "event_manager sees registrations");
+  ok(await n("select count(*)::int n from event_registrations") === 4, "an admin sees registrations");
   await db.query("update event_registrations set status = 'attended' where email = 'nia@x.com'");
   ok(await n("select count(*)::int n from event_registrations where status = 'attended'") === 1, "and can mark someone as attended");
-  for (const [who, name] of [[cm, "content_manager"], [am, "admissions_manager"], [co, "counsellor"]]) {
-    await as("authenticated", who);
-    ok(await n("select count(*)::int n from event_registrations") === 0, `${name} cannot see event registrations`);
-  }
+  await as("authenticated", co);
+  ok(await n("select count(*)::int n from event_registrations") === 0, "a student cannot see event registrations");
   await as("authenticated", ev);
   await rejects(() => db.query("insert into event_registrations (event_id, name, email, phone) select id, 'a', 'a@a', '1' from events limit 1"), "nobody inserts a registration directly");
 }
@@ -467,12 +449,11 @@ ok((await touches("delete from activity_logs")) === 0, "nobody can delete activi
   const evId = (await db.query("select id from events where slug = 'ev-open'")).rows[0].id;
   const progId = (await db.query("select id from programs where slug = 'pub'")).rows[0].id;
 
-  // an FAQ has one parent; an event manager can only write pure event FAQs
-  await as("authenticated", ev);
-  await rejects(() => db.query("insert into faqs (event_id, program_id, question, answer) values ($1, $2, 'EVIL', 'x')", [evId, progId]), "an event manager cannot attach an FAQ to a program page", /faqs_one_parent|row-level security/);
-  await rejects(() => db.query("insert into faqs (program_id, question, answer) values ($1, 'EVIL', 'x')", [progId]), "nor write a program FAQ at all", "42501");
+  // an FAQ has one parent, and a student writes none
+  await as("authenticated", co);
+  await rejects(() => db.query("insert into faqs (program_id, question, answer) values ($1, 'EVIL', 'x')", [progId]), "a student cannot write a program FAQ", "42501");
   await as("authenticated", cm);
-  await rejects(() => db.query("insert into faqs (event_id, program_id, question, answer) values ($1, $2, 'EVIL', 'x')", [evId, progId]), "even content staff cannot give an FAQ two parents", "23514");
+  await rejects(() => db.query("insert into faqs (event_id, program_id, question, answer) values ($1, $2, 'EVIL', 'x')", [evId, progId]), "even an admin cannot give an FAQ two parents", "23514");
   await as("anon");
   ok(await n("select count(*)::int n from faqs where question = 'EVIL'") === 0, "and the public never sees such an FAQ");
   ok(await n("select count(*)::int n from faqs where program_id is null and certification_id is null and internship_id is null and event_id is null") === 1, "internship and event FAQs never count as site-wide FAQs");
@@ -547,16 +528,14 @@ ok((await touches("delete from activity_logs")) === 0, "nobody can delete activi
     await rejects(() => db.query(`insert into ${tbl} ${row}`), `anon cannot write ${tbl}`);
   await rejects(() => db.query("select save_mentor($1::uuid, '{}'::jsonb)", [randomUUID()]), "anon cannot call save_mentor", /permission denied for function save_mentor\b/);
 
-  for (const [who, name] of [[am, "admissions_manager"], [co, "counsellor"], [ev, "event_manager"]]) {
-    await as("authenticated", who);
-    ok(await n("select count(*)::int n from mentors") === 3 && await n("select count(*)::int n from testimonials") === 3, `${name} can read every mentor and story (drafts included)`);
-    await rejects(() => save("save_mentor", randomUUID(), { name: "Nope" }), `${name} cannot create mentors`, "42501");
-    await rejects(() => save("save_testimonial", randomUUID(), { student_name: "Nope", quote: "x" }), `${name} cannot create stories`, "42501");
-    await rejects(() => save("save_student_project", randomUUID(), { title: "Nope" }), `${name} cannot create projects`, "42501");
-  }
+  await as("authenticated", co);
+  ok(await n("select count(*)::int n from mentors") === 2 && await n("select count(*)::int n from testimonials") === 2, "a student sees published mentors and stories only");
+  await rejects(() => save("save_mentor", randomUUID(), { name: "Nope" }), "a student cannot create mentors", "42501");
+  await rejects(() => save("save_testimonial", randomUUID(), { student_name: "Nope", quote: "x" }), "a student cannot create stories", "42501");
+  await rejects(() => save("save_student_project", randomUUID(), { title: "Nope" }), "a student cannot create projects", "42501");
   await as("authenticated", admin);
   await save("save_mentor", randomUUID(), { name: "By super admin" });
-  ok(await n("select count(*)::int n from mentors") === 4, "super_admin can manage mentors too");
+  ok(await n("select count(*)::int n from mentors") === 4, "any admin can manage mentors");
 
   // deleting a program leaves the story and the project (SET NULL); deleting a mentor removes only its links
   await as("authenticated", cm);
@@ -591,10 +570,8 @@ ok((await touches("delete from activity_logs")) === 0, "nobody can delete activi
   await as("anon");
   ok(await n("select count(*)::int n from nav_items") === 2, "anon sees enabled menu items only");
   await rejects(() => nav("header", []), "anon cannot save a menu", /permission denied for function save_nav_items\b/);
-  for (const [who, name] of [[am, "admissions_manager"], [co, "counsellor"], [ev, "event_manager"]]) {
-    await as("authenticated", who);
-    await rejects(() => nav("header", [{ label: "Nope", href: "/n" }]), `${name} cannot edit the menus`, "42501");
-  }
+  await as("authenticated", co);
+  await rejects(() => nav("header", [{ label: "Nope", href: "/n" }]), "a student cannot edit the menus", "42501");
 
   // pages and SEO: content staff write, anyone reads
   await as("authenticated", cm);
@@ -607,16 +584,16 @@ ok((await touches("delete from activity_logs")) === 0, "nobody can delete activi
   ok(await n("select count(*)::int n from pages") === 1 && await n("select count(*)::int n from seo_overrides") === 1, "anon can read pages and SEO overrides");
   await rejects(() => db.query("insert into pages (slug, title) values ('terms', 'T')"), "anon cannot write pages", "42501");
   await rejects(() => db.query("insert into seo_overrides (path) values ('/x')"), "anon cannot write SEO overrides", "42501");
-  await as("authenticated", am);
-  await rejects(() => db.query("insert into pages (slug, title) values ('terms', 'T')"), "admissions_manager cannot write pages", "42501");
+  await as("authenticated", co);
+  await rejects(() => db.query("insert into pages (slug, title) values ('terms', 'T')"), "a student cannot write pages", "42501");
 
   // site settings: Super Admin writes, anyone reads
   await as("authenticated", admin);
   await db.query("insert into site_settings (key, value) values ('contact', '{\"email\":\"a@b.co\"}')");
   await rejects(() => db.query("insert into site_settings (key, value) values ('bogus', '{}')"), "an unknown settings key is refused", "23514");
   await rejects(() => db.query("insert into site_settings (key, value) values ('social', '[]')"), "a settings value must be an object", "23514");
-  await as("authenticated", cm);
-  await rejects(() => db.query("insert into site_settings (key, value) values ('social', '{}')"), "content_manager cannot change site settings", "42501");
+  await as("authenticated", co);
+  await rejects(() => db.query("insert into site_settings (key, value) values ('social', '{}')"), "a student cannot change site settings", "42501");
   await as("anon");
   ok(await n("select count(*)::int n from site_settings") === 1, "anon can read site settings (they hold nothing secret)");
   await rejects(() => db.query("update site_settings set value = '{}'"), "anon cannot change site settings", "42501");
@@ -625,11 +602,9 @@ ok((await touches("delete from activity_logs")) === 0, "nobody can delete activi
   await as("authenticated", admin);
   await db.query("insert into form_settings (form_key, notify_emails) values ('lead', array['team@x.com'])");
   await rejects(() => db.query("insert into form_settings (form_key) values ('contact')"), "an unknown form key is refused", "23514");
-  for (const [who, name] of [[cm, "content_manager"], [am, "admissions_manager"], [ev, "event_manager"]]) {
-    await as("authenticated", who);
-    ok(await n("select count(*)::int n from form_settings") === 0, `${name} cannot see who is emailed`);
-    await rejects(() => db.query("insert into form_settings (form_key) values ('event')"), `${name} cannot change form settings`, "42501");
-  }
+  await as("authenticated", co);
+  ok(await n("select count(*)::int n from form_settings") === 0, "a student cannot see who is emailed");
+  await rejects(() => db.query("insert into form_settings (form_key) values ('event')"), "a student cannot change form settings", "42501");
   await as("anon");
   await rejects(() => db.query("select * from form_settings"), "anon cannot read form settings", "42501");
 
@@ -661,18 +636,16 @@ ok((await touches("delete from activity_logs")) === 0, "nobody can delete activi
   await rejects(() => db.query("select publish_homepage()"), "publishing with no draft is refused", "P0002");
   await as("anon");
   ok(await n("select count(*)::int n from homepage_sections") === 2, "and the live homepage is untouched");
-  for (const [who, name] of [[am, "admissions_manager"], [co, "counsellor"], [ev, "event_manager"]]) {
-    await as("authenticated", who);
-    ok(await n("select count(*)::int n from homepage_drafts") === 0, `${name} sees no draft rows`);
-    await rejects(() => draft(sections(["hero"])), `${name} cannot save a homepage draft`, "42501");
-  }
+  await as("authenticated", co);
+  ok(await n("select count(*)::int n from homepage_drafts") === 0, "a student sees no draft rows");
+  await rejects(() => draft(sections(["hero"])), "a student cannot save a homepage draft", "42501");
 
-  // the activity log: Super Admin reads it, nobody else
-  await as("authenticated", cm);
-  await db.query("insert into activity_logs (actor_id, action, entity) values ($1, 'page.update', 'page')", [cm]);
-  ok(await n("select count(*)::int n from activity_logs") === 0, "content_manager can write to the activity log but not read it");
+  // the activity log: admins only, for reading and for writing
+  await as("authenticated", co);
+  await rejects(() => db.query("insert into activity_logs (actor_id, action, entity) values ($1, 'page.update', 'page')", [co]), "a student cannot write to the activity log", "42501");
+  ok(await n("select count(*)::int n from activity_logs") === 0, "nor read it");
   await as("authenticated", admin);
-  ok(await n("select count(*)::int n from activity_logs") >= 1, "super_admin reads the activity log");
+  ok(await n("select count(*)::int n from activity_logs") >= 1, "an admin reads the activity log");
 }
 
 // ---- shared rate limit (hardening) ----
@@ -757,6 +730,171 @@ ok((await touches("delete from activity_logs")) === 0, "nobody can delete activi
     agree(`event ${JSON.stringify({ phase: c.phase, dl: c.dl, startsAt: c.startsAt })}`, sqlOpen, T.eventAcceptsRegistration({ phase: c.phase, registrationDeadline: c.dl, startsAt: c.startsAt, endsAt: null }));
   }
   ok(bad.length === 0, `SQL and TypeScript agree on whether batches, internships and events are open (${rows} fixtures)${bad.length ? ": " + bad.slice(0, 5).join("; ") : ""}`);
+}
+
+// ---- students: tags, profile, enrollments, lesson content, tickets ----
+const { randomUUID } = await import("node:crypto");
+{
+  const one = async (q) => (await db.query(q)).rows[0];
+  await as("authenticated", cm);
+  await db.exec(`insert into tags (slug, name) values ('ai', 'AI'), ('web', 'Web')`);
+  const ai = (await one("select id from tags where slug = 'ai'")).id;
+  const free = randomUUID(), paid = randomUUID();
+  const lessons = [{ id: "l1", title: "One", video_url: "https://youtu.be/abcdefghijk" }];
+  await db.query("select save_program($1::uuid, $2::jsonb)", [free, JSON.stringify({ is_new: true, row: { slug: "free-one", title: "Free one", status: "published", is_paid: false, tag_ids: [ai], lesson_titles: ["One"] }, content: { lessons, booklet: "Read me", links: [] } })]);
+  await db.query("select save_program($1::uuid, $2::jsonb)", [paid, JSON.stringify({ is_new: true, row: { slug: "paid-one", title: "Paid one", status: "published" }, content: { lessons, booklet: "Paid notes", links: [] } })]);
+  ok((await one(`select tag_ids[1] t from programs where id = '${free}'`)).t === ai, "tags are saved on a program");
+
+  await as("anon");
+  ok((await sees("select * from tags")) === 2, "visitors can read tags");
+  await rejects(() => db.query("select * from program_content"), "visitors cannot read lesson content");
+  await rejects(() => db.query("select * from enrollments"), "visitors cannot read enrollments");
+  await rejects(() => db.query("select * from event_secrets"), "visitors cannot read event join links");
+  await rejects(() => db.query("select enroll_free($1)", [free]), "visitors cannot enroll");
+
+  await as("authenticated", co);
+  await rejects(() => db.query("insert into tags (slug, name) values ('x', 'x')"), "a student cannot create tags");
+  ok((await sees("select * from program_content")) === 0, "a student who is not enrolled cannot read lessons");
+  await rejects(() => db.query(`insert into enrollments (user_id, program_id) values ('${co}', '${paid}')`), "a student cannot grant themselves access");
+  await rejects(() => db.query("select enroll_free($1)", [paid]), "a student cannot self-enroll in a paid program", /closed/);
+  await db.query("select enroll_free($1)", [free]);
+  await db.query("select enroll_free($1)", [free]);
+  ok((await sees("select * from enrollments")) === 1, "a student can enroll in a free program, once");
+  ok((await db.query("select booklet from program_content")).rows.map((r) => r.booklet).join() === "Read me", "an enrolled student reads that program's content and no other");
+  await db.query("select mark_lesson($1, 'l1', true)", [free]);
+  await db.query("select mark_lesson($1, 'l1', true)", [free]);
+  ok((await one("select done_lesson_ids d from enrollments")).d.join() === "l1", "a student can tick a lesson done, without duplicates");
+  await rejects(() => db.query("select mark_lesson($1, 'nope', true)", [free]), "a lesson that is not in the program cannot be ticked", "42501");
+  await rejects(() => db.query("select mark_lesson($1, 'l1', true)", [paid]), "a lesson of a program they are not in cannot be ticked", "42501");
+  ok((await touches(`update enrollments set amount = 9`)) === 0, "a student cannot edit their enrollment row");
+
+  await db.query(`select update_my_profile($1::jsonb)`, [JSON.stringify({ city: "Pune", role: "admin", is_active: false, interest_ids: [ai, randomUUID()] })]);
+  const me = await one(`select city, role, is_active, interest_ids from profiles where id = '${co}'`);
+  ok(me.city === "Pune" && me.role === "student" && me.is_active === true, "update_my_profile changes profile fields and can never change role or is_active");
+  ok(me.interest_ids.join() === ai, "interests keep only ids of real tags");
+
+  await as("authenticated", co2);
+  ok((await sees("select * from enrollments")) === 0, "a student cannot see another student's enrollments");
+
+  await as("authenticated", admin);
+  await db.exec(`insert into enrollments (user_id, program_id, amount) values ('${co2}', '${paid}', 4999)`);
+  await as("authenticated", co2);
+  ok((await db.query("select booklet from program_content")).rows.map((r) => r.booklet).join() === "Paid notes", "access granted by an admin opens the paid content");
+
+  // tickets
+  await as("authenticated", ev);
+  const freeEv = randomUUID(), paidEv = randomUUID(), paidAttEv = randomUUID(), fullEv = randomUUID();
+  const save = (id, slug, row, extra = {}) => db.query("select save_event($1::uuid, $2::jsonb)", [id, JSON.stringify({ is_new: true, row: { slug, title: slug, status: "published", phase: "registration_open", starts_at: "2099-01-01T10:00:00Z", ...row }, ...extra })]);
+  await save(freeEv, "free-webinar", {}, { join_url: "https://meet.example.com/x" });
+  await save(paidEv, "paid-webinar", { is_paid: true, price: 199 });
+  await save(paidAttEv, "paid-attend", { is_paid: true, price: 99 });
+  await save(fullEv, "one-seat", { capacity: 1 });
+
+  await as("authenticated", co);
+  ok((await sees("select * from event_secrets")) === 0, "no ticket, no join link");
+  const t1 = (await db.query("select attend_event($1) r", [freeEv])).rows[0].r;
+  const t2 = (await db.query("select attend_event($1) r", [freeEv])).rows[0].r;
+  ok(/^DT-[0-9A-F]{10}$/.test(t1.ticket_code) && t1.is_new === true && t2.is_new === false && t1.ticket_code === t2.ticket_code, "Attend issues one ticket, and pressing it again returns the same one");
+  ok((await db.query("select join_url from event_secrets")).rows[0]?.join_url === "https://meet.example.com/x", "a ticket holder can read the join link");
+  const tp = (await db.query("select attend_event($1) r", [paidAttEv])).rows[0].r;
+  ok(/^DT-[0-9A-F]{10}$/.test(tp.ticket_code) && tp.is_new === true, "Attend takes a seat for an event marked paid too: events are free for now");
+  await db.query("select attend_event($1)", [fullEv]);
+  ok((await sees("select * from event_registrations")) === 3, "a student reads their own tickets");
+
+  await db.exec("reset role");
+  const pubPaid = (await db.query(`select submit_event_registration(jsonb_build_object('event_slug', (select slug from events where id = $1), 'name', 'X', 'email', 'x@x.com', 'phone', '1')) r`, [paidEv])).rows[0].r;
+  ok(Boolean(pubPaid.registration_id), "the public form takes a registration for an event marked paid too: events are free for now");
+  await db.query("update event_registrations set status = 'cancelled' where event_id = $1 and user_id = $2", [freeEv, co]);
+  await as("authenticated", co);
+  await rejects(() => db.query("select attend_event($1)", [freeEv]), "a seat an admin cancelled cannot be taken back with Attend", /closed/);
+  await db.exec("reset role");
+  await db.query("update event_registrations set status = 'registered' where event_id = $1 and user_id = $2", [freeEv, co]);
+  const kept = (await one(`insert into programs (slug, title, status) values ('kept-after-archive', 'Kept', 'archived') returning id`)).id;
+  await db.query("insert into enrollments (user_id, program_id, amount) values ($1, $2, 4999)", [co, kept]);
+  await rejects(() => db.query("delete from programs where id = $1", [kept]), "a program with enrolled students cannot be deleted", /foreign key|violates/);
+  await as("authenticated", co);
+  ok((await sees(`select * from programs where slug = 'kept-after-archive'`)) === 1, "an enrolled student still sees an archived program");
+  await as("authenticated", co2);
+  ok((await sees(`select * from programs where slug = 'kept-after-archive'`)) === 0, "nobody else sees that archived program");
+  await as("authenticated", co);
+
+  await as("authenticated", co2);
+  ok((await sees("select * from event_registrations")) === 0, "a student cannot read other people's tickets");
+  await rejects(() => db.query("select attend_event($1)", [fullEv]), "Attend refuses when the seats are gone", /full/);
+
+  // free self-enrollment closes with the deadline and with the batches
+  await db.exec("reset role");
+  const prog = async (slug, extra = "") => (await one(`insert into programs (slug, title, status, is_paid${extra ? ", registration_deadline" : ""}) values ('${slug}', '${slug}', 'published', false${extra}) returning id`)).id;
+  const late = await prog("free-late", ", '2000-01-01'"), batched = await prog("free-batched");
+  await db.query("insert into batches (program_id, registration_open, status, seats_available) values ($1, true, 'registration_open', 0)", [batched]);
+  await as("authenticated", co);
+  await rejects(() => db.query("select enroll_free($1)", [late]), "a free program past its deadline is closed", /closed/);
+  await rejects(() => db.query("select enroll_free($1)", [batched]), "a free program whose batches have no seats is closed", /closed/);
+  await db.exec("reset role");
+  await db.query("update batches set seats_available = 5 where program_id = $1", [batched]);
+  await as("authenticated", co);
+  await db.query("select enroll_free($1)", [batched]);
+  ok((await sees(`select * from enrollments where program_id = '${batched}'`)) === 1, "a free program with an open batch can be joined");
+  await db.exec("reset role");
+  await db.query("update batches set registration_open = false where program_id = $1", [batched]);
+  await as("authenticated", co);
+  await db.query("select enroll_free($1)", [batched]);
+  ok((await sees(`select * from enrollments where program_id = '${batched}'`)) === 1, "closing registration does not break Enroll for someone already in");
+
+  // free certifications
+  await db.exec("reset role");
+  const cert = async (slug, paidCert) => (await one(`insert into certifications (slug, name, provider_id, status, is_paid) select '${slug}', '${slug}', id, 'published', ${paidCert} from certification_providers limit 1 returning id`)).id;
+  const freeCert = await cert("free-cert", false), paidCert = await cert("paid-cert", true);
+  await as("anon");
+  await rejects(() => db.query("select enroll_free_certification($1)", [freeCert]), "visitors cannot claim a certification");
+  await as("authenticated", co);
+  await rejects(() => db.query("select enroll_free_certification($1)", [paidCert]), "a paid certification cannot be claimed", /closed/);
+  await db.query("select enroll_free_certification($1)", [freeCert]);
+  await db.query("select enroll_free_certification($1)", [freeCert]);
+  ok((await sees(`select * from enrollments where certification_id = '${freeCert}'`)) === 1, "a student can claim a free certification, once");
+
+  // tickets given by an admin
+  await rejects(() => db.query("select grant_event_ticket($1, $2)", [paidEv, co]), "a student cannot give themselves a paid ticket", "42501");
+  await as("authenticated", admin);
+  const g1 = (await db.query("select grant_event_ticket($1, $2) r", [paidEv, co])).rows[0].r;
+  const g2 = (await db.query("select grant_event_ticket($1, $2) r", [paidEv, co])).rows[0].r;
+  ok(g1.is_new === true && g2.is_new === false && g1.ticket_code === g2.ticket_code, "an admin gives one ticket for a paid event, and giving it again returns the same one");
+  await as("authenticated", co);
+  ok((await db.query("select attend_event($1) r", [paidEv])).rows[0].r.ticket_code === g1.ticket_code, "the student then holds that paid ticket");
+
+  // preview lessons, archived things stay with their owners
+  {
+    await db.exec("reset role");
+    const id1 = async (q) => (await one(q)).id;
+    const previewPaid = await id1(`insert into programs (slug, title, status, is_paid, fee_amount, discounted_fee_amount) values ('preview-paid', 'Preview paid', 'published', true, 1000, 800) returning id`);
+    const previewDraft = await id1(`insert into programs (slug, title, is_paid) values ('preview-draft', 'Preview draft', false) returning id`);
+    await db.query(`insert into program_content (program_id, lessons) values ($1, $2::jsonb), ($3, $2::jsonb)`, [previewPaid, JSON.stringify([{ id: "a", title: "Open one", video_url: "https://youtu.be/abcdefghijk", preview: true }, { id: "b", title: "Locked one", video_url: "https://youtu.be/secretsecre" }]), previewDraft]);
+    await as("anon");
+    let pv = (await db.query("select preview_lessons($1) r", [previewPaid])).rows[0].r;
+    ok(pv.length === 1 && pv[0].title === "Open one" && !JSON.stringify(pv).includes("secret"), "visitors get only the lessons marked as free preview");
+    pv = (await db.query("select preview_lessons($1) r", [previewDraft])).rows[0].r;
+    ok(pv.length === 0, "a draft program has no public preview");
+
+    // archived things stay with their owners
+    await db.exec("reset role");
+    const aCert = await id1(`insert into certifications (slug, name, status) values ('kept-cert', 'Kept cert', 'archived') returning id`);
+    await db.query("insert into enrollments (user_id, certification_id) values ($1, $2)", [co, aCert]);
+    await db.query("update events set status = 'archived' where id = $1", [fullEv]);
+    await as("authenticated", co);
+    ok((await sees(`select * from certifications where id = '${aCert}'`)) === 1, "an owner still sees an archived certification");
+    ok((await sees(`select * from events where id = '${fullEv}'`)) === 1, "a ticket holder still sees an archived event");
+    await as("authenticated", co2);
+    ok((await sees(`select * from certifications where id = '${aCert}'`)) === 0 && (await sees(`select * from events where id = '${fullEv}'`)) === 0, "nobody else sees either of them");
+  }
+
+  await as("authenticated", nobody);
+  await rejects(() => db.query("select attend_event($1)", [freeEv]), "a deactivated account cannot attend", "42501");
+  await rejects(() => db.query("select enroll_free($1)", [free]), "a deactivated account cannot enroll", "42501");
+  await rejects(() => db.query(`select update_my_profile('{"city":"x"}')`), "a deactivated account cannot edit its profile", "42501");
+
+  await db.exec("reset role");
+  const id = (await one(`insert into auth.users (email, raw_user_meta_data) values ('tagged@x.com', '{"interest_ids":["${ai}","not-a-tag"]}') returning id`)).id;
+  ok((await one(`select interest_ids from profiles where id = '${id}'`)).interest_ids.join() === ai, "sign-up metadata sets interests, keeping only real tags");
 }
 
 ok(fails === 0, fails === 0 ? "ALL CHECKS PASSED" : `${fails} CHECK(S) FAILED`);

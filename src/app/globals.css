@@ -78,6 +78,8 @@ body {
 /* ---------- Focus (WCAG 2.2: visible, 3:1 on both scopes) ---------- */
 :focus-visible { outline: 3px solid var(--brand); outline-offset: 3px; border-radius: 4px; }
 .on-dark :focus-visible, .on-dark:focus-visible { outline-color: var(--brand-glow); }
+/* Without this the browser draws unchecked radios and checkboxes white, which reads as selected on black. */
+.on-dark { color-scheme: dark; }
 /* Admin: fields and buttons draw the focus ring INSIDE their box. A ring outside the box was cut off along the edges of the form column and
    the sidebar. The radius is restated because the global rule above would otherwise square off every focused control. */
 .admin-shell :is(input:not([type="checkbox"], [type="radio"]), select, textarea):focus-visible { outline-offset: -3px; border-radius: var(--radius-sm); }
@@ -114,7 +116,7 @@ body {
   --brand: #1f7a3a; --brand-text: #1f7a3a; --brand-logo: #1f7a3a;
   --wash: #f5f5f5; --paper: #ffffff; --forest: #0a0a0a; --forest-2: #f5f5f5; --forest-3: #ebebeb; --mint: #f5f5f5;
   --error: #b42318; --error-bg: #fdecea;
-  background: #ffffff; color: #0a0a0a;
+  background: #ffffff; color: #0a0a0a; color-scheme: light;
 }
 
 /* Sections stack above the page background; pixel edges (z 2) overlap them by 2px so no hairline shows at fractional zoom. */
@@ -133,17 +135,6 @@ main section { content-visibility: auto; contain-intrinsic-size: auto 900px; }
 /* Staged entrance: transform only (never opacity), so above-the-fold text paints immediately and LCP is not delayed. */
 @keyframes hero-rise-in { from { transform: translateY(14px); } to { transform: none; } }
 .hero-in { animation: hero-rise-in 0.7s var(--ease) backwards; animation-delay: calc(var(--d, 0s) + 0.15s); }
-
-/* ---------- Learning path: three steps of pixel blocks; one lit block climbs them, then slides back to the start ---------- */
-@keyframes lp-rise { from { transform: translateY(10px) scaleY(0.7); } to { transform: none; } }
-.lp-block { transform-box: fill-box; transform-origin: 50% 100%; animation: lp-rise 0.6s var(--ease) backwards; animation-delay: calc(var(--i, 0) * 40ms + 0.2s); }
-@keyframes lp-climb {
-  0%, 14% { transform: translate(var(--x0), var(--y0)); }
-  26%, 40% { transform: translate(var(--x1), var(--y1)); }
-  52%, 76% { transform: translate(var(--x2), var(--y2)); }
-  92%, 100% { transform: translate(var(--x0), var(--y0)); }
-}
-.lp-walker { transform: translate(var(--x2), var(--y2)); animation: lp-climb 10s var(--ease) 1.2s infinite; }
 
 /* ---------- Skeleton loaders: quiet shimmer; still with reduced motion ---------- */
 .skeleton { background: linear-gradient(100deg, var(--sk-a, #222) 30%, var(--sk-b, #303030) 50%, var(--sk-a, #222) 70%); background-size: 220% 100%; border-radius: 0.5rem; }
@@ -166,6 +157,8 @@ main section { content-visibility: auto; contain-intrinsic-size: auto 900px; }
   transition: background-color 0.35s ease, box-shadow 0.35s ease, border-color 0.35s ease, max-width 0.45s var(--ease), height 0.35s var(--ease);
 }
 .glass-pill { max-width: 1200px; height: 3.5rem; }
+/* Set briefly while a route change resets the pill, so it lands at full size instead of animating from the previous page's state. */
+.glass-pill[data-instant], .glass-panel[data-instant] { transition: none !important; }
 .glass-host .glass-panel { --g-bg: rgba(14, 14, 14, 0.86); }
 .glass-host[data-tone="light"] .glass-panel { --g-bg: rgba(255, 255, 255, 0.9); }
 .glass-host[data-scrolled="true"] .glass-pill { max-width: 1020px; height: 3.25rem; -webkit-backdrop-filter: blur(28px) saturate(200%); backdrop-filter: blur(28px) saturate(200%); }
@@ -178,8 +171,9 @@ main section { content-visibility: auto; contain-intrinsic-size: auto 900px; }
   .glass-host[data-tone="light"] { --g-bg: rgba(255, 255, 255, 0.96); }
 }
 @media (prefers-reduced-transparency: reduce) {
-  .glass-host { --g-bg: rgb(14, 14, 14); }
-  .glass-host[data-tone="light"] { --g-bg: rgb(255, 255, 255); }
+  /* The panel sets its own --g-bg above, so it has to be overridden by name. */
+  .glass-host, .glass-host .glass-panel { --g-bg: rgb(14, 14, 14); }
+  .glass-host[data-tone="light"], .glass-host[data-tone="light"] .glass-panel { --g-bg: rgb(255, 255, 255); }
   .glass-pill, .glass-panel { -webkit-backdrop-filter: none; backdrop-filter: none; }
 }
 
@@ -196,6 +190,5 @@ main section { content-visibility: auto; contain-intrinsic-size: auto 900px; }
   [data-inview="false"] .grow { transform: none !important; }
   [data-inview="false"] .px { opacity: 1 !important; transform: none !important; }
   [data-inview="false"] .mask > span { transform: none !important; }
-  .hero-in, .lp-block { animation: none !important; }
-  .lp-walker { animation: none !important; transform: translate(var(--x2), var(--y2)) !important; }
+  .hero-in { animation: none !important; }
 }

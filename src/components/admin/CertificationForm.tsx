@@ -5,9 +5,11 @@ import type { Certification } from "@/lib/data/types";
 import { PROGRAM_STATUSES } from "@/lib/data/types";
 import { ImagePicker } from "./ImagePicker";
 import { RowsEditor } from "./RowsEditor";
+import { CostFields, TagsField } from "./StudentFields";
 import { FormGroup as Group, adminButton, adminField, adminLabel } from "./ui";
 
 type Props = {
+  tags: import("@/lib/data/types").Tag[];
   cert?: Certification;
   media: { path: string; alt: string }[];
   categories: { id: string; name: string }[];
@@ -22,7 +24,7 @@ const Check = ({ name, label, on, hint }: { name: string; label: string; on?: bo
 );
 
 /** Create or edit a certification. Exam facts are typed in by the team from the provider's official pages; nothing is prefilled. */
-export function CertificationForm({ cert, media, categories, providers }: Props) {
+export function CertificationForm({ cert, media, categories, providers, tags }: Props) {
   const { state, pending, onSubmit, ref } = useAdminForm(saveCertification);
   const e = state?.errors ?? {};
   const f = (k: string) => ({ "aria-invalid": e[k] ? true : undefined, "aria-describedby": e[k] ? `${k}-err` : undefined } as const);
@@ -51,7 +53,7 @@ export function CertificationForm({ cert, media, categories, providers }: Props)
             <select id="providerId" name="providerId" defaultValue={c?.provider?.id ?? ""} className={adminField} {...f("providerId")}>
               <option value="">No provider</option>{providers.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
             </select>
-            <p className="mt-1 text-sm text-muted">{providers.length === 0 ? "No providers yet. Add one under Certification providers." : "The public page names this organisation as the issuer."}</p>{err("providerId")}
+            <p className="mt-1 text-sm text-muted">{providers.length === 0 ? <>No providers yet. <a href="/admin/certification-providers" target="_blank" rel="noopener" className="font-semibold text-ink underline underline-offset-4">Add one under Certification providers<span className="sr-only"> (opens in a new tab)</span></a>.</> : "The public page names this organisation as the issuer."}</p>{err("providerId")}
           </div>
           <div>
             <label htmlFor="categoryId" className={adminLabel}>Category</label>
@@ -65,6 +67,14 @@ export function CertificationForm({ cert, media, categories, providers }: Props)
           {text("intendedAudience", "Who it is for", c?.intendedAudience, { rows: 2, max: 2000 })}
           {text("prerequisites", "Recommended prerequisites", c?.prerequisites, { rows: 2, max: 2000 })}
         </div>
+      </Group>
+
+      <Group title="Price" hint="Free unless you tick this.">
+        <CostFields paid={c?.isPaid} price={c?.price} error={e.price} talkToUs={c?.talkToUs ?? false} />
+      </Group>
+
+      <Group title="Tags" hint="Students who picked one of these interests see this certification first.">
+        <TagsField tags={tags} selected={c?.tagIds ?? []} />
       </Group>
 
       <Group title="Official information" hint="Copy these from the provider's own pages and re-check them when the provider changes its requirements or pricing.">
@@ -103,7 +113,7 @@ export function CertificationForm({ cert, media, categories, providers }: Props)
           ]} />
       </Group>
 
-      <Group title="Images" hint="Pick from the media library. Use the official badge exactly as the provider supplies it.">
+      <Group title="Images" hint="Use the official badge exactly as the provider supplies it.">
         <ImagePicker name="badge" legend="Badge or logo" value={c?.badgePath ?? ""} media={media} error={e.badge} />
         <ImagePicker name="banner" legend="Banner" value={c?.bannerPath ?? ""} media={media} />
       </Group>
@@ -124,7 +134,7 @@ export function CertificationForm({ cert, media, categories, providers }: Props)
         <Check name="isFeatured" label="Featured certification (shown first)" on={c?.isFeatured} />
       </Group>
 
-      <div className="sticky bottom-0 -mx-5 border-t border-line bg-paper/95 px-5 py-4 sm:-mx-8 sm:px-8">
+      <div className="sticky bottom-0 -mx-5 border-t border-line bg-paper px-5 py-4 sm:-mx-8 sm:px-8">
         <button type="submit" disabled={pending} className={adminButton}>{pending ? "Saving…" : c ? "Save changes" : "Create certification"}</button>
       </div>
     </form>

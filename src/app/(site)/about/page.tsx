@@ -1,4 +1,7 @@
 import { InView } from "@/components/InView";
+import { LeadForm } from "@/components/LeadForm";
+import { getProgramOptions } from "@/lib/data/public";
+import { getSiteSettings } from "@/lib/data/site";
 import { rhythm } from "@/components/rhythm";
 import { ButtonLink, PageHero, Section, SectionHeader } from "@/components/ui";
 import { ABOUT } from "@/content/pages";
@@ -11,7 +14,7 @@ export function generateMetadata() { return seoMeta("About", ABOUT.lead, "/about
 
 /** Title, lead and story text come from /admin/pages when saved; the audiences and parent-company sections keep the typed content. */
 export default async function AboutPage() {
-  const page = await getPage("about");
+  const [page, programs, site] = await Promise.all([getPage("about"), getProgramOptions(), getSiteSettings()]);
   const story = page?.body.trim() ? parseParagraphs(page.body) : ABOUT.story.paragraphs;
   return (
     <>
@@ -23,14 +26,7 @@ export default async function AboutPage() {
             <Section key="story" theme={theme} labelledBy="story">
               <SectionHeader id="story" title={ABOUT.story.title} />
               <div className="max-w-2xl space-y-5 text-lg leading-relaxed">{story.map((t, i) => <p key={i}>{t}</p>)}</div>
-            </Section>
-          ),
-        },
-        {
-          key: "audiences",
-          render: (theme) => (
-            <Section key="audiences" theme={theme} labelledBy="audiences">
-              <SectionHeader id="audiences" title={ABOUT.audiences.title} />
+              <div className="mt-16 sm:mt-24"><SectionHeader id="audiences" title={ABOUT.audiences.title} /></div>
               <InView threshold={0.1}>
                 <ul className="grid gap-x-12 gap-y-10 sm:grid-cols-2">
                   {ABOUT.audiences.items.map((a, i) => (
@@ -41,6 +37,15 @@ export default async function AboutPage() {
                   ))}
                 </ul>
               </InView>
+            </Section>
+          ),
+        },
+        {
+          key: "talk",
+          render: (theme) => (
+            <Section key="talk" id="talk" theme={theme} labelledBy="talk-title">
+              <SectionHeader id="talk-title" title="Talk to us." lead="Ask about a program before you enroll." />
+              <div className="max-w-2xl"><LeadForm programs={programs} contactEmail={site.email} /></div>
             </Section>
           ),
         },

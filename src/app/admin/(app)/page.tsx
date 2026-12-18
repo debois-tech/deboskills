@@ -1,116 +1,104 @@
 import Link from "next/link";
-import { AdminTitle, ENQUIRY_LABEL, LEAD_STATUS_LABEL, Notice, Pill, TableWrap, dateTime, td, th } from "@/components/admin/ui";
-import { can, requireRole, ROLES } from "@/lib/admin/auth";
-import { todayIst } from "@/lib/data/types";
+import { AdminTitle, Notice, adminButton, adminButtonQuiet, dateTime } from "@/components/admin/ui";
+import { requireRole, ADMIN } from "@/lib/admin/auth";
 import { serverClient } from "@/lib/supabase/server";
 
-const sevenDaysAgo = () => new Date(Date.now() - 7 * 864e5).toISOString();
-type LeadLite ={ status: string; program_id: string | null; programs: { title: string } | null };
-type Recent = { id: string; name: string; enquiry_type: string; status: string; created_at: string; programs: { title: string } | null };
+const WEEK = 7 * 864e5;
+const clock = () => Date.now();
+const card = "rounded-[var(--radius-lg)] border border-line bg-wash p-5 sm:p-6";
+type Enrollment = { id: string; created_at: string; profiles: { full_name: string; email: string } | null; programs: { title: string } | null; certifications: { name: string } | null };
 
-export default async function OverviewPage({ searchParams }: { searchParams: Promise<{ denied?: string }> }) {
-  const admin = await requireRole(ROLES);
+export default async function DashboardPage({ searchParams }: { searchParams: Promise<{ denied?: string }> }) {
+  const admin = await requireRole(ADMIN);
   const { denied } = await searchParams;
-  const supabase = await serverClient();
-  const canLeads = can(admin, "leads");
-
-  const week = sevenDaysAgo();
+  const sb = await serverClient();
+  const now = clock();
   const count = async (q: PromiseLike<{ count: number | null }>) => (await q).count ?? 0;
-  const [published, drafts, total, fresh, lastWeek, leadRows, recent] = await Promise.all([
-    count(supabase.from("programs").select("id", { count: "exact", head: true }).eq("status", "published")),
-    count(supabase.from("programs").select("id", { count: "exact", head: true }).eq("status", "draft")),
-    canLeads ? count(supabase.from("leads").select("id", { count: "exact", head: true })) : 0,
-    canLeads ? count(supabase.from("leads").select("id", { count: "exact", head: true }).eq("status", "new")) : 0,
-    canLeads ? count(supabase.from("leads").select("id", { count: "exact", head: true }).gte("created_at", week)) : 0,
-    canLeads ? supabase.from("leads").select("status, program_id, programs(title)").limit(5000) : null,
-    canLeads ? supabase.from("leads").select("id, name, enquiry_type, status, created_at, programs(title)").order("created_at", { ascending: false }).limit(8) : null,
+  const head = { count: "exact", head: true } as const;
+  const [students, enrollments, openEnquiries, recentWeeks, recent, events, tags, interests] = await Promise.all([
+    count(sb.from("profiles").select("id", head).eq("role", "student")),
+    count(sb.from("enrollments").select("id", head)),
+    count(sb.from("leads").select("id", head).eq("status", "new")),
+    sb.from("enrollments").select("created_at").gte("created_at", new Date(now - 8 * WEEK).toISOString()).limit(5000),
+    sb.from("enrollments").select("id, created_at, profiles(full_name, email), programs(title), certifications(name)").gt("amount", 0).order("created_at", { ascending: false }).limit(6),
+    sb.from("events").select("id, title, starts_at").eq("status", "published").gte("starts_at", new Date(now).toISOString()).order("starts_at").limit(5),
+    sb.from("tags").select("id, name"),
+    sb.from("profiles").select("interest_ids").eq("role", "student").limit(5000),
   ]);
 
-  // Counts for the other modules, each shown only to the roles that manage that module. Every number comes from real records.
-  const canApps = can(admin, "applications"), canContent = can(admin, "certifications"), canEvents = can(admin, "events");
-  const [apps, newApps, enrolled, activeInternships, certs, openBatches, upcomingEvents, regs] = await Promise.all([
-    canApps ? count(supabase.from("applications").select("id", { count: "exact", head: true })) : 0,
-    canApps ? count(supabase.from("applications").select("id", { count: "exact", head: true }).eq("status", "new")) : 0,
-    canApps ? count(supabase.from("applications").select("id", { count: "exact", head: true }).eq("status", "enrolled")) : 0,
-    canContent ? count(supabase.from("internships").select("id", { count: "exact", head: true }).eq("status", "published").eq("phase", "open").or(`application_deadline.is.null,application_deadline.gte.${todayIst()}`)) : 0,
-    canContent ? count(supabase.from("certifications").select("id", { count: "exact", head: true }).eq("status", "published")) : 0,
-    canContent ? count(supabase.from("batches").select("id", { count: "exact", head: true }).eq("registration_open", true)) : 0,
-    canEvents ? count(supabase.from("events").select("id", { count: "exact", head: true }).eq("status", "published").in("phase", ["upcoming", "registration_open", "registration_closed"])) : 0,
-    canEvents ? count(supabase.from("event_registrations").select("id", { count: "exact", head: true }).neq("status", "cancelled")) : 0,
-  ]);
-
-  const rows = ((leadRows?.data ?? []) as unknown as LeadLite[]);
-  const byStatus = new Map<string, number>(), byProgram = new Map<string, number>();
-  for (const r of rows) {
-    byStatus.set(r.status, (byStatus.get(r.status) ?? 0) + 1);
-    const t = r.programs?.title ?? "No program chosen";
-    byProgram.set(t, (byProgram.get(t) ?? 0) + 1);
+  const weeks = Array<number>(8).fill(0);
+  for (const r of recentWeeks.data ?? []) {
+    const i = 7 - Math.floor((now - +new Date(r.created_at as string)) / WEEK);
+    if (i >= 0 && i < 8) weeks[i]++;
   }
-  const stats: [string, number][] = [["Published programs", published], ["Draft programs", drafts], ...(canLeads ? ([["Total enquiries", total], ["New, not yet contacted", fresh], ["Enquiries in the last 7 days", lastWeek]] as [string, number][]) : []),
-    ...(canApps ? ([["Applications", apps], ["New applications", newApps], ["Enrolled", enrolled]] as [string, number][]) : []),
-    ...(canContent ? ([["Published certifications", certs], ["Batches open for registration", openBatches], ["Internships open", activeInternships]] as [string, number][]) : []),
-    ...(canEvents ? ([["Upcoming events", upcomingEvents], ["Event registrations", regs]] as [string, number][]) : []),
-  ];
+  const top = Math.max(...weeks, 1);
+  const picks = new Map<string, number>();
+  for (const p of interests.data ?? []) for (const id of (p.interest_ids as string[] | null) ?? []) picks.set(id, (picks.get(id) ?? 0) + 1);
+  const topTags = ((tags.data ?? []) as { id: string; name: string }[]).map((t) => ({ ...t, n: picks.get(t.id) ?? 0 })).sort((a, b) => b.n - a.n).slice(0, 6);
+  const stats = [["Students", students.toLocaleString("en-IN")], ["Active enrollments", enrollments.toLocaleString("en-IN")], ["Open enquiries", openEnquiries.toLocaleString("en-IN")]];
+  const payments = (recent.data ?? []) as unknown as Enrollment[];
 
   return (
     <>
-      <AdminTitle title="Overview" lead={`Signed in as ${admin.fullName || admin.email}.`} />
+      <AdminTitle title="Dashboard" lead={`Signed in as ${admin.fullName || admin.email}.`} actions={<>
+        <Link href="/admin/events/new" className={adminButtonQuiet}>New event</Link>
+        <Link href="/admin/programs/new" className={adminButton}>New program</Link>
+      </>} />
       {denied && <Notice kind="error">Your role does not have access to that page.</Notice>}
 
-      <dl className="grid grid-cols-2 gap-x-6 gap-y-8 border-t-2 border-ink pt-6 lg:grid-cols-5">
+      <div className="grid gap-4 pb-10 sm:grid-cols-2 xl:grid-cols-3">
         {stats.map(([k, v]) => (
-          <div key={k}>
-            <dt className="text-sm text-muted">{k}</dt>
-            <dd className="display mt-1 text-4xl font-mono sm:text-5xl">{v.toLocaleString("en-IN")}</dd>
+          <div key={k} className={card}>
+            <p className="text-sm text-muted">{k}</p>
+            <p className="display mt-2 text-3xl sm:text-4xl">{v}</p>
           </div>
         ))}
-      </dl>
-
-      {canLeads && (
-        <div className="mt-14 grid gap-12 xl:grid-cols-2">
-          <section aria-labelledby="by-status">
-            <h2 id="by-status" className="text-xl font-extrabold">Where leads are in the process</h2>
-            {rows.length === 0 ? <p className="mt-4 text-muted">No enquiries yet.</p> : (
-              <ul className="mt-4 divide-y divide-line border-y border-line">
-                {Object.entries(LEAD_STATUS_LABEL).map(([k, label]) => (
-                  <li key={k} className="flex items-center justify-between gap-4 py-3"><span>{label}</span><span className="font-mono font-semibold">{byStatus.get(k) ?? 0}</span></li>
-                ))}
-              </ul>
-            )}
-          </section>
-          <section aria-labelledby="by-program">
-            <h2 id="by-program" className="text-xl font-extrabold">Enquiries by program</h2>
-            {byProgram.size === 0 ? <p className="mt-4 text-muted">No enquiries yet.</p> : (
-              <ul className="mt-4 divide-y divide-line border-y border-line">
-                {[...byProgram.entries()].sort((a, b) => b[1] - a[1]).slice(0, 10).map(([t, n]) => (
-                  <li key={t} className="flex items-center justify-between gap-4 py-3"><span className="min-w-0 truncate">{t}</span><span className="font-mono font-semibold">{n}</span></li>
-                ))}
-              </ul>
-            )}
-          </section>
-          <section aria-labelledby="recent" className="xl:col-span-2">
-            <div className="flex items-end justify-between gap-4"><h2 id="recent" className="text-xl font-extrabold">Recent enquiries</h2><Link href="/admin/leads" className="text-sm font-semibold text-brand-text underline underline-offset-4">All leads</Link></div>
-            {(recent?.data ?? []).length === 0 ? <p className="mt-4 text-muted">Enquiries will appear here as they arrive.</p> : (
-              <div className="mt-4"><TableWrap label="Recent enquiries">
-                <table className="w-full min-w-[640px] text-[15px]">
-                  <thead><tr><th className={th}>Name</th><th className={th}>Type</th><th className={th}>Program</th><th className={th}>Status</th><th className={th}>Received</th></tr></thead>
-                  <tbody className="divide-y divide-line">
-                    {((recent?.data ?? []) as unknown as Recent[]).map((l) => (
-                      <tr key={l.id}>
-                        <td className={td}><Link href={`/admin/leads/${l.id}`} className="font-semibold underline-offset-4 hover:underline">{l.name}</Link></td>
-                        <td className={td}>{ENQUIRY_LABEL[l.enquiry_type] ?? l.enquiry_type}</td>
-                        <td className={td}>{l.programs?.title ?? "None chosen"}</td>
-                        <td className={td}><Pill tone={l.status === "new" ? "warn" : "plain"}>{LEAD_STATUS_LABEL[l.status] ?? l.status}</Pill></td>
-                        <td className={td}>{dateTime(l.created_at)}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </TableWrap></div>
-            )}
-          </section>
-        </div>
-      )}
+        <section aria-labelledby="dash-weeks" className={`${card} sm:col-span-2 xl:col-span-2`}>
+          <h2 id="dash-weeks" className="font-bold">Enrollments, last 8 weeks</h2>
+          <ol className="mt-5 grid h-44 grid-cols-8 items-end gap-2 sm:gap-3">
+            {weeks.map((n, i) => (
+              <li key={i} className="flex h-full flex-col justify-end gap-2 text-center">
+                <span className="text-xs font-semibold">{n}</span>
+                <span aria-hidden className={`block min-h-1 rounded-t-md ${i === 7 ? "bg-glow" : "bg-forest-3"}`} style={{ height: `${(n / top) * 75}%` }} />
+                <span className="text-[11px] text-muted">{i === 7 ? "Now" : `-${7 - i}w`}</span>
+              </li>
+            ))}
+          </ol>
+        </section>
+        <section aria-labelledby="dash-tags" className={`${card} sm:col-span-2 xl:col-span-1`}>
+          <h2 id="dash-tags" className="font-bold">Top interests</h2>
+          {topTags.length === 0 ? <p className="mt-4 text-sm text-muted">No tags yet. <Link href="/admin/tags" className="font-semibold text-ink underline underline-offset-4">Add some</Link>.</p> : (
+            <ul className="mt-4 space-y-3">
+              {topTags.map((t) => (
+                <li key={t.id} className="flex items-baseline justify-between gap-3 text-sm"><span className="min-w-0 truncate">{t.name}</span><span className="font-mono font-semibold text-brand-text">{t.n}</span></li>
+              ))}
+            </ul>
+          )}
+        </section>
+        <section aria-labelledby="dash-pay" className={`${card} sm:col-span-2 xl:col-span-2`}>
+          <div className="flex items-baseline justify-between gap-3"><h2 id="dash-pay" className="font-bold">Recent payments</h2><Link href="/admin/payments" className="text-sm font-semibold text-brand-text underline underline-offset-4">All</Link></div>
+          {payments.length === 0 ? <p className="mt-4 text-sm text-muted">Paid enrollments will appear here.</p> : (
+            <ul className="mt-4 space-y-3">
+              {payments.map((p) => (
+                <li key={p.id} className="grid gap-x-4 text-sm sm:grid-cols-2">
+                  <span className="min-w-0 truncate font-semibold">{p.profiles?.full_name || p.profiles?.email}</span>
+                  <span className="min-w-0 truncate text-muted">{p.programs?.title ?? p.certifications?.name}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+        <section aria-labelledby="dash-events" className={`${card} sm:col-span-2 xl:col-span-1`}>
+          <h2 id="dash-events" className="font-bold">Next events</h2>
+          {(events.data ?? []).length === 0 ? <p className="mt-4 text-sm text-muted">Nothing scheduled.</p> : (
+            <ul className="mt-4 space-y-3">
+              {(events.data ?? []).map((e) => (
+                <li key={e.id as string} className="text-sm"><Link href={`/admin/events/${e.id}`} className="font-semibold underline-offset-4 hover:underline">{e.title as string}</Link><span className="block text-muted">{dateTime(e.starts_at as string)}</span></li>
+              ))}
+            </ul>
+          )}
+        </section>
+      </div>
     </>
   );
 }

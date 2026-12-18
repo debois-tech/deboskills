@@ -5,7 +5,7 @@ import { expect, test, type Page } from "@playwright/test";
  * The enforced contract (see docs/THEME.md section 13). Run against a production server with sample data:
  *   npm run build && SAMPLE_DATA=1 npm start -- -p 3100   (then)   npx playwright test
  */
-const ROUTES = ["/", "/programs", "/programs/sample-ai-ml", "/programs/sample-multi-cloud", "/certifications", "/internships", "/events", "/stories", "/projects", "/mentors", "/about", "/apply", "/contact", "/faqs", "/privacy-policy", "/terms", "/no-such-page", "/admin/login"];
+const ROUTES = ["/", "/programs", "/programs/sample-ai-ml", "/programs/sample-multi-cloud", "/certifications", "/internships", "/events", "/stories", "/projects", "/mentors", "/about", "/apply", "/contact", "/faqs", "/privacy-policy", "/terms", "/no-such-page", "/login", "/signup"];
 
 for (const route of ROUTES) {
   test(`a11y + no horizontal scroll at 320px: ${route}`, async ({ page }) => {
@@ -65,7 +65,7 @@ test("navigation: six labels on one line, apply CTA, glass pill under 80px", asy
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto("/");
   const nav = page.getByRole("navigation", { name: "Primary" });
-  await expect(nav.getByRole("link")).toHaveText(["Home", "Programs", "Internships", "Certifications", "Events", "About"]);
+  await expect(nav.getByRole("link")).toHaveText(["Home", "Programs", "Events", "Certifications", "Mentors", "About"]);
   const tops = await nav.getByRole("link").evaluateAll((a) => a.map((x) => Math.round(x.getBoundingClientRect().top)));
   expect(new Set(tops).size).toBe(1);
   const pill = await page.locator(".glass-pill").boundingBox();
@@ -93,12 +93,11 @@ test("hero at 1366x768: headline and primary CTA above the fold, nothing hidden"
   expect(await page.evaluate(() => getComputedStyle(document.querySelector("h1")!).opacity)).toBe("1");
 });
 
-test("reduced motion: reveals are visible and the learning path rests on the top step", async ({ page }) => {
+test("reduced motion: reveals are visible", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/");
   await page.getByRole("heading", { name: "Common questions." }).scrollIntoViewIfNeeded();
   expect(await page.evaluate(() => [...document.querySelectorAll(".reveal")].every((e) => getComputedStyle(e).opacity === "1"))).toBe(true);
-  expect(await page.locator(".lp-walker").evaluate((e) => getComputedStyle(e).animationName)).toBe("none");
 });
 
 test("no content is hidden without JavaScript", async ({ browser }) => {
@@ -110,17 +109,14 @@ test("no content is hidden without JavaScript", async ({ browser }) => {
   await ctx.close();
 });
 
-test("program page: snapshot, sample label, curriculum, subnav after scrolling", async ({ page }) => {
+test("program page: snapshot, sample label, curriculum, buy bar", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto("/programs/sample-ai-ml");
   await expect(page.getByRole("heading", { level: 1 })).toContainText("Sample: AI and ML");
   await expect(page.getByText("Sample", { exact: true }).first()).toBeVisible();
   await expect(page.getByText("12 weeks")).toBeVisible();
-  const subnav = page.getByRole("navigation", { name: "On this page" });
-  await expect(subnav).toBeHidden();
-  await page.evaluate(() => window.scrollTo(0, 1400));
-  await expect(subnav).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Curriculum." })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Curriculum" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Talk to us" })).toBeVisible();
   expect(await page.locator("details").count()).toBeGreaterThanOrEqual(3);
 });
 
@@ -220,6 +216,51 @@ test("program page shows the price in rupees, the open batch and no certificatio
   await expect(page.getByRole("heading", { name: "Certifications and credentials." })).toHaveCount(0);
 });
 
+test("program pages no longer offer a cart, and paid programs fall back to Talk to us", async ({ page }) => {
+  for (const slug of ["sample-ai-ml", "sample-multi-cloud"]) {
+    await page.goto(`/programs/${slug}`);
+    await expect(page.getByRole("button", { name: "Add to cart" })).toHaveCount(0);
+    await expect(page.getByRole("link", { name: "Go to cart" })).toHaveCount(0);
+    await expect(page.getByRole("banner").getByRole("link", { name: /^Cart/ })).toHaveCount(0);
+    await expect(page.getByRole("link", { name: "Talk to us" })).toBeVisible();
+  }
+});
+
+test("the old cart and checkout addresses are gone", async ({ request }) => {
+  for (const route of ["/cart", "/checkout", "/checkout/success"]) expect((await request.get(route)).status()).toBe(404);
+});
+
+test("signup is three steps and needs interests before it can be finished", async ({ page }) => {
+  await page.goto("/signup");
+  await page.getByLabel("Name").fill("Asha Patil");
+  await page.getByLabel("Email").fill("asha@example.com");
+  await page.getByLabel("Password", { exact: true }).fill("a long password");
+  await page.getByLabel("Re-enter password").fill("a different password");
+  await page.getByRole("button", { name: "Continue", exact: true }).click();
+  await expect(page.getByText("The two passwords do not match.")).toBeVisible();
+  await page.getByLabel("Re-enter password").fill("a long password");
+  await page.getByRole("button", { name: "Continue", exact: true }).click();
+  await expect(page.getByRole("link", { name: "Terms" })).toHaveAttribute("href", "/terms");
+  await expect(page.getByRole("link", { name: "Privacy notice" })).toHaveAttribute("href", "/privacy-policy");
+  const finish = page.getByRole("button", { name: "Finish" });
+  await expect(finish).toBeDisabled();
+  const tags = page.locator(`label:has(input[name="interest_ids"])`);
+  for (let i = 0; i < Math.min(3, await tags.count()); i++) await tags.nth(i).click();
+  await expect(finish).toBeEnabled();
+});
+
+test("student pages send a signed-out visitor to the login page", async ({ page }) => {
+  for (const route of ["/learn/sample-ai-ml", "/account/courses", "/account/events", "/account/certifications", "/account/purchases", "/account/profile", "/account/tickets/DT-0000000000"]) {
+    await page.goto(route);
+    // with Supabase configured the proxy also remembers where to come back to
+    await expect(page, route).toHaveURL(/\/login(\?next=%2F.+)?$/);
+  }
+});
+
+test("the reminder endpoint is closed without its secret", async ({ request }) => {
+  expect((await request.get("/api/cron/reminders")).status()).toBe(401);
+});
+
 test("certifications page is an honest empty state with the issuer wording on detail pages", async ({ page }) => {
   await page.goto("/certifications");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Certifications.");
@@ -282,9 +323,9 @@ test("stories, projects and mentors show honest empty states", async ({ page }) 
 });
 
 test("every Stage 4 admin screen sends a signed-out visitor to the login page", async ({ page }) => {
-  for (const route of ["/admin/homepage", "/admin/homepage/preview", "/admin/homepage/hero", "/admin/settings", "/admin/navigation", "/admin/integrations", "/admin/pages", "/admin/pages/about", "/admin/seo", "/admin/forms", "/admin/activity-logs"]) {
+  for (const route of ["/admin/homepage", "/admin/homepage/preview", "/admin/homepage/hero", "/admin/settings", "/admin/navigation", "/admin/integrations", "/admin/pages", "/admin/pages/about", "/admin/seo", "/admin/forms", "/admin/activity-logs", "/account"]) {
     await page.goto(route);
-    await expect(page, route).toHaveURL(/\/admin\/login/);
+    await expect(page, route).toHaveURL(/\/login$/);
   }
 });
 
@@ -293,10 +334,9 @@ test("with empty tables the header, footer and hero fall back to the typed conte
   await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
   const hero = page.locator("main .hero");
   await expect(hero.getByRole("link", { name: "Explore programs" })).toBeVisible();
-  await expect(hero.getByRole("link", { name: "Explore internships" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Choose your program." })).toBeVisible();
+  await expect(hero.getByRole("link", { name: "Sign up free" })).toBeVisible();
   const header = page.getByRole("banner");
-  for (const label of ["Home", "Programs", "Internships", "Certifications", "Events", "About"]) await expect(header.getByRole("link", { name: label, exact: true }).first()).toBeVisible();
+  for (const label of ["Home", "Programs", "Events", "Certifications", "Mentors", "About"]) await expect(header.getByRole("link", { name: label, exact: true }).first()).toBeVisible();
   await expect(header.getByRole("link", { name: "Apply now" }).first()).toBeVisible();
   const footer = page.getByRole("contentinfo");
   await expect(footer.getByRole("link", { name: "Privacy" })).toBeVisible();

@@ -78,6 +78,8 @@ describe("eventHasEnded", () => {
     expect(eventHasEnded({ startsAt: "2027-03-09T05:00:00Z", endsAt: null }, NOW)).toBe(true);
     expect(eventHasEnded({ startsAt: "2027-03-12T05:00:00Z", endsAt: null }, NOW)).toBe(false);
     expect(eventHasEnded({ startsAt: null, endsAt: null }, NOW)).toBe(false);
+    expect(eventHasEnded({ startsAt: "2027-03-10T06:00:00Z", endsAt: null }, NOW)).toBe(false); // started half an hour ago
+    expect(eventHasEnded({ startsAt: "2027-03-10T04:00:00Z", endsAt: null }, NOW)).toBe(true);
   });
   it("closes registration once the event has happened, even if nobody marked it completed", () => {
     expect(eventAcceptsRegistration({ phase: "registration_open", registrationDeadline: null, startsAt: "2027-03-09T05:00:00Z", endsAt: null }, NOW)).toBe(false);

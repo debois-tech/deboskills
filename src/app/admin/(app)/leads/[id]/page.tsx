@@ -6,7 +6,7 @@ import { isUuid } from "@/lib/ids";
 import { serverClient } from "@/lib/supabase/server";
 import { addNote, updateLead } from "../../actions";
 
-export const metadata = { title: "Lead" };
+export const metadata = { title: "Enquiry" };
 
 type Lead = {
   id: string; name: string; phone: string; email: string; enquiry_type: string; status: string; assigned_to: string | null; source: string;
@@ -34,7 +34,7 @@ export default async function LeadPage({ params, searchParams }: { params: Promi
   return (
     <>
       <AdminTitle title={l.name} lead={`${ENQUIRY_LABEL[l.enquiry_type] ?? l.enquiry_type}${(l.programs?.title || l.program_title) ? ` about ${l.programs?.title || l.program_title}` : ""}${l.certification_name ? `, certification ${l.certification_name}` : ""}`}
-        actions={<Link href="/admin/leads" className="text-sm font-semibold underline underline-offset-4">Back to leads</Link>} />
+        actions={<Link href="/admin/leads" className="text-sm font-semibold underline underline-offset-4">Back to enquiries</Link>} />
       {saved && <Notice kind="ok">Saved.</Notice>}
       {error && <Notice kind="error">{error}</Notice>}
 
@@ -58,12 +58,12 @@ export default async function LeadPage({ params, searchParams }: { params: Promi
             <form action={updateLead} className="mt-4 grid gap-4 sm:grid-cols-2">
               <input type="hidden" name="id" value={l.id} />
               <div><label htmlFor="status" className={adminLabel}>Status</label>
-                <select id="status" name="status" defaultValue={l.status} className={adminField}>{Object.entries(LEAD_STATUS_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></div>
+                <select key={l.status} id="status" name="status" defaultValue={l.status} className={adminField}>{Object.entries(LEAD_STATUS_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></div>
               {canAssign && (
                 <div><label htmlFor="assignedTo" className={adminLabel}>Assigned to</label>
-                  <select id="assignedTo" name="assignedTo" defaultValue={l.assigned_to ?? ""} className={adminField}>
+                  <select key={l.assigned_to ?? ""} id="assignedTo" name="assignedTo" defaultValue={l.assigned_to ?? ""} className={adminField}>
                     <option value="">Unassigned</option>
-                    {(team.data ?? []).map((p) => <option key={p.id} value={p.id}>{p.full_name || p.email} ({ROLE_LABEL[p.role as keyof typeof ROLE_LABEL]})</option>)}
+                    {l.assigned_to && !(team.data ?? []).some((p) => p.id === l.assigned_to) && <option value={l.assigned_to}>Current owner (no longer an admin)</option>}{(team.data ?? []).map((p) => <option key={p.id} value={p.id}>{p.full_name || p.email} ({ROLE_LABEL[p.role as keyof typeof ROLE_LABEL]})</option>)}
                   </select></div>
               )}
               <div className="sm:col-span-2"><button type="submit" className={adminButton}>Save</button></div>

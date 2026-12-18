@@ -46,7 +46,7 @@ export function Pill({ children, tone = "plain" }: { children: ReactNode; tone?:
 
 /** Wide tables scroll inside their own labelled region, so the page itself never scrolls sideways. */
 export function TableWrap({ label, children }: { label: string; children: ReactNode }) {
-  return <div role="region" aria-label={label} tabIndex={0} className="overflow-x-auto rounded-[var(--radius)] border border-line">{children}</div>;
+  return <div role="region" aria-label={label} tabIndex={0} className="relative overflow-x-auto rounded-[var(--radius)] border border-line">{children}</div>;
 }
 export const th = "px-4 py-3 text-left font-mono text-xs font-semibold uppercase tracking-[0.06em] text-muted";
 export const td = "px-4 py-3 align-top";

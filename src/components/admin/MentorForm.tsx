@@ -24,11 +24,13 @@ export function MentorForm({ mentor: m, programs, media }: { mentor?: Mentor; pr
           <div className="sm:col-span-2"><label htmlFor="bio" className={adminLabel}>Biography</label><textarea id="bio" name="bio" rows={5} defaultValue={m?.bio} maxLength={4000} className={adminField} /><p className="mt-1 text-sm text-muted">Plain text. Blank line between paragraphs.</p></div>
           <div><label htmlFor="expertise" className={adminLabel}>Expertise</label><textarea id="expertise" name="expertise" rows={4} defaultValue={m?.expertise.join("\n")} className={adminField} /><p className="mt-1 text-sm text-muted">One area per line.</p></div>
           <div><label htmlFor="experience" className={adminLabel}>Professional experience</label><textarea id="experience" name="experience" rows={4} defaultValue={m?.experience} maxLength={2000} className={adminField} /></div>
-          <div className="sm:col-span-2"><label htmlFor="linkedinUrl" className={adminLabel}>LinkedIn or profile link</label><input id="linkedinUrl" name="linkedinUrl" defaultValue={m?.linkedinUrl} maxLength={300} placeholder="https://" className={adminField} {...f("linkedinUrl")} />{err("linkedinUrl")}</div>
+          <div className="sm:col-span-2"><label htmlFor="linkedinUrl" className={adminLabel}>LinkedIn</label><input id="linkedinUrl" name="linkedinUrl" defaultValue={m?.linkedinUrl} maxLength={300} placeholder="https://" className={adminField} {...f("linkedinUrl")} />{err("linkedinUrl")}</div>
+          <div><label htmlFor="githubUrl" className={adminLabel}>GitHub</label><input id="githubUrl" name="githubUrl" defaultValue={m?.githubUrl} maxLength={300} placeholder="https://" className={adminField} {...f("githubUrl")} />{err("githubUrl")}</div>
+          <div><label htmlFor="websiteUrl" className={adminLabel}>Website or other link</label><input id="websiteUrl" name="websiteUrl" defaultValue={m?.websiteUrl} maxLength={300} placeholder="https://" className={adminField} {...f("websiteUrl")} />{err("websiteUrl")}</div>
         </div>
       </Group>
 
-      <Group title="Photograph" hint="Pick from the media library.">
+      <Group title="Photograph">
         <ImagePicker name="photo" legend="Profile photograph" value={m?.photoPath ?? ""} media={media} error={e.photo} />
       </Group>
 
@@ -52,7 +54,7 @@ export function MentorForm({ mentor: m, programs, media }: { mentor?: Mentor; pr
         <label className="flex min-h-11 items-center gap-3 font-semibold"><input type="checkbox" name="isFeatured" defaultChecked={m?.isFeatured} className="size-5 accent-[var(--brand)]" />Featured mentor (listed first)</label>
       </Group>
 
-      <div className="sticky bottom-0 -mx-5 border-t border-line bg-paper/95 px-5 py-4 sm:-mx-8 sm:px-8">
+      <div className="sticky bottom-0 -mx-5 border-t border-line bg-paper px-5 py-4 sm:-mx-8 sm:px-8">
         <button type="submit" disabled={pending} className={adminButton}>{pending ? "Saving…" : m ? "Save changes" : "Create mentor"}</button>
       </div>
     </form>

@@ -10,7 +10,7 @@
 CREATE SCHEMA IF NOT EXISTS "public";
 
 -- CreateEnum
-CREATE TYPE "role" AS ENUM ('super_admin', 'content_manager', 'admissions_manager', 'counsellor', 'event_manager');
+CREATE TYPE "role" AS ENUM ('admin', 'student');
 
 -- CreateEnum
 CREATE TYPE "program_status" AS ENUM ('draft', 'published', 'archived');
@@ -56,11 +56,27 @@ CREATE TABLE "profiles" (
     "id" UUID NOT NULL,
     "email" TEXT NOT NULL DEFAULT '',
     "full_name" TEXT NOT NULL DEFAULT '',
-    "role" "role" NOT NULL DEFAULT 'counsellor',
-    "is_active" BOOLEAN NOT NULL DEFAULT false,
+    "phone" TEXT NOT NULL DEFAULT '',
+    "role" "role" NOT NULL DEFAULT 'student',
+    "is_active" BOOLEAN NOT NULL DEFAULT true,
+    "city" TEXT NOT NULL DEFAULT '',
+    "state" TEXT NOT NULL DEFAULT '',
+    "country" TEXT NOT NULL DEFAULT '',
+    "interest_ids" UUID[] DEFAULT ARRAY[]::UUID[],
     "created_at" TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
     CONSTRAINT "profiles_pkey" PRIMARY KEY ("id")
+);
+
+-- CreateTable
+CREATE TABLE "tags" (
+    "id" UUID NOT NULL DEFAULT gen_random_uuid(),
+    "slug" TEXT NOT NULL,
+    "name" TEXT NOT NULL,
+    "position" INTEGER NOT NULL DEFAULT 0,
+    "created_at" TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT "tags_pkey" PRIMARY KEY ("id")
 );
 
 -- CreateTable
@@ -125,6 +141,11 @@ CREATE TABLE "programs" (
     "projects" TEXT[] DEFAULT ARRAY[]::TEXT[],
     "methodology" TEXT NOT NULL DEFAULT '',
     "is_featured" BOOLEAN NOT NULL DEFAULT false,
+    "tag_ids" UUID[] DEFAULT ARRAY[]::UUID[],
+    "is_paid" BOOLEAN NOT NULL DEFAULT true,
+    "talk_to_us" BOOLEAN NOT NULL DEFAULT false,
+    "venue" TEXT NOT NULL DEFAULT '',
+    "lesson_titles" TEXT[] DEFAULT ARRAY[]::TEXT[],
     "image_path" TEXT NOT NULL DEFAULT '',
     "banner_path" TEXT NOT NULL DEFAULT '',
     "social_image_path" TEXT NOT NULL DEFAULT '',
@@ -135,6 +156,30 @@ CREATE TABLE "programs" (
     "updated_at" TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
     CONSTRAINT "programs_pkey" PRIMARY KEY ("id")
+);
+
+-- CreateTable
+CREATE TABLE "program_content" (
+    "program_id" UUID NOT NULL,
+    "lessons" JSONB NOT NULL DEFAULT '[]',
+    "booklet" TEXT NOT NULL DEFAULT '',
+    "links" JSONB NOT NULL DEFAULT '[]',
+
+    CONSTRAINT "program_content_pkey" PRIMARY KEY ("program_id")
+);
+
+-- CreateTable
+CREATE TABLE "enrollments" (
+    "id" UUID NOT NULL DEFAULT gen_random_uuid(),
+    "user_id" UUID NOT NULL,
+    "program_id" UUID,
+    "certification_id" UUID,
+    "amount" INTEGER NOT NULL DEFAULT 0,
+    "source" TEXT NOT NULL DEFAULT 'admin',
+    "done_lesson_ids" TEXT[] DEFAULT ARRAY[]::TEXT[],
+    "created_at" TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT "enrollments_pkey" PRIMARY KEY ("id")
 );
 
 -- CreateTable
@@ -290,6 +335,10 @@ CREATE TABLE "certifications" (
     "training_details" TEXT NOT NULL DEFAULT '',
     "study_resources" TEXT NOT NULL DEFAULT '',
     "is_featured" BOOLEAN NOT NULL DEFAULT false,
+    "tag_ids" UUID[] DEFAULT ARRAY[]::UUID[],
+    "is_paid" BOOLEAN NOT NULL DEFAULT false,
+    "price" INTEGER,
+    "talk_to_us" BOOLEAN NOT NULL DEFAULT false,
     "status" "program_status" NOT NULL DEFAULT 'draft',
     "seo_title" TEXT NOT NULL DEFAULT '',
     "seo_description" TEXT NOT NULL DEFAULT '',
@@ -425,6 +474,9 @@ CREATE TABLE "events" (
     "capacity" INTEGER,
     "banner_path" TEXT NOT NULL DEFAULT '',
     "is_featured" BOOLEAN NOT NULL DEFAULT false,
+    "tag_ids" UUID[] DEFAULT ARRAY[]::UUID[],
+    "is_paid" BOOLEAN NOT NULL DEFAULT false,
+    "price" INTEGER,
     "phase" "event_phase" NOT NULL DEFAULT 'upcoming',
     "status" "program_status" NOT NULL DEFAULT 'draft',
     "seo_title" TEXT NOT NULL DEFAULT '',
@@ -433,6 +485,14 @@ CREATE TABLE "events" (
     "updated_at" TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
     CONSTRAINT "events_pkey" PRIMARY KEY ("id")
+);
+
+-- CreateTable
+CREATE TABLE "event_secrets" (
+    "event_id" UUID NOT NULL,
+    "join_url" TEXT NOT NULL DEFAULT '',
+
+    CONSTRAINT "event_secrets_pkey" PRIMARY KEY ("event_id")
 );
 
 -- CreateTable
@@ -462,6 +522,9 @@ CREATE TABLE "event_resources" (
 CREATE TABLE "event_registrations" (
     "id" UUID NOT NULL DEFAULT gen_random_uuid(),
     "event_id" UUID,
+    "user_id" UUID,
+    "ticket_code" TEXT NOT NULL DEFAULT ('DT-' || upper(substr(md5((gen_random_uuid())::text), 1, 10))),
+    "reminded" TEXT[] DEFAULT ARRAY[]::TEXT[],
     "event_title" TEXT NOT NULL DEFAULT '',
     "name" TEXT NOT NULL,
     "email" TEXT NOT NULL,
@@ -489,6 +552,8 @@ CREATE TABLE "mentors" (
     "expertise" TEXT[] DEFAULT ARRAY[]::TEXT[],
     "experience" TEXT NOT NULL DEFAULT '',
     "linkedin_url" TEXT NOT NULL DEFAULT '',
+    "github_url" TEXT NOT NULL DEFAULT '',
+    "website_url" TEXT NOT NULL DEFAULT '',
     "photo_path" TEXT NOT NULL DEFAULT '',
     "is_featured" BOOLEAN NOT NULL DEFAULT false,
     "status" "program_status" NOT NULL DEFAULT 'draft',
@@ -635,6 +700,9 @@ CREATE TABLE "rate_limits" (
 );
 
 -- CreateIndex
+CREATE UNIQUE INDEX "tags_slug_key" ON "tags"("slug");
+
+-- CreateIndex
 CREATE UNIQUE INDEX "program_categories_slug_key" ON "program_categories"("slug");
 
 -- CreateIndex
@@ -654,6 +722,21 @@ CREATE INDEX "programs_status_idx" ON "programs"("status");
 
 -- CreateIndex
 CREATE INDEX "programs_category_id_idx" ON "programs"("category_id");
+
+-- CreateIndex
+CREATE INDEX "enrollments_program_id_idx" ON "enrollments"("program_id");
+
+-- CreateIndex
+CREATE INDEX "enrollments_certification_id_idx" ON "enrollments"("certification_id");
+
+-- CreateIndex
+CREATE INDEX "enrollments_created_at_idx" ON "enrollments"("created_at");
+
+-- CreateIndex
+CREATE UNIQUE INDEX "enrollments_user_id_program_id_key" ON "enrollments"("user_id", "program_id");
+
+-- CreateIndex
+CREATE UNIQUE INDEX "enrollments_user_id_certification_id_key" ON "enrollments"("user_id", "certification_id");
 
 -- CreateIndex
 CREATE INDEX "program_modules_program_id_position_idx" ON "program_modules"("program_id", "position");
@@ -764,6 +847,12 @@ CREATE INDEX "event_speakers_event_id_position_idx" ON "event_speakers"("event_i
 CREATE INDEX "event_resources_event_id_position_idx" ON "event_resources"("event_id", "position");
 
 -- CreateIndex
+CREATE UNIQUE INDEX "event_registrations_ticket_code_key" ON "event_registrations"("ticket_code");
+
+-- CreateIndex
+CREATE INDEX "event_registrations_user_id_idx" ON "event_registrations"("user_id");
+
+-- CreateIndex
 CREATE INDEX "event_registrations_event_id_created_at_idx" ON "event_registrations"("event_id", "created_at");
 
 -- CreateIndex
@@ -801,6 +890,18 @@ ALTER TABLE "activity_logs" ADD CONSTRAINT "activity_logs_actor_id_fkey" FOREIGN
 
 -- AddForeignKey
 ALTER TABLE "programs" ADD CONSTRAINT "programs_category_id_fkey" FOREIGN KEY ("category_id") REFERENCES "program_categories"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "program_content" ADD CONSTRAINT "program_content_program_id_fkey" FOREIGN KEY ("program_id") REFERENCES "programs"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "enrollments" ADD CONSTRAINT "enrollments_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "profiles"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "enrollments" ADD CONSTRAINT "enrollments_program_id_fkey" FOREIGN KEY ("program_id") REFERENCES "programs"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "enrollments" ADD CONSTRAINT "enrollments_certification_id_fkey" FOREIGN KEY ("certification_id") REFERENCES "certifications"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 -- AddForeignKey
 ALTER TABLE "program_modules" ADD CONSTRAINT "program_modules_program_id_fkey" FOREIGN KEY ("program_id") REFERENCES "programs"("id") ON DELETE CASCADE ON UPDATE CASCADE;
@@ -881,6 +982,9 @@ ALTER TABLE "internship_applications" ADD CONSTRAINT "internship_applications_in
 ALTER TABLE "internship_applications" ADD CONSTRAINT "internship_applications_assigned_to_fkey" FOREIGN KEY ("assigned_to") REFERENCES "profiles"("id") ON DELETE SET NULL ON UPDATE CASCADE;
 
 -- AddForeignKey
+ALTER TABLE "event_secrets" ADD CONSTRAINT "event_secrets_event_id_fkey" FOREIGN KEY ("event_id") REFERENCES "events"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- AddForeignKey
 ALTER TABLE "event_speakers" ADD CONSTRAINT "event_speakers_event_id_fkey" FOREIGN KEY ("event_id") REFERENCES "events"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
 -- AddForeignKey
@@ -888,6 +992,9 @@ ALTER TABLE "event_resources" ADD CONSTRAINT "event_resources_event_id_fkey" FOR
 
 -- AddForeignKey
 ALTER TABLE "event_registrations" ADD CONSTRAINT "event_registrations_event_id_fkey" FOREIGN KEY ("event_id") REFERENCES "events"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "event_registrations" ADD CONSTRAINT "event_registrations_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "profiles"("id") ON DELETE SET NULL ON UPDATE CASCADE;
 
 -- AddForeignKey
 ALTER TABLE "program_mentors" ADD CONSTRAINT "program_mentors_program_id_fkey" FOREIGN KEY ("program_id") REFERENCES "programs"("id") ON DELETE CASCADE ON UPDATE CASCADE;
@@ -920,12 +1027,15 @@ do $$ begin
   end if;
 end $$;
 
--- A new auth user gets an INACTIVE profile. It cannot see or change anything until a Super Admin activates it and sets a role.
+-- A new auth user is a STUDENT (the column defaults). Only name, phone and interests are read from the sign-up metadata, which the visitor controls:
+-- the role is never taken from it. `name` is what Google and GitHub send. Interests are kept only where they match a real tag.
 create or replace function public.handle_new_user() returns trigger
 language plpgsql security definer set search_path = public as $$
 begin
-  insert into public.profiles (id, email, full_name)
-  values (new.id, coalesce(new.email, ''), coalesce(new.raw_user_meta_data ->> 'full_name', ''))
+  insert into public.profiles (id, email, full_name, phone, interest_ids)
+  values (new.id, coalesce(new.email, ''), left(coalesce(new.raw_user_meta_data ->> 'full_name', new.raw_user_meta_data ->> 'name', ''), 120), left(coalesce(new.raw_user_meta_data ->> 'phone', ''), 20),
+          coalesce(array(select t.id from public.tags t
+                         where jsonb_typeof(new.raw_user_meta_data -> 'interest_ids') = 'array' and (new.raw_user_meta_data -> 'interest_ids') ? t.id::text), '{}'))
   on conflict (id) do nothing;
   return new;
 end $$;
@@ -971,8 +1081,9 @@ create trigger homepage_sections_updated_at before update on public.homepage_sec
 drop trigger if exists homepage_drafts_updated_at on public.homepage_drafts;
 create trigger homepage_drafts_updated_at before update on public.homepage_drafts for each row execute function public.set_updated_at();
 
--- ---------- 3. Current admin role (SECURITY DEFINER so policies on profiles cannot recurse) ----------
--- Roles: super_admin, content_manager, admissions_manager, counsellor, event_manager. NULL = not an active admin.
+-- ---------- 3. Current role (SECURITY DEFINER so policies on profiles cannot recurse) ----------
+-- Roles: admin, student. NULL = signed out or deactivated. Anyone on the internet can become a student, so "signed in" grants nothing:
+-- every staff permission goes through the helpers below, and every one of them means "active admin".
 create or replace function public.app_role() returns text
 language sql stable security definer set search_path = public as $$
   select role::text from public.profiles where id = auth.uid() and is_active
@@ -980,14 +1091,14 @@ $$;
 revoke all on function public.app_role() from public;
 grant execute on function public.app_role() to anon, authenticated, service_role;
 
--- Role sets, defined ONCE here and mirrored by the ACCESS map in src/lib/admin/access.ts (a unit test compares the two).
--- Policies below call these helpers instead of repeating role lists.
-create or replace function public.is_staff() returns boolean language sql stable as $$ select public.app_role() is not null $$;
-create or replace function public.is_super_admin() returns boolean language sql stable as $$ select coalesce(public.app_role() = 'super_admin', false) $$;
-create or replace function public.can_edit_content() returns boolean language sql stable as $$ select coalesce(public.app_role() in ('super_admin', 'content_manager'), false) $$;
-create or replace function public.can_use_media() returns boolean language sql stable as $$ select coalesce(public.app_role() in ('super_admin', 'content_manager', 'event_manager'), false) $$;
-create or replace function public.can_manage_events() returns boolean language sql stable as $$ select coalesce(public.app_role() in ('super_admin', 'event_manager'), false) $$;
-create or replace function public.can_see_all_leads() returns boolean language sql stable as $$ select coalesce(public.app_role() in ('super_admin', 'admissions_manager'), false) $$;
+-- Defined ONCE here and mirrored by the ACCESS map in src/lib/admin/access.ts (a unit test compares the two).
+-- Policies below call these helpers instead of repeating the role. They stay separate so one area can be opened up later without touching policies.
+create or replace function public.is_staff() returns boolean language sql stable as $$ select coalesce(public.app_role() = 'admin', false) $$;
+create or replace function public.is_super_admin() returns boolean language sql stable as $$ select coalesce(public.app_role() = 'admin', false) $$;
+create or replace function public.can_edit_content() returns boolean language sql stable as $$ select coalesce(public.app_role() = 'admin', false) $$;
+create or replace function public.can_use_media() returns boolean language sql stable as $$ select coalesce(public.app_role() = 'admin', false) $$;
+create or replace function public.can_manage_events() returns boolean language sql stable as $$ select coalesce(public.app_role() = 'admin', false) $$;
+create or replace function public.can_see_all_leads() returns boolean language sql stable as $$ select coalesce(public.app_role() = 'admin', false) $$;
 revoke all on function public.is_staff(), public.is_super_admin(), public.can_edit_content(), public.can_use_media(), public.can_manage_events(), public.can_see_all_leads() from public;
 grant execute on function public.is_staff(), public.is_super_admin(), public.can_edit_content(), public.can_use_media(), public.can_manage_events(), public.can_see_all_leads() to anon, authenticated, service_role;
 
@@ -999,8 +1110,11 @@ alter default privileges in schema public revoke all on tables from anon;
 grant select on public.programs, public.program_modules, public.batches, public.faqs, public.program_categories,
   public.certification_providers, public.certifications, public.program_certifications, public.internships, public.events, public.event_speakers, public.event_resources,
   public.mentors, public.program_mentors, public.testimonials, public.student_projects,
-  public.site_settings, public.nav_items, public.pages, public.seo_overrides, public.homepage_sections to anon;
+  public.site_settings, public.nav_items, public.pages, public.seo_overrides, public.homepage_sections, public.tags to anon;
 grant select, insert, update, delete on all tables in schema public to authenticated;
+-- "authenticated" includes every student, and Row Level Security does not apply to TRUNCATE, so take back what Supabase grants by default.
+revoke truncate, references, trigger on all tables in schema public from authenticated;
+alter default privileges in schema public revoke truncate, references, trigger on tables from authenticated;
 grant all on all tables in schema public to service_role;
 -- Prisma's migration history is not app data. Supabase's default grants would let any signed-in user read and rewrite it; take them back
 -- (the owner role that runs `prisma migrate deploy` is unaffected). Guarded so it is a no-op where the table does not exist yet.
@@ -1026,7 +1140,7 @@ do $$ declare r record; begin
   end loop;
 end $$;
 
--- profiles: you can read your own row; Super Admin and Admissions Manager can list people (to assign leads); only Super Admin edits.
+-- profiles: you can read your own row; admins list and edit people. A student cannot update their row, so they cannot change their role.
 drop policy if exists profiles_read on public.profiles;
 create policy profiles_read on public.profiles for select to authenticated
   using (id = auth.uid() or public.can_see_all_leads());
@@ -1139,28 +1253,19 @@ drop policy if exists activity_read on public.activity_logs;
 create policy activity_read on public.activity_logs for select to authenticated
   using (public.is_super_admin());
 
--- leads, submissions, notes: no public access at all. The website inserts through submit_lead() with the service-role key.
--- Super Admin and Admissions Manager see every lead. A Counsellor sees only leads assigned to them, and cannot hand them to someone else.
+-- leads, submissions, notes: admins only. The website inserts through submit_lead() with the service-role key.
 drop policy if exists leads_read on public.leads;
 create policy leads_read on public.leads for select to authenticated
-  using (public.can_see_all_leads() or (public.app_role() = 'counsellor' and assigned_to = auth.uid()));
+  using (public.can_see_all_leads());
 drop policy if exists leads_update on public.leads;
 create policy leads_update on public.leads for update to authenticated
-  using (public.can_see_all_leads() or (public.app_role() = 'counsellor' and assigned_to = auth.uid()))
-  with check (public.can_see_all_leads() or (public.app_role() = 'counsellor' and assigned_to = auth.uid()));
+  using (public.can_see_all_leads())
+  with check (public.can_see_all_leads());
 
--- A Counsellor may change only the status of a lead (plus the bookkeeping column updated_at). RLS cannot restrict columns,
--- so this trigger rejects any other change made by a counsellor, even through a direct API call.
-create or replace function public.leads_counsellor_guard() returns trigger language plpgsql as $$
-begin
-  if public.app_role() = 'counsellor'
-     and (to_jsonb(new) - 'status' - 'updated_at') is distinct from (to_jsonb(old) - 'status' - 'updated_at') then
-    raise exception 'A counsellor can only change the status' using errcode = '42501';
-  end if;
-  return new;
-end $$;
+-- Retired with the counsellor role.
 drop trigger if exists leads_counsellor_guard on public.leads;
-create trigger leads_counsellor_guard before update on public.leads for each row execute function public.leads_counsellor_guard();
+drop trigger if exists applications_counsellor_guard on public.applications;
+drop function if exists public.leads_counsellor_guard();
 
 drop policy if exists submissions_read on public.lead_submissions;
 create policy submissions_read on public.lead_submissions for select to authenticated
@@ -1179,17 +1284,14 @@ create policy notes_insert on public.lead_notes for insert to authenticated
 drop function if exists public.batch_is_open(public.batches);
 
 -- ---------- 5c. Applications ----------
--- Same shape as leads: Super Admin and Admissions Manager see every application; a Counsellor sees only the ones assigned to them and may
--- change only the status (the same guard trigger as leads). Nobody inserts directly: submit_application() is the one door.
+-- Same shape as leads: admins only. Nobody inserts directly: submit_application() is the one door.
 drop policy if exists applications_read on public.applications;
 create policy applications_read on public.applications for select to authenticated
-  using (public.can_see_all_leads() or (public.app_role() = 'counsellor' and assigned_to = auth.uid()));
+  using (public.can_see_all_leads());
 drop policy if exists applications_update on public.applications;
 create policy applications_update on public.applications for update to authenticated
-  using (public.can_see_all_leads() or (public.app_role() = 'counsellor' and assigned_to = auth.uid()))
-  with check (public.can_see_all_leads() or (public.app_role() = 'counsellor' and assigned_to = auth.uid()));
-drop trigger if exists applications_counsellor_guard on public.applications;
-create trigger applications_counsellor_guard before update on public.applications for each row execute function public.leads_counsellor_guard();
+  using (public.can_see_all_leads())
+  with check (public.can_see_all_leads());
 
 -- History: visible wherever the application is visible. Notes are added by staff in their own name; status and counsellor changes are
 -- written by the trigger below (so a direct API call cannot skip them).
@@ -1333,9 +1435,11 @@ create policy event_resources_read on public.event_resources for select to anon,
 drop policy if exists event_resources_write on public.event_resources;
 create policy event_resources_write on public.event_resources for all to authenticated using (public.can_manage_events()) with check (public.can_manage_events());
 
--- Registrations hold personal details: Super Admin and Event Manager only. Nobody inserts directly: submit_event_registration() is the one door.
+-- Registrations hold personal details: admins read all, a student reads their own tickets. Nobody inserts directly: submit_event_registration()
+-- is the one door (the public form calls it with the service key, the Attend button reaches it through attend_event()).
 drop policy if exists event_registrations_read on public.event_registrations;
-create policy event_registrations_read on public.event_registrations for select to authenticated using (public.can_manage_events());
+create policy event_registrations_read on public.event_registrations for select to authenticated
+  using (public.can_manage_events() or (user_id = auth.uid() and public.app_role() is not null));
 drop policy if exists event_registrations_update on public.event_registrations;
 create policy event_registrations_update on public.event_registrations for update to authenticated using (public.can_manage_events()) with check (public.can_manage_events());
 drop policy if exists event_registrations_delete on public.event_registrations;
@@ -1382,6 +1486,11 @@ begin
   insert into public.faqs (event_id, question, answer, position, is_published)
   select p_id, t.f ->> 'question', coalesce(t.f ->> 'answer', ''), (t.ord - 1)::int, coalesce((t.f ->> 'is_published')::boolean, true)
   from jsonb_array_elements(coalesce(p -> 'faqs', '[]'::jsonb)) with ordinality as t(f, ord);
+  -- Touched only when the caller sends it.
+  if p ? 'join_url' then
+    insert into public.event_secrets (event_id, join_url) values (p_id, coalesce(p ->> 'join_url', ''))
+    on conflict (event_id) do update set join_url = excluded.join_url;
+  end if;
   return p_id;
 end $$;
 revoke all on function public.save_event(uuid, jsonb) from public, anon;
@@ -1390,6 +1499,7 @@ grant execute on function public.save_event(uuid, jsonb) to authenticated, servi
 -- submit_event_registration(): the public registration form. The event row is LOCKED (for update) while seats are counted, so two people
 -- can never take the last seat together. Raises 'closed' (not published, not in the Registration open phase, or past its deadline,
 -- inclusive, India time) or 'full' (capacity reached, cancelled registrations do not count). A repeat from the same email raises 23505.
+-- Events are free for now, so the event's is_paid flag does not block registration.
 create or replace function public.submit_event_registration(p jsonb) returns jsonb language plpgsql as $$
 declare
   e public.events%rowtype; v_taken int; v_id uuid;
@@ -1397,7 +1507,7 @@ begin
   select * into e from public.events where slug = nullif(p ->> 'event_slug', '') and status = 'published' for update;
   if not found or e.phase <> 'registration_open'
      or (e.registration_deadline is not null and e.registration_deadline < (now() at time zone 'Asia/Kolkata')::date)
-     or (coalesce(e.ends_at, e.starts_at) is not null and coalesce(e.ends_at, e.starts_at) < now()) then
+     or (coalesce(e.ends_at, e.starts_at + interval '2 hours') is not null and coalesce(e.ends_at, e.starts_at + interval '2 hours') < now()) then
     raise exception 'closed' using errcode = 'P0001';
   end if;
   if e.capacity is not null then
@@ -1725,11 +1835,17 @@ end $$;
 revoke all on function public.upsert_row(text, uuid, jsonb, boolean) from public, anon;
 grant execute on function public.upsert_row(text, uuid, jsonb, boolean) to authenticated, service_role;
 
--- A program and everything under it, atomically. p = { is_new, row: {...columns}, modules, faqs, certifications }.
+-- A program and everything under it, atomically. p = { is_new, row: {...columns}, modules, faqs, certifications, content? }.
+-- `content` = { lessons, booklet, links }, what enrolled students see. Touched only when the caller sends it.
 create or replace function public.save_program(p_id uuid, p jsonb) returns uuid language plpgsql as $$
 begin
   perform public.upsert_row('programs', p_id, p -> 'row', (p ->> 'is_new')::boolean);
   perform public.save_program_children(p_id, p);
+  if p ? 'content' then
+    insert into public.program_content (program_id, lessons, booklet, links)
+    values (p_id, coalesce(p -> 'content' -> 'lessons', '[]'::jsonb), coalesce(p -> 'content' ->> 'booklet', ''), coalesce(p -> 'content' -> 'links', '[]'::jsonb))
+    on conflict (program_id) do update set lessons = excluded.lessons, booklet = excluded.booklet, links = excluded.links;
+  end if;
   return p_id;
 end $$;
 revoke all on function public.save_program(uuid, jsonb) from public, anon;
@@ -1763,6 +1879,196 @@ begin
 end $$;
 revoke all on function public.replace_global_faqs(jsonb) from public, anon;
 grant execute on function public.replace_global_faqs(jsonb) to authenticated, service_role;
+
+-- ---------- 7b. Students: tags, profile, enrollments, tickets ----------
+-- Students never write these tables directly. Each thing they may change has its own SECURITY DEFINER function below, which acts only
+-- on auth.uid() and only while that profile is active (app_role() is null for a deactivated account).
+drop policy if exists tags_read on public.tags;
+create policy tags_read on public.tags for select to anon, authenticated using (true);
+drop policy if exists tags_write on public.tags;
+create policy tags_write on public.tags for all to authenticated using (public.can_edit_content()) with check (public.can_edit_content());
+
+drop policy if exists enrollments_read on public.enrollments;
+create policy enrollments_read on public.enrollments for select to authenticated
+  using (public.is_staff() or (user_id = auth.uid() and public.app_role() is not null));
+-- An enrolled student keeps seeing the program after it is archived. Separate from programs_read, which also serves anon (no grant on enrollments).
+drop policy if exists programs_read_enrolled on public.programs;
+create policy programs_read_enrolled on public.programs for select to authenticated
+  using (exists (select 1 from public.enrollments e where e.program_id = programs.id and e.user_id = auth.uid() and public.app_role() is not null));
+drop policy if exists enrollments_write on public.enrollments;
+create policy enrollments_write on public.enrollments for all to authenticated using (public.is_staff()) with check (public.is_staff());
+
+-- Lessons, booklet and links: admins, and students enrolled in that program.
+drop policy if exists program_content_read on public.program_content;
+create policy program_content_read on public.program_content for select to authenticated
+  using (public.is_staff() or exists (select 1 from public.enrollments e where e.program_id = program_content.program_id and e.user_id = auth.uid() and public.app_role() is not null));
+drop policy if exists program_content_write on public.program_content;
+create policy program_content_write on public.program_content for all to authenticated using (public.can_edit_content()) with check (public.can_edit_content());
+
+-- The join link of an event: admins, and people holding a ticket that is not cancelled.
+drop policy if exists event_secrets_read on public.event_secrets;
+create policy event_secrets_read on public.event_secrets for select to authenticated
+  using (public.is_staff() or exists (select 1 from public.event_registrations r where r.event_id = event_secrets.event_id and r.user_id = auth.uid() and r.status <> 'cancelled' and public.app_role() is not null));
+drop policy if exists event_secrets_write on public.event_secrets;
+create policy event_secrets_write on public.event_secrets for all to authenticated using (public.can_manage_events()) with check (public.can_manage_events());
+
+do $$ begin
+  -- Recreated each time: the list of sources has grown ('test' = checked out while payments are in test mode).
+  alter table public.enrollments drop constraint if exists enrollments_one_target;
+  alter table public.enrollments add constraint enrollments_one_target check (num_nonnulls(program_id, certification_id) = 1 and amount >= 0 and source in ('free', 'admin', 'razorpay', 'test'));
+  if not exists (select 1 from pg_constraint where conname = 'event_secrets_url_http') then
+    alter table public.event_secrets add constraint event_secrets_url_http check (join_url = '' or join_url ~* '^https?://');
+  end if;
+  if not exists (select 1 from pg_constraint where conname = 'mentors_socials_http') then
+    alter table public.mentors add constraint mentors_socials_http check ((github_url = '' or github_url ~* '^https?://') and (website_url = '' or website_url ~* '^https?://'));
+  end if;
+  if not exists (select 1 from pg_constraint where conname = 'events_price_positive') then
+    alter table public.events add constraint events_price_positive check (price is null or price > 0);
+  end if;
+  if not exists (select 1 from pg_constraint where conname = 'certifications_price_positive') then
+    alter table public.certifications add constraint certifications_price_positive check (price is null or price > 0);
+  end if;
+end $$;
+
+-- A student edits their own name, phone, place and interests, and nothing else. Only the keys present in p change.
+create or replace function public.update_my_profile(p jsonb) returns void language plpgsql security definer set search_path = public as $$
+begin
+  if public.app_role() is null then raise exception 'not allowed' using errcode = '42501'; end if;
+  update public.profiles set
+    full_name = case when p ? 'full_name' then left(coalesce(p ->> 'full_name', ''), 120) else full_name end,
+    phone     = case when p ? 'phone'     then left(coalesce(p ->> 'phone', ''), 20)      else phone end,
+    city      = case when p ? 'city'      then left(coalesce(p ->> 'city', ''), 80)       else city end,
+    state     = case when p ? 'state'     then left(coalesce(p ->> 'state', ''), 80)      else state end,
+    country   = case when p ? 'country'   then left(coalesce(p ->> 'country', ''), 80)    else country end,
+    interest_ids = case when jsonb_typeof(p -> 'interest_ids') = 'array'
+      then array(select t.id from public.tags t where (p -> 'interest_ids') ? t.id::text) else interest_ids end
+  where id = auth.uid();
+end $$;
+revoke all on function public.update_my_profile(jsonb) from public, anon;
+grant execute on function public.update_my_profile(jsonb) to authenticated, service_role;
+
+-- Self-enrollment exists only for what the admin published as free. Paid access is granted by an admin (and later by Razorpay).
+-- A free program also closes with its registration deadline and, when it has published batches, once none of them is open
+-- (the same rule as batchIsOpen() in the app).
+-- ponytail: seats_available is read, never counted down, for free programs; lock and count seats here when a free batch needs a hard cap.
+create or replace function public.enroll_free(p_program uuid) returns void language plpgsql security definer set search_path = public as $$
+declare today date := (now() at time zone 'Asia/Kolkata')::date;
+begin
+  if public.app_role() is null then raise exception 'not allowed' using errcode = '42501'; end if;
+  if exists (select 1 from public.enrollments where user_id = auth.uid() and program_id = p_program) then return; end if;
+  if not exists (
+    select 1 from public.programs p where p.id = p_program and p.status = 'published' and not p.is_paid
+      and (p.registration_deadline is null or p.registration_deadline >= today)
+      and (not exists (select 1 from public.batches b where b.program_id = p.id and b.is_published)
+        or exists (select 1 from public.batches b where b.program_id = p.id and b.is_published and b.registration_open
+          and b.status in ('upcoming', 'registration_open', 'filling_fast') and b.seats_available is distinct from 0
+          and (b.registration_deadline is null or b.registration_deadline >= today)))
+  ) then
+    raise exception 'closed' using errcode = 'P0001';
+  end if;
+  insert into public.enrollments (user_id, program_id, source) values (auth.uid(), p_program, 'free') on conflict do nothing;
+end $$;
+revoke all on function public.enroll_free(uuid) from public, anon;
+grant execute on function public.enroll_free(uuid) to authenticated, service_role;
+
+create or replace function public.enroll_free_certification(p_certification uuid) returns void language plpgsql security definer set search_path = public as $$
+begin
+  if public.app_role() is null then raise exception 'not allowed' using errcode = '42501'; end if;
+  if not exists (select 1 from public.certifications where id = p_certification and status = 'published' and not is_paid) then
+    raise exception 'closed' using errcode = 'P0001';
+  end if;
+  insert into public.enrollments (user_id, certification_id, source) values (auth.uid(), p_certification, 'free') on conflict do nothing;
+end $$;
+revoke all on function public.enroll_free_certification(uuid) from public, anon;
+grant execute on function public.enroll_free_certification(uuid) to authenticated, service_role;
+
+-- Tick or untick one lesson. Only on the caller's own enrollment, and only for a lesson that exists in that program.
+create or replace function public.mark_lesson(p_program uuid, p_lesson text, p_done boolean) returns void language plpgsql security definer set search_path = public as $$
+begin
+  if public.app_role() is null then raise exception 'not allowed' using errcode = '42501'; end if;
+  update public.enrollments e set done_lesson_ids =
+    case when p_done then array_append(array_remove(e.done_lesson_ids, p_lesson), p_lesson) else array_remove(e.done_lesson_ids, p_lesson) end
+  where e.user_id = auth.uid() and e.program_id = p_program
+    and exists (select 1 from public.program_content c, jsonb_array_elements(c.lessons) l where c.program_id = p_program and l ->> 'id' = p_lesson);
+  if not found then raise exception 'not enrolled' using errcode = '42501'; end if;
+end $$;
+revoke all on function public.mark_lesson(uuid, text, boolean) from public, anon;
+grant execute on function public.mark_lesson(uuid, text, boolean) to authenticated, service_role;
+
+-- The Attend button. Events are free for now, so anyone signed in can take a seat regardless of the event's is_paid flag; the phase, deadline
+-- and seat checks are the ones in submit_event_registration(), under the same lock. Someone who registered earlier with the same email gets
+-- that ticket back (and it becomes visible in their account). This trusts the account's email address, so "Confirm email" must stay on in
+-- Supabase Auth.
+create or replace function public.attend_event(p_event uuid) returns jsonb language plpgsql security definer set search_path = public as $$
+declare
+  me public.profiles%rowtype; e public.events%rowtype; v_id uuid; v_new boolean := false;
+begin
+  select * into me from public.profiles where id = auth.uid() and is_active;
+  if not found or me.email = '' then raise exception 'not allowed' using errcode = '42501'; end if;
+  select * into e from public.events where id = p_event and status = 'published';
+  if not found then raise exception 'closed' using errcode = 'P0001'; end if;
+  select id into v_id from public.event_registrations where event_id = e.id and lower(email) = lower(me.email) and status <> 'cancelled';
+  if v_id is null then
+    -- A seat an admin cancelled stays cancelled: pressing Attend again must not hand it back.
+    if exists (select 1 from public.event_registrations where event_id = e.id and status = 'cancelled' and (user_id = me.id or lower(email) = lower(me.email))) then raise exception 'closed' using errcode = 'P0001'; end if;
+    v_id := (public.submit_event_registration(jsonb_build_object('event_slug', e.slug, 'name', coalesce(nullif(me.full_name, ''), me.email), 'email', me.email, 'phone', me.phone, 'source', 'account')) ->> 'registration_id')::uuid;
+    v_new := true;
+  end if;
+  update public.event_registrations set user_id = me.id where id = v_id and user_id is null;
+  return (select jsonb_build_object('ticket_code', r.ticket_code, 'is_new', v_new, 'email', r.email, 'name', r.name, 'event_title', e.title, 'starts_at', e.starts_at, 'venue', e.venue)
+          from public.event_registrations r where r.id = v_id);
+end $$;
+revoke all on function public.attend_event(uuid) from public, anon;
+grant execute on function public.attend_event(uuid) to authenticated, service_role;
+
+-- An admin hands a ticket to a student, which is how a paid event is booked until Razorpay is connected. An admin may go over the seat limit.
+-- A registration already made with that email is linked to the account instead of making a second one.
+create or replace function public.grant_event_ticket(p_event uuid, p_user uuid) returns jsonb language plpgsql security definer set search_path = public as $$
+declare
+  p public.profiles%rowtype; e public.events%rowtype; r public.event_registrations%rowtype; v_new boolean := true;
+begin
+  if not public.can_manage_events() then raise exception 'not allowed' using errcode = '42501'; end if;
+  select * into p from public.profiles where id = p_user and is_active and email <> '';
+  if not found then raise exception 'no account' using errcode = 'P0001'; end if;
+  select * into e from public.events where id = p_event for update;
+  if not found then raise exception 'no event' using errcode = 'P0001'; end if;
+  select * into r from public.event_registrations where event_id = e.id and lower(email) = lower(p.email) and status <> 'cancelled';
+  if found then
+    v_new := r.user_id is distinct from p.id;
+    update public.event_registrations set user_id = p.id where id = r.id returning * into r;
+  else
+    insert into public.event_registrations (event_id, user_id, event_title, name, email, phone, source)
+    values (e.id, p.id, e.title, coalesce(nullif(p.full_name, ''), p.email), p.email, p.phone, 'admin') returning * into r;
+  end if;
+  return jsonb_build_object('ticket_code', r.ticket_code, 'is_new', v_new, 'email', r.email, 'name', r.name, 'event_title', e.title, 'starts_at', e.starts_at, 'venue', e.venue);
+end $$;
+revoke all on function public.grant_event_ticket(uuid, uuid) from public, anon;
+grant execute on function public.grant_event_ticket(uuid, uuid) to authenticated, service_role;
+
+-- ---------- 7c. Preview lessons (cart and coupons were removed) ----------
+drop function if exists public.cart_checkout_test(uuid, jsonb, text);
+drop function if exists public.cart_checkout_free(jsonb, text);
+drop function if exists public.cart_grant(jsonb, text, boolean);
+drop function if exists public.cart_quote(jsonb, text);
+
+-- The lessons an admin marked "free preview", for the public program page. Every other lesson stays behind the enrollment policy.
+create or replace function public.preview_lessons(p_program uuid) returns jsonb language sql stable security definer set search_path = public as $$
+  select coalesce(jsonb_agg(jsonb_build_object('id', l ->> 'id', 'title', l ->> 'title', 'video_url', l ->> 'video_url') order by n), '[]'::jsonb)
+  from public.program_content c
+  join public.programs p on p.id = c.program_id and p.status = 'published',
+  jsonb_array_elements(c.lessons) with ordinality as t(l, n)
+  where c.program_id = p_program and l -> 'preview' = 'true'::jsonb and coalesce(l ->> 'video_url', '') <> ''
+$$;
+revoke all on function public.preview_lessons(uuid) from public;
+grant execute on function public.preview_lessons(uuid) to anon, authenticated, service_role;
+
+-- Archiving or unpublishing something must not take it away from the people who already have it.
+drop policy if exists certifications_read_enrolled on public.certifications;
+create policy certifications_read_enrolled on public.certifications for select to authenticated
+  using (exists (select 1 from public.enrollments en where en.certification_id = certifications.id and en.user_id = auth.uid() and public.app_role() is not null));
+drop policy if exists events_read_ticket on public.events;
+create policy events_read_ticket on public.events for select to authenticated
+  using (exists (select 1 from public.event_registrations r where r.event_id = events.id and r.user_id = auth.uid() and r.status <> 'cancelled' and public.app_role() is not null));
 
 -- ---------- 8. Storage ----------
 -- `media`: the shared public image library (images only, 2 MB). Staff who manage content or events may write.

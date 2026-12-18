@@ -5,12 +5,14 @@ import { DELIVERY_MODES, EVENT_PHASES, EVENT_PHASE_LABEL, EVENT_TYPES, EVENT_TYP
 import { toLocalInput } from "@/lib/format";
 import { ImagePicker } from "./ImagePicker";
 import { RowsEditor } from "./RowsEditor";
+import { CostFields, TagsField } from "./StudentFields";
+import type { Tag } from "@/lib/data/types";
 import { FormGroup as Group, adminButton, adminField, adminLabel } from "./ui";
 
 const modeOptions = [{ value: "", label: "Not set" }, ...DELIVERY_MODES.map((m) => ({ value: m, label: MODE_LABEL[m] }))];
 
 /** Create or edit an event. Times are India time. */
-export function EventForm({ event: ev, media }: { event?: SiteEvent; media: { path: string; alt: string }[] }) {
+export function EventForm({ event: ev, media, tags, joinUrl = "" }: { event?: SiteEvent; media: { path: string; alt: string }[]; tags: Tag[]; joinUrl?: string }) {
   const { state, pending, onSubmit, ref } = useAdminForm(saveEvent);
   const e = state?.errors ?? {};
   const f = (k: string) => ({ "aria-invalid": e[k] ? true : undefined, "aria-describedby": e[k] ? `${k}-err` : undefined } as const);
@@ -30,13 +32,25 @@ export function EventForm({ event: ev, media }: { event?: SiteEvent; media: { pa
           <div><label htmlFor="slug" className={adminLabel}>Web address</label><input id="slug" name="slug" defaultValue={ev?.slug} maxLength={120} className={adminField} {...f("slug")} /><p className="mt-1 text-sm text-muted">Appears as /events/your-address. Leave blank to make it from the title.</p>{err("slug")}</div>
           <div><label htmlFor="type" className={adminLabel}>Type</label><select id="type" name="type" defaultValue={ev?.type ?? "workshop"} className={adminField}>{EVENT_TYPES.map((t) => <option key={t} value={t}>{EVENT_TYPE_LABEL[t]}</option>)}</select></div>
           <div><label htmlFor="mode" className={adminLabel}>Mode</label><select id="mode" name="mode" defaultValue={ev?.mode ?? ""} className={adminField} {...f("mode")}>{modeOptions.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</select>{err("mode")}</div>
-          <div><label htmlFor="venue" className={adminLabel}>Venue or meeting details</label><input id="venue" name="venue" defaultValue={ev?.venue} maxLength={600} className={adminField} /><p className="mt-1 text-sm text-muted">Shown on the page and in the confirmation email. For an online event, how to join.</p></div>
+          <div><label htmlFor="venue" className={adminLabel}>Venue or meeting details</label><input id="venue" name="venue" defaultValue={ev?.venue} maxLength={600} className={adminField} /><p className="mt-1 text-sm text-muted">Shown on the page and in the ticket email. Put a private join link in Join link instead.</p></div>
           <div><label htmlFor="startsAt" className={adminLabel}>Starts (India time)</label><input id="startsAt" name="startsAt" type="datetime-local" defaultValue={toLocalInput(ev?.startsAt ?? null)} className={adminField} {...f("startsAt")} />{err("startsAt")}</div>
           <div><label htmlFor="endsAt" className={adminLabel}>Ends (India time)</label><input id="endsAt" name="endsAt" type="datetime-local" defaultValue={toLocalInput(ev?.endsAt ?? null)} className={adminField} {...f("endsAt")} />{err("endsAt")}</div>
           {area("summary", "Short description", ev?.summary, 2, "One or two sentences, shown on cards.")}
           {area("description", "Description", ev?.description, 6, "Plain text. Blank line between paragraphs.")}
           {area("agenda", "Agenda", ev?.agenda.join("\n"), 4, "One item per line.")}
         </div>
+      </Group>
+
+      <Group title="Price" hint="Events are free unless you tick this.">
+        <CostFields paid={ev?.isPaid} price={ev?.price} error={e.price} />
+      </Group>
+
+      <Group title="Join link" hint="Zoom, Meet or YouTube Live. Only people holding a ticket for this event can see it.">
+        <div><label htmlFor="joinUrl" className={adminLabel}>Join link</label><input id="joinUrl" name="joinUrl" defaultValue={joinUrl} maxLength={500} placeholder="https://" className={adminField} {...f("joinUrl")} />{err("joinUrl")}</div>
+      </Group>
+
+      <Group title="Tags" hint="Students who picked one of these interests see this event first.">
+        <TagsField tags={tags} selected={ev?.tagIds ?? []} />
       </Group>
 
       <Group title="Speakers">
@@ -57,7 +71,7 @@ export function EventForm({ event: ev, media }: { event?: SiteEvent; media: { pa
           fields={[{ key: "question", label: "Question", kind: "text" }, { key: "answer", label: "Answer", kind: "textarea" }, { key: "isPublished", label: "Show on the website", kind: "checkbox" }]} />
       </Group>
 
-      <Group title="Banner" hint="Pick from the media library.">
+      <Group title="Banner">
         <ImagePicker name="banner" legend="Event banner" value={ev?.bannerPath ?? ""} media={media} error={e.banner} />
       </Group>
 
@@ -71,14 +85,14 @@ export function EventForm({ event: ev, media }: { event?: SiteEvent; media: { pa
       <Group title="Publishing and registration" hint="Publishing decides whether the page is on the website. People can register only while the state is Registration open, before the deadline, and while seats remain.">
         <div className="grid gap-5 sm:grid-cols-2">
           <div><label htmlFor="status" className={adminLabel}>Status</label><select id="status" name="status" defaultValue={ev?.status ?? "draft"} className={adminField}>{PROGRAM_STATUSES.map((s) => <option key={s} value={s}>{s[0].toUpperCase() + s.slice(1)}</option>)}</select></div>
-          <div><label htmlFor="phase" className={adminLabel}>State</label><select id="phase" name="phase" defaultValue={ev?.phase ?? "upcoming"} className={adminField}>{EVENT_PHASES.map((p) => <option key={p} value={p}>{EVENT_PHASE_LABEL[p]}</option>)}</select></div>
+          <div><label htmlFor="phase" className={adminLabel}>State</label><select id="phase" name="phase" defaultValue={ev?.phase ?? "registration_open"} className={adminField}>{EVENT_PHASES.map((p) => <option key={p} value={p}>{EVENT_PHASE_LABEL[p]}</option>)}</select></div>
           <div><label htmlFor="registrationDeadline" className={adminLabel}>Registration deadline</label><input id="registrationDeadline" name="registrationDeadline" type="date" defaultValue={ev?.registrationDeadline ?? ""} className={adminField} {...f("registrationDeadline")} />{err("registrationDeadline")}</div>
           <div><label htmlFor="capacity" className={adminLabel}>Capacity</label><input id="capacity" name="capacity" inputMode="numeric" defaultValue={ev?.capacity ?? ""} maxLength={7} className={adminField} {...f("capacity")} /><p className="mt-1 text-sm text-muted">Leave empty for no limit. A full event stops taking registrations.</p>{err("capacity")}</div>
         </div>
         <label className="flex min-h-11 items-center gap-3 font-semibold"><input type="checkbox" name="isFeatured" defaultChecked={ev?.isFeatured} className="size-5 accent-[var(--brand)]" />Featured event</label>
       </Group>
 
-      <div className="sticky bottom-0 -mx-5 border-t border-line bg-paper/95 px-5 py-4 sm:-mx-8 sm:px-8">
+      <div className="sticky bottom-0 -mx-5 border-t border-line bg-paper px-5 py-4 sm:-mx-8 sm:px-8">
         <button type="submit" disabled={pending} className={adminButton}>{pending ? "Saving…" : ev ? "Save changes" : "Create event"}</button>
       </div>
     </form>

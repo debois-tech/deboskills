@@ -39,20 +39,20 @@ export function BatchForm({ batch, programs, programId }: { batch?: Batch & { is
         </div>
       </Group>
 
-      <Group title="Registration" hint="Opening or closing registration does not change the status, and the status does not change registration.">
+      <Group title="Registration" hint="Once a program has batches on the website, students can only get it while at least one batch is open.">
         <div className="grid gap-5 sm:grid-cols-2">
           <div><label htmlFor="status" className={adminLabel}>Status</label>
             <select id="status" name="status" defaultValue={b?.status ?? "upcoming"} className={adminField}>{BATCH_STATUSES.map((s) => <option key={s} value={s}>{BATCH_LABEL[s]}</option>)}</select></div>
           <div><label htmlFor="seatsAvailable" className={adminLabel}>Available seats</label><input id="seatsAvailable" name="seatsAvailable" inputMode="numeric" defaultValue={b?.seatsAvailable ?? ""} maxLength={5} className={adminField} {...f("seatsAvailable")} />{err("seatsAvailable")}</div>
           <div><label htmlFor="registrationDeadline" className={adminLabel}>Registration deadline</label><input id="registrationDeadline" name="registrationDeadline" type="date" defaultValue={b?.registrationDeadline ?? ""} className={adminField} {...f("registrationDeadline")} />{err("registrationDeadline")}</div>
           <div className="space-y-1 self-end">
-            <label className="flex min-h-11 items-center gap-3 font-semibold"><input type="checkbox" name="registrationOpen" defaultChecked={b?.registrationOpen} className="size-5 accent-[var(--brand)]" />Registration is open</label>
+            <label className="flex min-h-11 items-center gap-3 font-semibold"><input type="checkbox" name="registrationOpen" defaultChecked={b ? b.registrationOpen : true} className="size-5 accent-[var(--brand)]" />Registration is open</label>
             <label className="flex min-h-11 items-center gap-3 font-semibold"><input type="checkbox" name="isPublished" defaultChecked={b ? b.isPublished : true} className="size-5 accent-[var(--brand)]" />Show on the website</label>
           </div>
         </div>
       </Group>
 
-      <div className="sticky bottom-0 -mx-5 border-t border-line bg-paper/95 px-5 py-4 sm:-mx-8 sm:px-8">
+      <div className="sticky bottom-0 -mx-5 border-t border-line bg-paper px-5 py-4 sm:-mx-8 sm:px-8">
         <button type="submit" disabled={pending} className={adminButton}>{pending ? "Saving…" : b ? "Save changes" : "Create batch"}</button>
       </div>
     </form>

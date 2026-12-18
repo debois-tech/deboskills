@@ -11,7 +11,7 @@ import { deleteRegistration, setRegistrationStatus } from "./actions";
 export const metadata = { title: "Event registrations" };
 const PAGE = 30;
 const LABEL: Record<string, string> = { registered: "Registered", attended: "Attended", cancelled: "Cancelled" };
-type Row = { id: string; name: string; phone: string; email: string; organization: string; status: string; created_at: string; event_title: string; events: { title: string } | null };
+type Row = { id: string; ticket_code: string; name: string; phone: string; email: string; organization: string; status: string; created_at: string; event_title: string; events: { title: string } | null };
 
 export default async function EventRegistrationsPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   await requireRole(ACCESS.eventRegistrations);
@@ -22,7 +22,7 @@ export default async function EventRegistrationsPage({ searchParams }: { searchP
   const page = pageParam(sp.page);
   const supabase = await serverClient();
 
-  let query = supabase.from("event_registrations").select("id, name, phone, email, organization, status, created_at, event_title, events(title)", { count: "exact" })
+  let query = supabase.from("event_registrations").select("id, ticket_code, name, phone, email, organization, status, created_at, event_title, events(title)", { count: "exact" })
     .order("created_at", { ascending: false }).range((page - 1) * PAGE, page * PAGE - 1);
   if (q) query = query.or(searchClause(q));
   if (status) query = query.eq("status", status);
@@ -54,7 +54,7 @@ export default async function EventRegistrationsPage({ searchParams }: { searchP
             <tbody className="divide-y divide-line">
               {rows.map((r) => (
                 <tr key={r.id}>
-                  <td className={td}><p className="font-semibold">{r.name}</p>{r.organization && <p className="text-sm text-muted">{r.organization}</p>}</td>
+                  <td className={td}><p className="font-semibold">{r.name}</p>{r.organization && <p className="text-sm text-muted">{r.organization}</p>}{r.ticket_code && <p className="mt-1 font-mono text-xs text-muted">{r.ticket_code}</p>}</td>
                   <td className={td}><p>{r.phone}</p><p className="text-sm text-muted">{r.email}</p></td>
                   <td className={td}>{r.events?.title || r.event_title}</td>
                   <td className={td}><Pill tone={r.status === "attended" ? "good" : "plain"}>{LABEL[r.status] ?? r.status}</Pill></td>
@@ -64,7 +64,10 @@ export default async function EventRegistrationsPage({ searchParams }: { searchP
                       {r.status !== "attended" && <form action={setRegistrationStatus}><input type="hidden" name="id" value={r.id} /><input type="hidden" name="event" value={eventId} /><input type="hidden" name="status" value="attended" /><button type="submit" className={adminButtonQuiet}>Mark attended<span className="sr-only"> {r.name}</span></button></form>}
                       {r.status !== "cancelled" && <form action={setRegistrationStatus}><input type="hidden" name="id" value={r.id} /><input type="hidden" name="event" value={eventId} /><input type="hidden" name="status" value="cancelled" /><button type="submit" className={adminButtonQuiet}>Cancel<span className="sr-only"> {r.name}</span></button></form>}
                       {r.status === "cancelled" && <form action={setRegistrationStatus}><input type="hidden" name="id" value={r.id} /><input type="hidden" name="event" value={eventId} /><input type="hidden" name="status" value="registered" /><button type="submit" className={adminButtonQuiet}>Restore<span className="sr-only"> {r.name}</span></button></form>}
-                      <form action={deleteRegistration}><input type="hidden" name="id" value={r.id} /><input type="hidden" name="event" value={eventId} /><button type="submit" className={adminButtonQuiet}>Delete<span className="sr-only"> {r.name}</span></button></form>
+                      <details>
+                        <summary className="inline-flex min-h-11 cursor-pointer items-center text-sm font-semibold underline underline-offset-4">Delete<span className="sr-only"> {r.name}</span></summary>
+                        <form action={deleteRegistration}><input type="hidden" name="id" value={r.id} /><input type="hidden" name="event" value={eventId} /><button type="submit" className="min-h-11 text-sm font-semibold text-error underline underline-offset-4">Yes, delete<span className="sr-only"> {r.name}</span></button></form>
+                      </details>
                     </div>
                   </td>
                 </tr>

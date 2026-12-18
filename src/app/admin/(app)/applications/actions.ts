@@ -11,7 +11,7 @@ const back = (id: string, kind: "saved" | "error", msg = "1"): never => redirect
 
 const cfg: Pick<Entity, "table" | "noun" | "base" | "access"> = { table: "applications", noun: "application", base: "/admin/applications", access: ACCESS.applications };
 
-/** Change an application's status and (for Super Admin and Admissions Manager) its counsellor. A Counsellor changes status only. */
+/** Change an application's status and its counsellor (the admin who owns it). */
 export async function updateApplication(fd: FormData) {
   return updateStatusAndOwner(cfg, fd, { statuses: APPLICATION_STATUS_VALUES, ownerWord: "counsellor", mayAssign: (a) => can(a, "applicationsAssign") });
 }

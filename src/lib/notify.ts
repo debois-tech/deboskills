@@ -140,3 +140,26 @@ export function notifyNewEventRegistration(
     },
   });
 }
+
+const eventWhen = (iso: string | null) => (iso ? new Date(iso).toLocaleString("en-IN", { dateStyle: "long", timeStyle: "short", timeZone: "Asia/Kolkata" }) + " (India time)" : "");
+
+/** The digital ticket, sent once when someone presses Attend. Best effort: the seat is already saved. */
+export function sendTicketEmail(t: { email: string; name: string; event_title: string; starts_at: string | null; venue: string; ticket_code: string }) {
+  return sendMail({
+    to: [t.email], subject: `Your ticket: ${t.event_title}`,
+    text: compose([
+      `Hello ${oneLine(t.name)},`, "", `Your seat for ${t.event_title} is saved.`, "",
+      `Ticket: ${t.ticket_code}`, t.starts_at ? `When: ${eventWhen(t.starts_at)}` : false, opt("Where", t.venue),
+      "", `Open your ticket: ${SITE.url}/account/tickets/${t.ticket_code}`, "We will email you again before it starts.", "", SITE.name,
+    ]),
+  });
+}
+
+/** A reminder to someone holding a ticket. */
+export function sendReminderEmail(kind: "tomorrow" | "today" | "live", t: { email: string; event_title: string; starts_at: string | null; ticket_code: string }) {
+  const lead = { tomorrow: `${t.event_title} is tomorrow.`, today: `${t.event_title} is today.`, live: `${t.event_title} is live now.` }[kind];
+  return sendMail({
+    to: [t.email], subject: lead.replace(/\.$/, ""),
+    text: compose([lead, "", t.starts_at ? `When: ${eventWhen(t.starts_at)}` : false, `Open your ticket and the join link: ${SITE.url}/account/tickets/${t.ticket_code}`, "", SITE.name]),
+  });
+}

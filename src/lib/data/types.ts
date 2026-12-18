@@ -44,6 +44,8 @@ export const batchIsOpen = (b: Pick<Batch, "registrationOpen" | "status" | "seat
 /** The next batch a learner could join, soonest first (batches arrive sorted by start date). */
 export const nextBatch = (batches: Batch[], now = new Date()) => batches.find((b) => batchJoinable(b, now));
 
+export type Tag = { id: string; slug: string; name: string };
+
 export type Module = { title: string; topics: string[]; tools: string[]; deliverable: string };
 export type Batch = {
   id: string; code: string; startDate: string | null; endDate: string | null; schedule: string; timezone: string; mode: DeliveryMode | null;
@@ -82,6 +84,15 @@ export type Program = {
   feeInclusions: string;
   registrationDeadline: string | null;
   isFeatured: boolean;
+  tagIds: string[];
+  /** false = anyone signed in can enroll for free */
+  isPaid: boolean;
+  /** true = no price; the page shows only "Talk to us" */
+  talkToUs: boolean;
+  /** where an offline program runs */
+  venue: string;
+  /** titles of the lessons an enrolled student gets */
+  lessonTitles: string[];
   imagePath: string;
   bannerPath: string;
   socialImagePath: string;
@@ -110,6 +121,7 @@ export type Certification = {
   officialUrl: string; examCode: string; examDuration: string; examFormat: string; officialExamFee: string; examDomains: string[]; validity: string; docsUrl: string;
   prepAvailable: boolean; examGuidance: boolean; examFeeIncluded: boolean; practiceTests: boolean; trainingDetails: string; studyResources: string;
   isFeatured: boolean; status: ProgramStatus; seoTitle: string; seoDescription: string;
+  tagIds: string[]; isPaid: boolean; price: number | null; talkToUs: boolean;
   faqs: Faq[];
   /** published programs that prepare for it */
   programs: { slug: string; title: string; relationship: CertRelationship }[];
@@ -131,6 +143,7 @@ export type SiteEvent = {
   id: string; slug: string; title: string; summary: string; description: string; type: EventType; mode: DeliveryMode | null; venue: string;
   startsAt: string | null; endsAt: string | null; agenda: string[]; registrationDeadline: string | null; capacity: number | null; bannerPath: string;
   isFeatured: boolean; phase: EventPhase; status: ProgramStatus; seoTitle: string; seoDescription: string;
+  tagIds: string[]; isPaid: boolean; price: number | null;
   speakers: EventSpeaker[]; resources: EventResource[]; faqs: Faq[];
   /** registrations that hold a seat (not cancelled); only the admin pages know it */
   taken?: number;
@@ -140,17 +153,17 @@ export type SiteEvent = {
 export const eventAcceptsRegistration = (e: Pick<SiteEvent, "phase" | "registrationDeadline" | "startsAt" | "endsAt">, now = new Date()) =>
   e.phase === "registration_open" && !(e.registrationDeadline && e.registrationDeadline < todayIst(now)) && !eventHasEnded(e, now);
 
-/** The event has happened: its end (or its start, when no end is set) is in the past. An event with no dates never ends by itself. */
+/** The event has happened: its end is in the past, or two hours past its start when no end is set. An event with no dates never ends by itself. */
 export function eventHasEnded(e: Pick<SiteEvent, "startsAt" | "endsAt">, now = new Date()): boolean {
-  const t = e.endsAt ?? e.startsAt;
-  return Boolean(t) && new Date(t as string) < now;
+  if (e.endsAt) return new Date(e.endsAt) < now;
+  return Boolean(e.startsAt) && +new Date(e.startsAt as string) + 2 * 3600_000 < +now;
 }
 
 // ---------- mentors, student stories, student projects ----------
 /** A program a mentor, story or project is linked to (only published programs are ever visible to the public). */
 export type ProgramRef = { slug: string; title: string };
 export type Mentor = {
-  id: string; name: string; designation: string; bio: string; expertise: string[]; experience: string; linkedinUrl: string; photoPath: string;
+  id: string; name: string; designation: string; bio: string; expertise: string[]; experience: string; linkedinUrl: string; githubUrl: string; websiteUrl: string; photoPath: string;
   isFeatured: boolean; status: ProgramStatus; programs: ProgramRef[];
   /** ids of every linked program (the admin form ticks these) */
   programIds: string[];

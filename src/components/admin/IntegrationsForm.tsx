@@ -31,7 +31,7 @@ export function IntegrationsForm({ stored }: { stored: SiteSettings }) {
         <strong>Keys and secrets are not stored here.</strong> The email service key and the database keys stay in the server&apos;s environment variables. This page holds public identifiers only, because the website reads them without signing in.
       </p>
 
-      <div className="sticky bottom-0 -mx-5 border-t border-line bg-paper/95 px-5 py-4 sm:-mx-8 sm:px-8">
+      <div className="sticky bottom-0 -mx-5 border-t border-line bg-paper px-5 py-4 sm:-mx-8 sm:px-8">
         <button type="submit" disabled={pending} className={adminButton}>{pending ? "Saving…" : "Save integrations"}</button>
       </div>
     </form>

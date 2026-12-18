@@ -18,7 +18,7 @@ export async function saveFormSettings(_prev: FormSettingsState, fd: FormData): 
     { form_key: v.formKey, is_enabled: v.isEnabled, confirmation_message: v.confirmationMessage, notify_emails: v.notifyEmails },
     { onConflict: "form_key" },
   );
-  if (error) return { error: error.code === "42501" ? "Only a Super Admin can change form settings." : `The settings could not be saved: ${error.message}` };
+  if (error) return { error: error.code === "42501" ? "Only an admin can change form settings." : `The settings could not be saved: ${error.message}` };
   await logActivity(admin, "forms.update", "form", v.formKey, `${v.isEnabled ? "on" : "off"}, ${v.notifyEmails.length} recipient${v.notifyEmails.length === 1 ? "" : "s"}`);
   redirect(`/admin/forms?saved=${v.formKey}#form-${v.formKey}`);
 }

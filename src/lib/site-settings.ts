@@ -93,8 +93,8 @@ export function resolveHeaderNav(rows: NavRow[]): { items: NavLink[]; cta: NavLi
 /** The typed footer columns used while the footer has no rows. The Programs column is built from the published programs by SiteFooter. */
 export const FALLBACK_FOOTER: FooterColumn[] = [
   { heading: "DeboSkills", links: [
-    ["Certifications", "/certifications"], ["Internships", "/internships"], ["Workshops and events", "/events"], ["Student stories", "/stories"], ["Student projects", "/projects"],
-    ["Mentors", "/mentors"], ["Apply", "/apply"], ["About", "/about"], ["FAQs", "/faqs"], ["Contact", "/contact"],
+    ["Events", "/events"], ["Certifications", "/certifications"], ["Mentors", "/mentors"],
+    ["Apply", "/signup"], ["About", "/about"], ["FAQs", "/faqs"], ["Contact", "/contact"],
   ].map(([l, h]) => link(l, h)) },
   { heading: "Legal", links: [link("Privacy", "/privacy-policy"), link("Terms", "/terms")] },
 ];
