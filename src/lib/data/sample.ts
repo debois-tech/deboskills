@@ -36,7 +36,7 @@ export const SAMPLE_PROGRAMS: Program[] = [
     faqs: [{ question: "Sample question about this program?", answer: "Sample answer text.", programId: "sample-ai-ml", isPublished: true }],
   },
   {
-    ...base, isPaid: false, lessonTitles: ["Sample lesson one", "Sample lesson two"], id: "sample-multi-cloud", slug: "sample-multi-cloud", title: "Sample: Multi-Cloud Engineering", category: "Cloud and DevOps", categorySlug: "cloud-devops",
+    ...base, isPaid: false, lessonTitles: ["Sample lesson one", "Sample lesson two", "Multi-Cloud Engineering booklet"], id: "sample-multi-cloud", slug: "sample-multi-cloud", title: "Sample: Multi-Cloud Engineering", category: "Cloud and DevOps", categorySlug: "cloud-devops",
     summary: "Placeholder program used to review the layout. Not a real offering.",
     overview: "This is sample text for reviewing the program page. The real overview is written by the team in the admin dashboard.",
     duration: "10 weeks", mode: "online", level: "beginner",

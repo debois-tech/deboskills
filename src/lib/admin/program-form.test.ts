@@ -85,6 +85,63 @@ describe("parseProgramForm lessons", () => {
   });
 });
 
+describe("parseProgramForm lesson types", () => {
+  const url = "https://youtu.be/dQw4w9WgXcQ";
+  it("defaults to a video when the type is absent", () => {
+    const { value, errors } = parseProgramForm(form({ title: "X", "lessons[0][title]": "Intro", "lessons[0][video_url]": url }));
+    expect(errors).toEqual({});
+    expect(value.content.lessons[0]).toMatchObject({ type: "video", video_url: url });
+    expect(value.content.lessons[0]).not.toHaveProperty("body");
+  });
+  it("keeps only the active type's field: a booklet drops a video link, a video drops its text", () => {
+    const { value, errors } = parseProgramForm(form({
+      title: "X",
+      "lessons[0][title]": "Read", "lessons[0][type]": "booklet", "lessons[0][video_url]": "not a link", "lessons[0][body]": "# Hi",
+      "lessons[1][title]": "Watch", "lessons[1][type]": "video", "lessons[1][video_url]": url, "lessons[1][body]": "# stale",
+    }));
+    expect(errors).toEqual({});
+    expect(value.content.lessons[0]).toMatchObject({ type: "booklet", body: "# Hi" });
+    expect(value.content.lessons[0]).not.toHaveProperty("video_url");
+    expect(value.content.lessons[1]).toMatchObject({ type: "video", video_url: url });
+    expect(value.content.lessons[1]).not.toHaveProperty("body");
+  });
+  it("rejects a type that is not on the list", () => {
+    expect(parseProgramForm(form({ title: "X", "lessons[0][title]": "A", "lessons[0][type]": "podcast" })).errors.lessons).toMatch(/^Lesson 1 \(A\): Choose Video or Booklet/);
+  });
+  it("needs a title for a booklet that has text", () => {
+    expect(parseProgramForm(form({ title: "X", "lessons[0][type]": "booklet", "lessons[0][body]": "text" })).errors.lessons).toBe("Lesson 1: Give this lesson a title.");
+  });
+  it("normalises CRLF in a booklet body and rejects, not cuts, one over 100000 characters", () => {
+    const lf = "a\n".repeat(50000);
+    const { value, errors } = parseProgramForm(form({ title: "X", "lessons[0][title]": "Long", "lessons[0][type]": "booklet", "lessons[0][body]": lf.replace(/\n/g, "\r\n") }));
+    expect(errors).toEqual({});
+    expect(value.content.lessons[0].body).toBe(lf.trim());
+    const over = parseProgramForm(form({ title: "X", "lessons[0][title]": "Long", "lessons[0][type]": "booklet", "lessons[0][body]": "b".repeat(100001) }));
+    expect(over.errors.lessons).toMatch(/^Lesson 1 \(Long\): The booklet is .*characters; the most a booklet can hold is /);
+  });
+  it("rejects booklets that together pass 1,000,000 characters", () => {
+    const f: Record<string, string> = { title: "X" };
+    for (let i = 0; i < 11; i++) Object.assign(f, { [`lessons[${i}][title]`]: `B${i}`, [`lessons[${i}][type]`]: "booklet", [`lessons[${i}][body]`]: "b".repeat(91000) });
+    expect(parseProgramForm(form(f)).errors.lessons).toMatch(/^The booklets together are too long \(over 1,000,000/);
+  });
+  it("does not run the video-link check on a booklet", () => {
+    expect(parseProgramForm(form({ title: "X", "lessons[0][title]": "R", "lessons[0][type]": "booklet", "lessons[0][video_url]": "https://vimeo.com/1" })).errors).toEqual({});
+  });
+});
+
+describe("parseProgramForm booklet", () => {
+  it("counts CRLF as one character, so a box at the 100000-char limit is not cut", () => {
+    const lf = "a\n".repeat(50000); // exactly 100000 characters as the author sees them
+    const { value } = parseProgramForm(form({ title: "X", booklet: lf.replace(/\n/g, "\r\n") }));
+    expect(value.content.booklet).toBe(lf.trim());
+    expect(value.content.booklet).not.toContain("\r");
+  });
+  it("carries the legacy booklet through a save, and clears it only when asked", () => {
+    expect(parseProgramForm(form({ title: "X", booklet: "old text" })).value.content.booklet).toBe("old text");
+    expect(parseProgramForm(form({ title: "X", booklet: "old text", removeBooklet: "on" })).value.content.booklet).toBe("");
+  });
+});
+
 describe("sniffImage", () => {
   const png = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
   it("recognises real images by their bytes", () => expect(sniffImage(png)?.type).toBe("image/png"));

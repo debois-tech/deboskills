@@ -37,7 +37,7 @@ export function StickySubnav({ items, applyHref }: { items: { id: string; label:
   return (
     <nav aria-label="On this page" hidden={!show} className="fixed inset-x-0 top-[var(--header-bottom)] z-40 px-3 sm:px-5">
       <div className="glass-host mx-auto flex max-w-[1020px] items-center gap-2 rounded-full pl-2 pr-1.5 glass-bar" data-tone="dark">
-        <ul className="flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto py-1 [scrollbar-width:none]">
+        <ul className="flex min-w-0 flex-1 items-center gap-0.5 scroll-row-always py-1">
           {items.map((i) => (
             <li key={i.id} className="shrink-0">
               <a href={`#${i.id}`} aria-current={active === i.id ? "true" : undefined}

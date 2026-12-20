@@ -183,6 +183,18 @@ CREATE TABLE "enrollments" (
 );
 
 -- CreateTable
+CREATE TABLE "lesson_notes" (
+    "id" UUID NOT NULL DEFAULT gen_random_uuid(),
+    "user_id" UUID NOT NULL,
+    "program_id" UUID NOT NULL,
+    "lesson_id" TEXT NOT NULL,
+    "body" TEXT NOT NULL DEFAULT '',
+    "updated_at" TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT "lesson_notes_pkey" PRIMARY KEY ("id")
+);
+
+-- CreateTable
 CREATE TABLE "program_modules" (
     "id" UUID NOT NULL DEFAULT gen_random_uuid(),
     "program_id" UUID NOT NULL,
@@ -739,6 +751,12 @@ CREATE UNIQUE INDEX "enrollments_user_id_program_id_key" ON "enrollments"("user_
 CREATE UNIQUE INDEX "enrollments_user_id_certification_id_key" ON "enrollments"("user_id", "certification_id");
 
 -- CreateIndex
+CREATE INDEX "lesson_notes_program_id_idx" ON "lesson_notes"("program_id");
+
+-- CreateIndex
+CREATE UNIQUE INDEX "lesson_notes_user_id_program_id_lesson_id_key" ON "lesson_notes"("user_id", "program_id", "lesson_id");
+
+-- CreateIndex
 CREATE INDEX "program_modules_program_id_position_idx" ON "program_modules"("program_id", "position");
 
 -- CreateIndex
@@ -902,6 +920,12 @@ ALTER TABLE "enrollments" ADD CONSTRAINT "enrollments_program_id_fkey" FOREIGN K
 
 -- AddForeignKey
 ALTER TABLE "enrollments" ADD CONSTRAINT "enrollments_certification_id_fkey" FOREIGN KEY ("certification_id") REFERENCES "certifications"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "lesson_notes" ADD CONSTRAINT "lesson_notes_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "profiles"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "lesson_notes" ADD CONSTRAINT "lesson_notes_program_id_fkey" FOREIGN KEY ("program_id") REFERENCES "programs"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
 -- AddForeignKey
 ALTER TABLE "program_modules" ADD CONSTRAINT "program_modules_program_id_fkey" FOREIGN KEY ("program_id") REFERENCES "programs"("id") ON DELETE CASCADE ON UPDATE CASCADE;
@@ -1078,6 +1102,8 @@ drop trigger if exists form_settings_updated_at on public.form_settings;
 create trigger form_settings_updated_at before update on public.form_settings for each row execute function public.set_updated_at();
 drop trigger if exists homepage_sections_updated_at on public.homepage_sections;
 create trigger homepage_sections_updated_at before update on public.homepage_sections for each row execute function public.set_updated_at();
+drop trigger if exists lesson_notes_updated_at on public.lesson_notes;
+create trigger lesson_notes_updated_at before update on public.lesson_notes for each row execute function public.set_updated_at();
 drop trigger if exists homepage_drafts_updated_at on public.homepage_drafts;
 create trigger homepage_drafts_updated_at before update on public.homepage_drafts for each row execute function public.set_updated_at();
 
@@ -1905,6 +1931,24 @@ create policy program_content_read on public.program_content for select to authe
 drop policy if exists program_content_write on public.program_content;
 create policy program_content_write on public.program_content for all to authenticated using (public.can_edit_content()) with check (public.can_edit_content());
 
+-- Private lesson notes: ONLY the author. Deliberately no is_staff() branch, so admins and staff cannot read them either.
+-- Writing also needs an enrollment in that program. `(select auth.uid())` is evaluated once per statement, not per row.
+drop policy if exists lesson_notes_owner_read on public.lesson_notes;
+create policy lesson_notes_owner_read on public.lesson_notes for select to authenticated
+  using ((select auth.uid()) = user_id and public.app_role() is not null);
+drop policy if exists lesson_notes_owner_insert on public.lesson_notes;
+create policy lesson_notes_owner_insert on public.lesson_notes for insert to authenticated
+  with check ((select auth.uid()) = user_id and public.app_role() is not null
+    and exists (select 1 from public.enrollments e where e.program_id = lesson_notes.program_id and e.user_id = (select auth.uid())));
+drop policy if exists lesson_notes_owner_update on public.lesson_notes;
+create policy lesson_notes_owner_update on public.lesson_notes for update to authenticated
+  using ((select auth.uid()) = user_id and public.app_role() is not null)
+  with check ((select auth.uid()) = user_id and public.app_role() is not null
+    and exists (select 1 from public.enrollments e where e.program_id = lesson_notes.program_id and e.user_id = (select auth.uid())));
+drop policy if exists lesson_notes_owner_delete on public.lesson_notes;
+create policy lesson_notes_owner_delete on public.lesson_notes for delete to authenticated
+  using ((select auth.uid()) = user_id and public.app_role() is not null);
+
 -- The join link of an event: admins, and people holding a ticket that is not cancelled.
 drop policy if exists event_secrets_read on public.event_secrets;
 create policy event_secrets_read on public.event_secrets for select to authenticated
@@ -1916,6 +1960,9 @@ do $$ begin
   -- Recreated each time: the list of sources has grown ('test' = checked out while payments are in test mode).
   alter table public.enrollments drop constraint if exists enrollments_one_target;
   alter table public.enrollments add constraint enrollments_one_target check (num_nonnulls(program_id, certification_id) = 1 and amount >= 0 and source in ('free', 'admin', 'razorpay', 'test'));
+  if not exists (select 1 from pg_constraint where conname = 'lesson_notes_body_len') then
+    alter table public.lesson_notes add constraint lesson_notes_body_len check (char_length(body) <= 20000);
+  end if;
   if not exists (select 1 from pg_constraint where conname = 'event_secrets_url_http') then
     alter table public.event_secrets add constraint event_secrets_url_http check (join_url = '' or join_url ~* '^https?://');
   end if;
@@ -2053,11 +2100,13 @@ drop function if exists public.cart_quote(jsonb, text);
 
 -- The lessons an admin marked "free preview", for the public program page. Every other lesson stays behind the enrollment policy.
 create or replace function public.preview_lessons(p_program uuid) returns jsonb language sql stable security definer set search_path = public as $$
-  select coalesce(jsonb_agg(jsonb_build_object('id', l ->> 'id', 'title', l ->> 'title', 'video_url', l ->> 'video_url') order by n), '[]'::jsonb)
+  -- A lesson is a video or a booklet (no type = video). A booklet preview exposes its title only, never its text.
+  select coalesce(jsonb_agg(jsonb_build_object('id', l ->> 'id', 'title', l ->> 'title', 'type', coalesce(l ->> 'type', 'video'), 'video_url', coalesce(l ->> 'video_url', '')) order by n), '[]'::jsonb)
   from public.program_content c
   join public.programs p on p.id = c.program_id and p.status = 'published',
   jsonb_array_elements(c.lessons) with ordinality as t(l, n)
-  where c.program_id = p_program and l -> 'preview' = 'true'::jsonb and coalesce(l ->> 'video_url', '') <> ''
+  where c.program_id = p_program and l -> 'preview' = 'true'::jsonb
+    and (l ->> 'type' = 'booklet' or coalesce(l ->> 'video_url', '') <> '')
 $$;
 revoke all on function public.preview_lessons(uuid) from public;
 grant execute on function public.preview_lessons(uuid) to anon, authenticated, service_role;

@@ -6,9 +6,39 @@ export const adminLabel = "block text-sm font-semibold";
 export const adminButton = "inline-flex min-h-11 items-center justify-center rounded-full bg-glow px-5 py-2 text-[15px] font-semibold text-forest transition-colors hover:bg-glow-hi disabled:opacity-60";
 export const adminButtonQuiet = "inline-flex min-h-11 items-center justify-center rounded-full border border-line-strong px-5 py-2 text-[15px] font-semibold text-ink transition-colors hover:border-brand-text hover:text-brand-text";
 
-/** The sticky save bar at the bottom of an admin form. */
-export function FormFooter({ children, className = "" }: { children: ReactNode; className?: string }) {
-  return <div className={`sticky bottom-0 -mx-5 border-t border-line bg-paper px-5 py-4 sm:-mx-8 sm:px-8 ${className}`.trimEnd()}>{children}</div>;
+/**
+ * The sticky bar at the bottom of an admin form: [back] [save] [next]. Three columns, so Save stays centred and never moves
+ * when Back or Next is absent (pass `back` / `next` as <FormBack> / <FormNext>, or leave them out). `note` is a line under the buttons.
+ */
+export function FormFooter({ children, back, next, note }: { children: ReactNode; back?: ReactNode; next?: ReactNode; note?: ReactNode }) {
+  return (
+    <div className="sticky bottom-0 -mx-5 border-t border-line bg-paper px-5 pt-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:-mx-8 sm:px-8">
+      <div className="mx-auto grid max-w-sm grid-cols-[1fr_auto_1fr] items-center gap-3">
+        <div className="flex justify-end">{back}</div>
+        {children}
+        <div className="flex justify-start">{next}</div>
+      </div>
+      {note && <p className="mt-2 text-center text-sm text-muted">{note}</p>}
+    </div>
+  );
+}
+
+const arrow = { "aria-hidden": true, width: 20, height: 20, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 2, strokeLinecap: "round", strokeLinejoin: "round" } as const;
+const circleButton = "inline-flex size-11 shrink-0 items-center justify-center rounded-full border border-line-strong text-ink transition-colors hover:border-brand-text hover:text-brand-text";
+
+/** Round icon-only "Back" button for a multi-step form footer. */
+export function FormBack({ onClick }: { onClick: () => void }) {
+  return <button type="button" aria-label="Back" onClick={onClick} className={circleButton}><svg {...arrow}><path d="M19 12H5M11 6l-6 6 6 6" /></svg></button>;
+}
+
+/** Round icon-only "Next" button for a multi-step form footer. */
+export function FormNext({ onClick }: { onClick: () => void }) {
+  return <button type="button" aria-label="Next" onClick={onClick} className={circleButton}><svg {...arrow}><path d="M5 12h14M13 6l6 6-6 6" /></svg></button>;
+}
+
+/** The green "Save" pill that submits the form. `label` is the accessible name (it must start with "Save"); the visible text is just Save. */
+export function SaveButton({ pending, label = "Save changes" }: { pending: boolean; label?: string }) {
+  return <button type="submit" disabled={pending} aria-label={pending ? undefined : label} className={`${adminButton} min-w-24`}>{pending ? "Saving…" : "Save"}</button>;
 }
 
 export function AdminTitle({ title, lead, actions }: { title: string; lead?: string; actions?: ReactNode }) {
@@ -24,10 +54,10 @@ export function AdminTitle({ title, lead, actions }: { title: string; lead?: str
 }
 
 /** A titled block inside a long admin form. */
-export function FormGroup({ title, hint, children }: { title: string; hint?: string; children: ReactNode }) {
+export function FormGroup({ title, hint, action, children }: { title: string; hint?: string; action?: ReactNode; children: ReactNode }) {
   return (
     <section className="border-t-2 border-ink pt-6">
-      <h2 className="text-xl font-extrabold">{title}</h2>
+      {action ? <div className="flex flex-wrap items-center justify-between gap-3"><h2 className="text-xl font-extrabold">{title}</h2>{action}</div> : <h2 className="text-xl font-extrabold">{title}</h2>}
       {hint && <p className="mt-1 max-w-2xl text-sm text-muted">{hint}</p>}
       <div className="mt-5 space-y-5">{children}</div>
     </section>

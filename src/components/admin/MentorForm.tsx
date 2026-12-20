@@ -3,7 +3,7 @@ import { useAdminForm } from "./useAdminForm";
 import { saveMentor } from "@/app/admin/(app)/mentors/actions";
 import { PROGRAM_STATUSES, type Mentor } from "@/lib/data/types";
 import { ImagePicker } from "./ImagePicker";
-import { FormGroup as Group, adminButton, adminField, adminLabel, FormFooter } from "./ui";
+import { FormGroup as Group, adminField, adminLabel, FormFooter, SaveButton } from "./ui";
 
 /** Create or edit a mentor. The programs they teach are ticked here (one place to edit the link). */
 export function MentorForm({ mentor: m, programs, media }: { mentor?: Mentor; programs: { id: string; title: string }[]; media: { path: string; alt: string }[] }) {
@@ -55,7 +55,7 @@ export function MentorForm({ mentor: m, programs, media }: { mentor?: Mentor; pr
       </Group>
 
       <FormFooter>
-        <button type="submit" disabled={pending} className={adminButton}>{pending ? "Saving…" : m ? "Save changes" : "Create mentor"}</button>
+        <SaveButton pending={pending} label={m ? "Save changes" : "Save new mentor"} />
       </FormFooter>
     </form>
   );

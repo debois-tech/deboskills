@@ -3,7 +3,7 @@ import nextVitals from "eslint-config-next/core-web-vitals";
 import nextTs from "eslint-config-next/typescript";
 
 const KEY = "SUPABASE_SECRET_KEY";
-const WHY = "The service-role key bypasses Row Level Security. Only src/lib/submissions may use it (and the local tools scripts/test-rows.mjs and scripts/clean-resume-uploads.mjs). Use handleSubmission() for public forms, or the signed-in admin's client for admin code.";
+const WHY = "The service-role key bypasses Row Level Security. Only src/lib/submissions may use it (and the local tools scripts/test-rows.mjs, scripts/clean-resume-uploads.mjs and scripts/split-sample-booklets.mjs). Use handleSubmission() for public forms, or the signed-in admin's client for admin code.";
 const SERVICE = ["**/submissions/service*"]; // the trailing * also matches ".ts"
 
 export default defineConfig([
@@ -14,7 +14,7 @@ export default defineConfig([
     // The service-role key bypasses Row Level Security (AGENTS.md). Blocks: importing its client, calling createClient directly,
     // naming the environment variable, and dynamic imports of the client. `import(variable)` and `require` cannot be checked statically.
     files: ["src/**/*.{ts,tsx}", "scripts/**/*.mjs"],
-    ignores: ["src/lib/submissions/**", "scripts/test-rows.mjs", "scripts/clean-resume-uploads.mjs"],
+    ignores: ["src/lib/submissions/**", "scripts/test-rows.mjs", "scripts/clean-resume-uploads.mjs", "scripts/split-sample-booklets.mjs"],
     rules: {
       "no-restricted-imports": ["error", {
         patterns: [{ group: SERVICE, message: WHY }],

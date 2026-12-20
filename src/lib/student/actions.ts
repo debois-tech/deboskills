@@ -6,6 +6,7 @@ import { requireRole, ROLES } from "@/lib/admin/auth";
 import { getTags } from "@/lib/data/public";
 import { isUuid } from "@/lib/ids";
 import { sendTicketEmail } from "@/lib/notify";
+import { clampNote, NOTE_MAX, notesTableMissing, type NoteState } from "@/lib/student/notes";
 import { serverClient } from "@/lib/supabase/server";
 
 /** What a student can do. Each action re-checks the session; the database functions it calls check again and act only on that person. */
@@ -77,4 +78,29 @@ export async function saveProfile(_prev: ActionState, fd: FormData): Promise<Act
   if (error) { console.error("saveProfile", error.message); return { error: "We could not save your profile just now. Please try again.", values, picked }; }
   revalidatePath("/account");
   return { notice: "Saved." };
+}
+
+/** Save the signed-in student's private note for one lesson. Scoped to their own user id AND to a program they are enrolled in (Row Level Security enforces both again). */
+export async function saveNote(prev: NoteState, fd: FormData): Promise<NoteState> {
+  const user = await requireRole(ROLES);
+  const programId = field(fd, "program"), slug = field(fd, "slug"), lessonId = field(fd, "lesson");
+  const fail = (error: string): NoteState => ({ body: prev.body, status: "error", error });
+  if (!isUuid(programId) || !/^[a-z0-9-]+$/.test(slug) || !lessonId || lessonId.length > 200) return fail("That lesson could not be found.");
+  const { body, tooLong } = clampNote(fd.get("body"));
+  if (tooLong) return fail(`Notes can be at most ${NOTE_MAX.toLocaleString("en-IN")} characters.`);
+  const sb = await serverClient();
+  const [enrolled, content] = await Promise.all([
+    sb.from("enrollments").select("id").eq("user_id", user.userId).eq("program_id", programId).maybeSingle(),
+    sb.from("program_content").select("lessons").eq("program_id", programId).maybeSingle(),
+  ]);
+  const has = ((content.data?.lessons ?? []) as { id: string }[]).some((l) => l.id === lessonId);
+  if (!enrolled.data || !has) return fail("Notes are only for lessons in courses you are enrolled in.");
+  const { error } = await sb.from("lesson_notes").upsert({ user_id: user.userId, program_id: programId, lesson_id: lessonId, body }, { onConflict: "user_id,program_id,lesson_id" });
+  if (error) {
+    if (notesTableMissing(error)) return fail("Notes aren't switched on yet.");
+    console.error("saveNote", error.message);
+    return fail("Couldn't save. Please try again.");
+  }
+  revalidatePath(`/learn/${slug}`);
+  return { body, status: "saved" };
 }

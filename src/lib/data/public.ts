@@ -6,6 +6,7 @@ import { CERTIFICATION_SELECT, EVENT_SELECT, INTERNSHIP_SELECT, MENTOR_SELECT, P
 import { SAMPLE, supabaseConfigured } from "./mode";
 import { SAMPLE_FAQS, SAMPLE_PROGRAMS, SAMPLE_TAGS } from "./sample";
 import { batchIsOpen, internshipIsOpen, type Certification, type Internship, type Mentor, type SiteEvent, type Story, type StudentProject, type Faq, type Program, type ProgramOption, type Tag } from "./types";
+import type { LessonType } from "@/lib/lessons";
 
 /**
  * Public reads. Sample mode returns labelled fixtures (programs and FAQs only); with no Supabase config it returns nothing (pages show honest
@@ -48,8 +49,8 @@ export const getPublishedProgram = cache(async (slug: string): Promise<Program |
   return data ? rowToProgram(data) : null;
 });
 
-/** Lessons the admin marked "Free preview" on a published program. GET, so it is cached with the page like the other reads. */
-export async function getPreviewLessons(programId: string): Promise<{ id: string; title: string; video_url: string }[]> {
+/** Lessons the admin marked "Free preview" on a published program. A booklet preview carries only its title: the text is never sent to visitors. GET, so it is cached with the page like the other reads. */
+export async function getPreviewLessons(programId: string): Promise<{ id: string; title: string; type?: LessonType; video_url: string }[]> {
   if (!live()) return [];
   const { data, error } = await publicClient().rpc("preview_lessons", { p_program: programId }, { get: true });
   if (error) {

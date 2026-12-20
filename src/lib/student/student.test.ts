@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { matchesFilters, programPrice, splitForYou, TILE_FILTERS, type TileItem } from "./items";
 import { safeNext } from "./next";
+import { clampNote, NOTE_MAX, notesTableMissing } from "./notes";
 import { noticeKind } from "./notices";
 import { youtubeEmbed } from "./youtube";
 
@@ -55,5 +56,22 @@ describe("search chips", () => {
     expect(matchesFilters(item, tick("online", "offline"))).toBe(true);
     expect(matchesFilters(item, tick("paid", "online"))).toBe(false);
     expect(matchesFilters(item, tick("free", "offline"))).toBe(false);
+  });
+});
+
+describe("lesson notes helpers", () => {
+  it("normalises newlines and drops NUL characters", () => {
+    expect(clampNote("a\r\nb\rc\0d")).toEqual({ body: "a\nb\ncd", tooLong: false });
+    expect(clampNote(undefined)).toEqual({ body: "", tooLong: false });
+  });
+  it("flags only text over the limit", () => {
+    expect(clampNote("x".repeat(NOTE_MAX)).tooLong).toBe(false);
+    expect(clampNote("x".repeat(NOTE_MAX + 1)).tooLong).toBe(true);
+  });
+  it("recognises a missing notes table, and nothing else", () => {
+    expect(notesTableMissing({ code: "42P01" })).toBe(true);
+    expect(notesTableMissing({ code: "PGRST205", message: "Could not find the table 'public.lesson_notes' in the schema cache" })).toBe(true);
+    expect(notesTableMissing({ code: "42501", message: "permission denied" })).toBe(false);
+    expect(notesTableMissing(null)).toBe(false);
   });
 });

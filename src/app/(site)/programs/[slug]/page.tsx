@@ -47,7 +47,8 @@ export default async function ProgramPage({ params }: Params) {
   const { slug } = await params;
   const [p, { mentors }] = await Promise.all([getPublishedProgram(slug), getProgramPeople(slug)]);
   if (!p) notFound();
-  const previews = (await getPreviewLessons(p.id)).flatMap((l) => { const src = youtubeEmbed(l.video_url); return src ? [{ ...l, src }] : []; });
+  // A video preview needs a playable link; a booklet preview is just its title (the text is for enrolled students).
+  const previews = (await getPreviewLessons(p.id)).flatMap((l): (typeof l & { src: string | null })[] => { if (l.type === "booklet") return [{ ...l, src: null }]; const src = youtubeEmbed(l.video_url); return src ? [{ ...l, src }] : []; });
 
   const applyHref = `/apply?program=${encodeURIComponent(p.slug)}`;
   const overview = paragraphs(p.overview);
@@ -85,12 +86,17 @@ export default async function ProgramPage({ params }: Params) {
         <div className="container-x grid items-start gap-4 lg:grid-cols-2">
           {overview.length > 0 && <Card title="Overview" wide><div className="max-w-3xl space-y-4 text-[17px] leading-relaxed">{overview.map((t, i) => <p key={i}>{t}</p>)}</div></Card>}
           {previews.length > 0 && (
-            <Card title={previews.length === 1 ? "Watch a free lesson" : "Watch free lessons"} wide>
+            <Card title={previews.every((l) => l.type === "booklet") ? (previews.length === 1 ? "A free lesson" : "Free lessons") : previews.length === 1 ? "Watch a free lesson" : "Watch free lessons"} wide>
               <ul className={`grid gap-6 ${previews.length === 1 ? "max-w-3xl" : "md:grid-cols-2"}`}>
                 {previews.map((l) => (
                   <li key={l.id}>
-                    <iframe src={l.src} loading="lazy" title={l.title} allow="encrypted-media; picture-in-picture; fullscreen" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" className="aspect-video w-full rounded-[var(--radius)] border border-line bg-paper" />
-                    <h3 className="mt-3 font-semibold">{l.title}</h3>
+                    {l.src
+                      ? <><div className="relative aspect-video w-full max-w-full overflow-hidden rounded-[var(--radius)] border border-line bg-paper"><iframe src={l.src} loading="lazy" title={l.title} allow="encrypted-media; picture-in-picture; fullscreen" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" className="absolute inset-0 h-full w-full border-0" /></div>
+                          <h3 className="mt-3 font-semibold">{l.title}</h3></>
+                      : <div className="flex items-center gap-4 rounded-[var(--radius)] bg-paper px-4 py-3">
+                          <svg aria-hidden width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="shrink-0 text-brand-text"><path d="M7 3h7l4 4v14H7z" /><path d="M14 3v4h4M10 12h5M10 16h5" /></svg>
+                          <h3 className="font-semibold">{l.title}<span className="block text-sm font-normal text-muted">Reading lesson (a booklet)</span></h3>
+                        </div>}
                   </li>
                 ))}
               </ul>

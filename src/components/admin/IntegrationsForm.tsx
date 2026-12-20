@@ -1,7 +1,7 @@
 "use client";
 import { saveIntegrations } from "@/app/admin/(app)/integrations/actions";
 import type { SiteSettings } from "@/lib/site-settings";
-import { FormGroup as Group, adminButton, adminField, adminLabel, FormFooter } from "./ui";
+import { FormGroup as Group, adminField, adminLabel, FormFooter, SaveButton } from "./ui";
 import { useAdminForm } from "./useAdminForm";
 
 /** Analytics ID and the WhatsApp button. Identifiers only: nothing secret is ever stored here. */
@@ -32,7 +32,7 @@ export function IntegrationsForm({ stored }: { stored: SiteSettings }) {
       </p>
 
       <FormFooter>
-        <button type="submit" disabled={pending} className={adminButton}>{pending ? "Saving…" : "Save integrations"}</button>
+        <SaveButton pending={pending} label="Save integrations" />
       </FormFooter>
     </form>
   );

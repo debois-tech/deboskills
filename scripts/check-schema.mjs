@@ -768,6 +768,24 @@ const { randomUUID } = await import("node:crypto");
   await rejects(() => db.query("select mark_lesson($1, 'l1', true)", [paid]), "a lesson of a program they are not in cannot be ticked", "42501");
   ok((await touches(`update enrollments set amount = 9`)) === 0, "a student cannot edit their enrollment row");
 
+  // Private lesson notes: only the author, never staff.
+  await db.query("insert into lesson_notes (user_id, program_id, lesson_id, body) values ($1, $2, 'l1', '# mine')", [co, free]);
+  await rejects(() => db.query("insert into lesson_notes (user_id, program_id, lesson_id, body) values ($1, $2, 'l1', 'dup')", [co, free]), "one note per student per lesson", "23505");
+  await rejects(() => db.query("insert into lesson_notes (user_id, program_id, lesson_id, body) values ($1, $2, 'l1', 'x')", [co2, free]), "a student cannot write a note as someone else", "42501");
+  await rejects(() => db.query("insert into lesson_notes (user_id, program_id, lesson_id, body) values ($1, $2, 'l1', 'x')", [co, paid]), "a student cannot write notes on a program they are not enrolled in", "42501");
+  await rejects(() => db.query("insert into lesson_notes (user_id, program_id, lesson_id, body) values ($1, $2, 'l2', $3)", [co, free, "x".repeat(20001)]), "a note over 20000 characters is refused", "23514");
+  ok((await touches("update lesson_notes set body = '# edited' where lesson_id = 'l1'")) === 1, "a student can edit their own note");
+  await as("authenticated", co2);
+  ok((await sees("select * from lesson_notes")) === 0, "another student cannot read the note");
+  ok((await touches("update lesson_notes set body = 'hacked'")) === 0 && (await touches("delete from lesson_notes")) === 0, "another student can neither edit nor delete the note");
+  await as("authenticated", admin);
+  ok((await sees("select * from lesson_notes")) === 0, "an admin cannot read a student's private notes");
+  ok((await touches("delete from lesson_notes")) === 0, "an admin cannot delete a student's private notes");
+  await as("anon");
+  await rejects(() => db.query("select * from lesson_notes"), "visitors cannot read notes");
+  await as("authenticated", co);
+  ok((await sees("select * from lesson_notes where body = '# edited'")) === 1, "the author still reads their note");
+
   await db.query(`select update_my_profile($1::jsonb)`, [JSON.stringify({ city: "Pune", role: "admin", is_active: false, interest_ids: [ai, randomUUID()] })]);
   const me = await one(`select city, role, is_active, interest_ids from profiles where id = '${co}'`);
   ok(me.city === "Pune" && me.role === "student" && me.is_active === true, "update_my_profile changes profile fields and can never change role or is_active");
@@ -868,10 +886,10 @@ const { randomUUID } = await import("node:crypto");
     const id1 = async (q) => (await one(q)).id;
     const previewPaid = await id1(`insert into programs (slug, title, status, is_paid, fee_amount, discounted_fee_amount) values ('preview-paid', 'Preview paid', 'published', true, 1000, 800) returning id`);
     const previewDraft = await id1(`insert into programs (slug, title, is_paid) values ('preview-draft', 'Preview draft', false) returning id`);
-    await db.query(`insert into program_content (program_id, lessons) values ($1, $2::jsonb), ($3, $2::jsonb)`, [previewPaid, JSON.stringify([{ id: "a", title: "Open one", video_url: "https://youtu.be/abcdefghijk", preview: true }, { id: "b", title: "Locked one", video_url: "https://youtu.be/secretsecre" }]), previewDraft]);
+    await db.query(`insert into program_content (program_id, lessons) values ($1, $2::jsonb), ($3, $2::jsonb)`, [previewPaid, JSON.stringify([{ id: "a", title: "Open one", video_url: "https://youtu.be/abcdefghijk", preview: true }, { id: "b", title: "Locked one", video_url: "https://youtu.be/secretsecre" }, { id: "c", title: "Open booklet", type: "booklet", body: "hidden text", preview: true }, { id: "d", title: "Locked booklet", type: "booklet", body: "hidden text" }]), previewDraft]);
     await as("anon");
     let pv = (await db.query("select preview_lessons($1) r", [previewPaid])).rows[0].r;
-    ok(pv.length === 1 && pv[0].title === "Open one" && !JSON.stringify(pv).includes("secret"), "visitors get only the lessons marked as free preview");
+    ok(pv.length === 2 && pv[0].title === "Open one" && pv[0].type === "video" && pv[1].title === "Open booklet" && pv[1].type === "booklet" && !JSON.stringify(pv).includes("secret") && !JSON.stringify(pv).includes("hidden text"), "visitors get only the lessons marked as free preview, a booklet by title only");
     pv = (await db.query("select preview_lessons($1) r", [previewDraft])).rows[0].r;
     ok(pv.length === 0, "a draft program has no public preview");
 

@@ -3,7 +3,7 @@ import { useAdminForm } from "./useAdminForm";
 import { saveInternship } from "@/app/admin/(app)/internships/actions";
 import { DELIVERY_MODES, INTERNSHIP_PHASES, INTERNSHIP_PHASE_LABEL, MODE_LABEL, PROGRAM_STATUSES, type Internship } from "@/lib/data/types";
 import { RowsEditor } from "./RowsEditor";
-import { FormGroup as Group, adminButton, adminField, adminLabel, FormFooter } from "./ui";
+import { FormGroup as Group, adminField, adminLabel, FormFooter, SaveButton } from "./ui";
 
 const modeOptions = [{ value: "", label: "Not set" }, ...DELIVERY_MODES.map((m) => ({ value: m, label: MODE_LABEL[m] }))];
 
@@ -69,7 +69,7 @@ export function InternshipForm({ internship: i }: { internship?: Internship }) {
       </Group>
 
       <FormFooter>
-        <button type="submit" disabled={pending} className={adminButton}>{pending ? "Saving…" : i ? "Save changes" : "Create internship"}</button>
+        <SaveButton pending={pending} label={i ? "Save changes" : "Save new internship"} />
       </FormFooter>
     </form>
   );

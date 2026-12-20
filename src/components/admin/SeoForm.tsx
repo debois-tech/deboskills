@@ -2,7 +2,7 @@
 import { saveSeo } from "@/app/admin/(app)/seo/actions";
 import { ImagePicker } from "./ImagePicker";
 import { useAdminForm } from "./useAdminForm";
-import { FormGroup as Group, adminButton, adminField, adminLabel, FormFooter } from "./ui";
+import { FormGroup as Group, adminField, adminLabel, FormFooter, SaveButton } from "./ui";
 
 /** Search-engine and sharing text for one fixed page. Empty fields fall back to the page's own text. */
 export function SeoForm({ seo, media }: { seo: { path: string; title: string; description: string; ogImagePath: string; noindex: boolean }; media: { path: string; alt: string }[] }) {
@@ -30,7 +30,7 @@ export function SeoForm({ seo, media }: { seo: { path: string; title: string; de
       </Group>
 
       <FormFooter>
-        <button type="submit" disabled={pending} className={adminButton}>{pending ? "Saving…" : "Save"}</button>
+        <SaveButton pending={pending} label="Save" />
       </FormFooter>
     </form>
   );

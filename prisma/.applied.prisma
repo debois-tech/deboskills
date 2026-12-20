@@ -152,6 +152,7 @@ model Profile {
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
 
   enrollments   Enrollment[]
+  lessonNotes   LessonNote[]
   registrations EventRegistration[]
   assignedLeads Lead[]
   notes         LeadNote[]
@@ -278,6 +279,7 @@ model Program {
   studentProjects StudentProject[]
   content        ProgramContent?
   enrollments    Enrollment[]
+  lessonNotes    LessonNote[]
 
   @@index([status])
   @@index([categoryId])
@@ -321,6 +323,24 @@ model Enrollment {
   @@index([certificationId])
   @@index([createdAt])
   @@map("enrollments")
+}
+
+/// A student's private notes on one lesson, in Markdown. Lessons live inside program_content.lessons (jsonb), so lesson_id is the id string kept there, not a foreign key.
+/// Owner-only through Row Level Security: not even admins can read these. body <= 20000 characters (check in appendix.sql).
+model LessonNote {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  programId String   @map("program_id") @db.Uuid
+  lessonId  String   @map("lesson_id")
+  body      String   @default("")
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  user    Profile @relation(fields: [userId], references: [id], onDelete: Cascade)
+  program Program @relation(fields: [programId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, programId, lessonId])
+  @@index([programId])
+  @@map("lesson_notes")
 }
 
 /// Discount codes for the cart. Exactly one of percentOff and amountOff is set. Only admins can read this table; shoppers go through cart_quote().

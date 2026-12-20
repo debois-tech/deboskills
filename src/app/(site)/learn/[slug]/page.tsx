@@ -2,10 +2,18 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { EmptyTile, tileClass } from "@/components/bento/Tiles";
+import { Markdown } from "@/components/Markdown";
+import { CourseContent } from "@/components/student/CourseContent";
+import { LessonTabs, type TabDef } from "@/components/student/LessonTabs";
+import { NotesEditor } from "@/components/student/NotesEditor";
+import { Outline } from "@/components/student/Outline";
+import { getNote } from "@/components/student/data";
 import { buttonClass } from "@/components/ui";
 import { requireRole, ROLES } from "@/lib/admin/auth";
 import { supabaseConfigured } from "@/lib/data/mode";
-import { formatDate, paragraphs } from "@/lib/format";
+import { toLesson, type Lesson, type StoredLesson } from "@/lib/lessons";
+import { formatDate } from "@/lib/format";
+import { isUuid } from "@/lib/ids";
 import { setLessonDone } from "@/lib/student/actions";
 import { youtubeEmbed } from "@/lib/student/youtube";
 import { serverClient } from "@/lib/supabase/server";
@@ -13,9 +21,11 @@ import { serverClient } from "@/lib/supabase/server";
 export const metadata: Metadata = { title: "My course", robots: { index: false, follow: false } };
 export const dynamic = "force-dynamic";
 
-type Lesson = { id: string; title: string; video_url: string; section?: string };
+const TAB_IDS = ["overview", "booklet", "links", "notes"]; // a legacy ?tab=curriculum is not in the list, so it opens Overview
 type BatchRow = { code: string; start_date: string | null; end_date: string | null; schedule: string };
-const TABS = [["lessons", "Lessons"], ["booklet", "Booklet"], ["links", "Links"]] as const;
+
+/** Markdown on the white reading card (the app is dark; long text reads better dark-on-white). */
+const Reading = ({ source }: { source: string }) => <article className="light-surface mx-auto min-w-0 max-w-3xl break-words rounded-[var(--radius-lg)] p-6 text-[17px] leading-relaxed sm:p-10"><Markdown source={source} /></article>;
 
 export default async function LearnPage({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<{ lesson?: string; tab?: string }> }) {
   if (!supabaseConfigured()) redirect("/login");
@@ -23,8 +33,11 @@ export default async function LearnPage({ params, searchParams }: { params: Prom
   const [{ slug }, query] = await Promise.all([params, searchParams]);
   const sb = await serverClient();
   // Signed-in client, no status filter: admins see any program, and an enrolled student keeps theirs after it is archived (programs_read_enrolled).
-  const { data: program } = await sb.from("programs").select("id, title, venue, batches(code, start_date, end_date, schedule)").eq("slug", slug).maybeSingle();
+  const { data: program } = await sb.from("programs").select("id, title, summary, venue, batches(code, start_date, end_date, schedule)").eq("slug", slug).maybeSingle();
   if (!program) notFound();
+  // The lesson normally depends on the enrollment and content, so the note can only start early for an explicit ?lesson= (a uuid; anything else is skipped).
+  // It is used only if that lesson turns out to be the one shown, otherwise it is fetched below as before.
+  const early = isUuid(query.lesson ?? "") ? getNote(program.id, query.lesson!).catch(() => null) : null;
   const [{ data: enrollment }, { data: content }] = await Promise.all([
     sb.from("enrollments").select("done_lesson_ids").eq("user_id", user.userId).eq("program_id", program.id).maybeSingle(),
     // Row Level Security returns this only to admins and to people enrolled in the program.
@@ -32,15 +45,15 @@ export default async function LearnPage({ params, searchParams }: { params: Prom
   ]);
   if (!enrollment && user.role !== "admin") redirect(`/programs/${slug}`);
 
-  const lessons = (content?.lessons ?? []) as Lesson[];
+  const lessons = ((content?.lessons ?? []) as StoredLesson[]).map(toLesson); // old rows have no type: they are videos
   const links = (content?.links ?? []) as { title: string; url: string }[];
-  const booklet = paragraphs((content?.booklet as string | null) ?? "");
+  const legacyBooklet = ((content?.booklet as string | null) ?? "").trim(); // course-level text from before lessons could be booklets; shown only while it is still there
   const done = new Set((enrollment?.done_lesson_ids as string[] | null) ?? []);
-  const tab = TABS.find(([k]) => k === query.tab)?.[0] ?? "lessons";
   const at = Math.max(0, lessons.findIndex((l) => (query.lesson ? l.id === query.lesson : !done.has(l.id))));
   const lesson = lessons[at] as Lesson | undefined;
   const count = lessons.filter((l) => done.has(l.id)).length;
-  const video = lesson ? youtubeEmbed(lesson.video_url) : null;
+  const isBooklet = lesson?.type === "booklet";
+  const video = lesson && !isBooklet ? youtubeEmbed(lesson.video_url) : null;
   // Consecutive lessons with the same section form one group, so the admin's order (and the numbering) is kept.
   const groups: { section: string; from: number; items: Lesson[] }[] = [];
   lessons.forEach((l, i) => {
@@ -49,88 +62,119 @@ export default async function LearnPage({ params, searchParams }: { params: Prom
     else groups.push({ section, from: i, items: [l] });
   });
   const href = (id: string) => `/learn/${slug}?lesson=${encodeURIComponent(id)}`;
-  const venue = (program.venue as string | null) ?? "";
+  const venue = (program.venue as string | null) ?? "", summary = ((program.summary as string | null) ?? "").trim();
   const batches = (program.batches ?? []) as BatchRow[];
+  const pct = lessons.length ? Math.round((count / lessons.length) * 100) : 0;
+  const note = enrollment && lesson ? ((lesson.id === query.lesson ? await early : null) ?? await getNote(program.id, lesson.id)) : null;
 
-  return (
-    <section className="bg-paper py-8 text-ink on-dark sm:py-12" aria-labelledby="learn-title">
-      <div className="container-x max-w-6xl">
-        <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h1 id="learn-title" className="display text-2xl sm:text-3xl">{program.title}</h1>
-          <Link href="/account" className="inline-flex min-h-11 items-center text-sm font-semibold underline underline-offset-4">My learning</Link>
-        </div>
-        {lessons.length > 0 && (
-          <div className="mt-3 flex items-center gap-4">
-            <progress value={count} max={lessons.length} aria-label="Course progress" className="h-2 w-full overflow-hidden rounded-full bg-wash [&::-moz-progress-bar]:bg-glow [&::-webkit-progress-bar]:bg-line [&::-webkit-progress-value]:bg-glow" />
-            <p className="whitespace-nowrap text-sm text-muted">{count} of {lessons.length} done</p>
-          </div>
-        )}
-        {(venue || batches.length > 0) && (
-          <dl className={`${tileClass} mt-6 grid gap-4 p-5 text-[15px] sm:grid-cols-2`}>
-            {venue && <div><dt className="text-sm text-muted">Where</dt><dd className="mt-1 whitespace-pre-line font-semibold">{venue}</dd></div>}
-            {batches.map((b, i) => (
-              <div key={i}>
-                <dt className="text-sm text-muted">{b.code || "Batch"}</dt>
-                <dd className="mt-1 font-semibold">
-                  {[b.start_date && `Starts ${formatDate(b.start_date)}`, b.end_date && `ends ${formatDate(b.end_date)}`].filter(Boolean).join(", ") || "Dates to be announced"}
-                  {b.schedule && <span className="block font-normal text-muted">{b.schedule}</span>}
-                </dd>
-              </div>
-            ))}
-          </dl>
-        )}
-        <nav aria-label="Course sections" className="mt-6 flex gap-2">
-          {TABS.map(([k, label]) => (
-            <Link key={k} href={`/learn/${slug}?tab=${k}${lesson ? `&lesson=${encodeURIComponent(lesson.id)}` : ""}`} aria-current={k === tab ? "page" : undefined} className="inline-flex min-h-11 items-center rounded-full border border-line-strong px-5 text-sm font-semibold aria-[current=page]:border-transparent aria-[current=page]:bg-glow aria-[current=page]:text-forest">{label}</Link>
-          ))}
-        </nav>
-
-        <div className="mt-6">
-          {tab === "lessons" && (lesson ? (
-            <>
-              {video
-                ? <iframe key={lesson.id} src={video} title={lesson.title} allow="encrypted-media; picture-in-picture; fullscreen" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" className="aspect-video w-full rounded-[var(--radius-lg)] border border-line bg-wash" />
-                : <div className={`${tileClass} grid aspect-video place-items-center p-6 text-center text-muted`}>The video for this lesson has not been added yet.</div>}
-              <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
-                <h2 className="display text-2xl sm:text-3xl">{lesson.title}</h2>
-                <div className="flex flex-wrap gap-2">
-                  {at > 0 && <Link href={href(lessons[at - 1].id)} className={buttonClass("secondary")}>Previous</Link>}
-                  {enrollment && (
-                    <form action={setLessonDone}>
-                      <input type="hidden" name="id" value={program.id} /><input type="hidden" name="slug" value={slug} /><input type="hidden" name="lesson" value={lesson.id} />
-                      <input type="hidden" name="next" value={lessons[at + 1]?.id ?? ""} /><input type="hidden" name="done" value={done.has(lesson.id) ? "0" : "1"} />
-                      <button type="submit" className={buttonClass(done.has(lesson.id) ? "secondary" : "primary")}>{done.has(lesson.id) ? "Mark not done" : at + 1 < lessons.length ? "Mark done, next" : "Mark done"}</button>
-                    </form>
-                  )}
-                </div>
-              </div>
-              <div className="mt-8 space-y-8">
-                {groups.map((g) => (
-                  <div key={g.from}>
-                    {g.section && <h3 className="mb-3 text-lg font-semibold">{g.section}</h3>}
-                    <ol start={g.from + 1} className="grid gap-3 sm:grid-cols-3 lg:grid-cols-6">
-                      {g.items.map((l, i) => (
-                        <li key={l.id} className="flex flex-col">
-                          <Link href={href(l.id)} aria-current={l.id === lesson.id ? "true" : undefined} className={`${tileClass} flex flex-1 flex-col gap-2 p-4 aria-[current=true]:border-glow`}>
-                            <span className="font-mono text-xs font-semibold text-brand-text">{String(g.from + i + 1).padStart(2, "0")}{done.has(l.id) && " done"}</span>
-                            <span className="text-sm font-semibold leading-snug">{l.title}</span>
-                          </Link>
-                        </li>
-                      ))}
-                    </ol>
+  const tabs: TabDef[] = [
+    { id: "overview", label: "Overview" },
+    ...(legacyBooklet ? [{ id: "booklet", label: "Course booklet" }] : []),
+    { id: "links", label: "Links" }, { id: "notes", label: "Notes" },
+  ];
+  const controls = lesson && (
+    <div className="flex min-w-0 flex-wrap gap-2">
+      {at > 0 && <Link href={href(lessons[at - 1].id)} className={buttonClass("secondary")}>Previous</Link>}
+      {at + 1 < lessons.length && <Link href={href(lessons[at + 1].id)} className={buttonClass("secondary")}>Next</Link>}
+      {enrollment && (
+        <form action={setLessonDone}>
+          <input type="hidden" name="id" value={program.id} /><input type="hidden" name="slug" value={slug} /><input type="hidden" name="lesson" value={lesson.id} />
+          <input type="hidden" name="next" value={lessons[at + 1]?.id ?? ""} /><input type="hidden" name="done" value={done.has(lesson.id) ? "0" : "1"} />
+          <button type="submit" className={buttonClass(done.has(lesson.id) ? "secondary" : "primary")}>{done.has(lesson.id) ? "Mark not done" : at + 1 < lessons.length ? "Mark done, next" : "Mark done"}</button>
+        </form>
+      )}
+    </div>
+  );
+  const panels = {
+    overview: (
+      <div className="space-y-5">
+        {lesson && <p className="text-sm text-muted">Lesson {at + 1} of {lessons.length}{lesson.section ? ` · ${lesson.section}` : ""}</p>}
+        <details className={`${tileClass} group`}>
+          <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 px-5 py-2 font-semibold [&::-webkit-details-marker]:hidden">About this course<span aria-hidden className="transition-transform group-open:rotate-90">›</span></summary>
+          <div className="space-y-4 border-t border-line px-5 py-4 text-[15px]">
+            {summary && <p>{summary}</p>}
+            {(venue || batches.length > 0) ? (
+              <dl className="grid gap-4 sm:grid-cols-2">
+                {venue && <div><dt className="text-sm text-muted">Where</dt><dd className="mt-1 whitespace-pre-line font-semibold">{venue}</dd></div>}
+                {batches.map((b, i) => (
+                  <div key={i}>
+                    <dt className="text-sm text-muted">{b.code || "Batch"}</dt>
+                    <dd className="mt-1 font-semibold">
+                      {[b.start_date && `Starts ${formatDate(b.start_date)}`, b.end_date && `ends ${formatDate(b.end_date)}`].filter(Boolean).join(", ") || "Dates to be announced"}
+                      {b.schedule && <span className="block font-normal text-muted">{b.schedule}</span>}
+                    </dd>
                   </div>
                 ))}
-              </div>
-            </>
-          ) : <EmptyTile title="No lessons yet" body="Lessons will appear here as soon as they are added." />)}
+              </dl>
+            ) : !summary && <p className="text-muted">Nothing more to show yet.</p>}
+          </div>
+        </details>
+      </div>
+    ),
+    booklet: <Reading source={legacyBooklet} />,
+    links: links.length > 0
+      ? <ul className="grid gap-3 sm:grid-cols-2">{links.map((l, i) => <li key={i}><a href={l.url} target="_blank" rel="noopener noreferrer" className={`${tileClass} flex min-h-16 items-center break-words px-5 font-semibold underline-offset-4 hover:underline`}>{l.title}<span className="sr-only"> (opens in a new tab)</span></a></li>)}</ul>
+      : <EmptyTile as="h3" title="No links yet" body="Useful links for this program will appear here." />,
+    notes: !lesson ? <p className="text-muted">Pick a lesson to take notes on it.</p>
+      : !note ? <p className="text-muted">Notes are for enrolled students.</p>
+      : note.state === "off" ? <EmptyTile as="h3" title="Notes aren't switched on yet" body="Your lessons work as usual. Private notes will appear here once they are turned on." />
+      : note.state === "error" ? <EmptyTile as="h3" title="Your notes did not load" body="Reload the page to try again." />
+      : <NotesEditor key={lesson.id} programId={program.id} slug={slug} lessonId={lesson.id} initial={note.body} preview={note.body.trim() ? <Markdown source={note.body} /> : null} />,
+  };
 
-          {tab === "booklet" && (booklet.length > 0
-            ? <article className="light-surface mx-auto max-w-3xl space-y-5 rounded-[var(--radius-lg)] p-6 text-[17px] leading-relaxed sm:p-10">{booklet.map((t, i) => <p key={i} className="whitespace-pre-line">{t}</p>)}</article>
-            : <EmptyTile title="No booklet yet" body="Reading material for this program will appear here." />)}
+  return (
+    <section className="bg-paper py-4 text-ink on-dark sm:py-6" aria-labelledby="learn-title">
+      <div className="container-x max-w-[90rem]">
+        <header className="flex flex-wrap items-center gap-x-6 gap-y-2">
+          <h1 id="learn-title" className="display min-w-0 flex-1 break-words text-xl sm:text-2xl">{program.title}</h1>
+          {lessons.length > 0 && (
+            <div className="flex min-w-48 items-center gap-3 max-sm:w-full">
+              <progress value={count} max={lessons.length} aria-label="Course progress" className="h-2 w-full min-w-24 overflow-hidden rounded-full bg-wash [&::-moz-progress-bar]:bg-glow [&::-webkit-progress-bar]:bg-line [&::-webkit-progress-value]:bg-glow" />
+              <p className="whitespace-nowrap text-sm text-muted">{pct}% · {count}/{lessons.length}<span className="sr-only"> lessons done</span></p>
+            </div>
+          )}
+          <Link href="/account" className="inline-flex min-h-11 items-center text-sm font-semibold underline underline-offset-4">My learning</Link>
+        </header>
 
-          {tab === "links" && (links.length > 0
-            ? <ul className="grid gap-3 sm:grid-cols-2">{links.map((l, i) => <li key={i}><a href={l.url} target="_blank" rel="noopener noreferrer" className={`${tileClass} flex min-h-16 items-center px-5 font-semibold underline-offset-4 hover:underline`}>{l.title}<span className="sr-only"> (opens in a new tab)</span></a></li>)}</ul>
-            : <EmptyTile title="No links yet" body="Useful links for this program will appear here." />)}
+        {/* One grid, one Outline. lg: video+controls and tabs stack in column 1, the outline is column 2 spanning both rows (sticky).
+            Below lg the cells just follow DOM order: video, course content, tabs. */}
+        <div className="mt-3 grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start">
+          <div className="min-w-0 lg:col-start-1 lg:row-start-1">
+            {lesson ? (
+              <>
+                {isBooklet ? (
+                  <>
+                    <h2 className="display min-w-0 break-words text-xl sm:text-2xl">{lesson.title}</h2>
+                    <div className="mt-3">{controls}</div>
+                    <div className="mt-4">{lesson.body.trim() ? <Reading source={lesson.body} /> : <div className={`${tileClass} grid min-h-48 place-items-center p-6 text-center text-muted`}>The text for this lesson has not been added yet.</div>}</div>
+                    {/* A long booklet buries the buttons above, so they come again at the end of the article. */}
+                    <div className="mt-6">{controls}</div>
+                  </>
+                ) : (
+                  <>
+                    {video
+                      ? <div className="relative aspect-video w-full max-w-full overflow-hidden rounded-[var(--radius-lg)] border border-line bg-wash"><iframe key={lesson.id} src={video} title={lesson.title} allow="encrypted-media; picture-in-picture; fullscreen" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" className="absolute inset-0 h-full w-full border-0" /></div>
+                      : <div className={`${tileClass} grid aspect-video w-full place-items-center p-6 text-center text-muted`}>The video for this lesson has not been added yet.</div>}
+                    <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+                      <h2 className="display min-w-0 break-words text-xl sm:text-2xl">{lesson.title}</h2>
+                      {controls}
+                    </div>
+                  </>
+                )}
+              </>
+            ) : <EmptyTile title="No lessons yet" body="Lessons will appear here as soon as they are added." />}
+          </div>
+
+          {lessons.length > 0 && (
+            // The sidebar sits one gap below the floating header (--header-bottom) and is capped to the space under it, so it scrolls inside itself.
+            <aside aria-label="Course content" className="min-w-0 lg:sticky lg:top-[calc(var(--header-bottom)+0.75rem)] lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:max-h-[calc(100dvh-var(--header-bottom)-1.5rem)] lg:overflow-y-auto lg:overscroll-contain">
+              <CourseContent summary={<>Course content{lesson && <span className="ml-2 text-sm font-normal text-muted">Lesson {at + 1} of {lessons.length}</span>}</>}>
+                <Outline groups={groups} current={lesson?.id} done={done} href={href} />
+              </CourseContent>
+            </aside>
+          )}
+
+          <div className="min-w-0 lg:col-start-1 lg:row-start-2"><LessonTabs tabs={tabs} panels={panels} initial={TAB_IDS.includes(query.tab ?? "") ? query.tab! : "overview"} /></div>
         </div>
       </div>
     </section>

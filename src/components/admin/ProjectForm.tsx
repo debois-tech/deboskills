@@ -3,7 +3,7 @@ import { useAdminForm } from "./useAdminForm";
 import { saveProject } from "@/app/admin/(app)/projects/actions";
 import { PROGRAM_STATUSES, type StudentProject } from "@/lib/data/types";
 import { ImagePicker } from "./ImagePicker";
-import { FormGroup as Group, adminButton, adminField, adminLabel, FormFooter } from "./ui";
+import { FormGroup as Group, adminField, adminLabel, FormFooter, SaveButton } from "./ui";
 
 /** Create or edit a student project. */
 export function ProjectForm({ project: p, programs, media }: { project?: StudentProject; programs: { id: string; title: string }[]; media: { path: string; alt: string }[] }) {
@@ -42,7 +42,7 @@ export function ProjectForm({ project: p, programs, media }: { project?: Student
       </Group>
 
       <FormFooter>
-        <button type="submit" disabled={pending} className={adminButton}>{pending ? "Saving…" : p ? "Save changes" : "Create project"}</button>
+        <SaveButton pending={pending} label={p ? "Save changes" : "Save new project"} />
       </FormFooter>
     </form>
   );

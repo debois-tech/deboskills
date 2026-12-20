@@ -6,11 +6,12 @@ import type { Tag } from "@/lib/data/types";
 import { saveProgram } from "@/app/admin/(app)/actions";
 import { CERT_RELATIONSHIPS, CERT_RELATIONSHIP_LABEL, DELIVERY_MODES, LEVEL_LABEL, MODE_LABEL, PROGRAM_STATUSES, SKILL_LEVELS, type Program } from "@/lib/data/types";
 import { ImagePicker } from "./ImagePicker";
-import { LessonsEditor, type LessonRow } from "./LessonsEditor";
+import type { StoredLesson } from "@/lib/lessons";
+import { LessonsEditor } from "./LessonsEditor";
 import { RowsEditor } from "./RowsEditor";
-import { FormGroup as Group, adminButton, adminButtonQuiet, adminField, adminLabel, FormFooter } from "./ui";
+import { FormGroup as Group, adminField, adminLabel, FormFooter, FormBack, FormNext, SaveButton } from "./ui";
 
-export type ProgramContent = { lessons: LessonRow[]; booklet: string; links: { title: string; url: string }[] };
+export type ProgramContent = { lessons: StoredLesson[]; booklet: string; links: { title: string; url: string }[] };
 const STEPS = ["Basics", "Lessons and materials", "Price", "Tags and publish"];
 /** Which step shows the field behind a server-side error. Anything not listed is on Basics. */
 const ERROR_STEP: Record<string, number> = { modules: 1, lessons: 1, links: 1, feeAmount: 2, discountedFeeAmount: 2, registrationDeadline: 2, faqs: 3, image: 3 };
@@ -123,13 +124,23 @@ function Form({ program, media, categories, certifications, tags, content, initi
       </div>
 
       <div hidden={step !== 1} className="space-y-10">
-      <Group title="Recorded lessons" hint="Upload each video to YouTube as Unlisted, then paste its link. Only enrolled students see these lessons here (plus any you mark as a free preview), but anyone who has an unlisted link can watch that video. Lesson titles are shown on the public page.">
+      <Group title="Lessons" hint="Each lesson is either a video or a booklet. For a video, upload it to YouTube as Unlisted, then paste its link; for a booklet, write or import the text. Only enrolled students see these lessons here (plus any you mark as a free preview), but anyone who has an unlisted link can watch that video. Lesson titles are shown on the public page.">
         <LessonsEditor initial={content?.lessons ?? []} error={e.lessons} />
       </Group>
 
-      <Group title="Booklet" hint="Reading material for enrolled students. Plain text, blank line between paragraphs.">
-        <div><label htmlFor="booklet" className="sr-only">Booklet</label><textarea id="booklet" name="booklet" rows={10} defaultValue={content?.booklet} className={adminField} /></div>
-      </Group>
+      {/* The course-level booklet moved into booklet lessons. Anything still stored there is carried through unchanged so a save never wipes it (the learn page shows it as a "Course booklet" tab); ticking the box below is the only way to clear it. */}
+      <input type="hidden" name="booklet" defaultValue={content?.booklet ?? ""} />
+      {content?.booklet?.trim() && (
+        <details className="rounded-[var(--radius)] border border-line p-4">
+          <summary className="cursor-pointer font-semibold">Course booklet (legacy)</summary>
+          <div className="mt-3 space-y-3">
+            <p className="text-sm text-muted">Move this text into a Booklet lesson below, then it can be removed.</p>
+            <label htmlFor="legacyBooklet" className="sr-only">Course booklet (legacy), read only</label>
+            <textarea id="legacyBooklet" readOnly rows={8} defaultValue={content.booklet} className={`${adminField} font-mono text-sm`} />
+            <label className="flex min-h-11 items-center gap-3 font-semibold"><input type="checkbox" name="removeBooklet" className="size-5 accent-[var(--brand)]" />Remove this legacy booklet when saving</label>
+          </div>
+        </details>
+      )}
 
       <Group title="Links" hint="Shown to enrolled students in the Links tab.">
         <RowsEditor name="links" itemLabel="Link" error={e.links}
@@ -228,10 +239,10 @@ function Form({ program, media, categories, certifications, tags, content, initi
 
       </div>
 
-      <FormFooter className="flex flex-wrap gap-3">
-        {step > 0 && <button type="button" onClick={() => setStep(step - 1)} className={adminButtonQuiet}>Back</button>}
-        {step < STEPS.length - 1 && <button key="next" type="button" onClick={() => setStep(step + 1)} className={p ? adminButtonQuiet : adminButton}>Next</button>}
-        {(p || step === STEPS.length - 1) && <button key="save" type="submit" disabled={pending} className={adminButton}>{pending ? "Saving…" : p ? "Save changes" : "Create program"}</button>}
+      <FormFooter
+        back={step > 0 ? <FormBack key="back" onClick={() => setStep(step - 1)} /> : undefined}
+        next={step < STEPS.length - 1 ? <FormNext key="next" onClick={() => setStep(step + 1)} /> : undefined}>
+        {(p || step === STEPS.length - 1) ? <SaveButton key="save" pending={pending} label={p ? "Save changes" : "Save new program"} /> : <span aria-hidden />}
       </FormFooter>
     </form>
   );

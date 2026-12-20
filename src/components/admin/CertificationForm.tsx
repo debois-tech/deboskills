@@ -6,7 +6,7 @@ import { PROGRAM_STATUSES } from "@/lib/data/types";
 import { ImagePicker } from "./ImagePicker";
 import { RowsEditor } from "./RowsEditor";
 import { CostFields, TagsField } from "./StudentFields";
-import { FormGroup as Group, adminButton, adminField, adminLabel, FormFooter } from "./ui";
+import { FormGroup as Group, adminField, adminLabel, FormFooter, SaveButton } from "./ui";
 
 type Props = {
   tags: import("@/lib/data/types").Tag[];
@@ -135,7 +135,7 @@ export function CertificationForm({ cert, media, categories, providers, tags }: 
       </Group>
 
       <FormFooter>
-        <button type="submit" disabled={pending} className={adminButton}>{pending ? "Saving…" : c ? "Save changes" : "Create certification"}</button>
+        <SaveButton pending={pending} label={c ? "Save changes" : "Save new certification"} />
       </FormFooter>
     </form>
   );

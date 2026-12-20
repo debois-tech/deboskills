@@ -5,6 +5,7 @@ import { requireRole, ROLES } from "@/lib/admin/auth";
 import { CERTIFICATION_SELECT, rowToCertification } from "@/lib/data/map";
 import { supabaseConfigured } from "@/lib/data/mode";
 import type { Certification } from "@/lib/data/types";
+import { notesTableMissing } from "@/lib/student/notes";
 import { noticeKind, type NoticeKind } from "@/lib/student/notices";
 import { serverClient } from "@/lib/supabase/server";
 
@@ -71,3 +72,18 @@ export const getTickets = cache(async (): Promise<Ticket[]> => {
     };
   }).sort((a, b) => (a.startsAt ?? "9").localeCompare(b.startsAt ?? "9"));
 });
+
+export type NoteLoad = { state: "ok"; body: string } | { state: "off" } | { state: "error" };
+
+/** The signed-in student's own note for one lesson (always filtered by their user id; Row Level Security hides everyone else's anyway). Never throws: the learn page must work without notes. */
+export async function getNote(programId: string, lessonId: string): Promise<NoteLoad> {
+  const user = await getStudent();
+  const { data, error } = await (await serverClient()).from("lesson_notes").select("body")
+    .eq("user_id", user.userId).eq("program_id", programId).eq("lesson_id", lessonId).maybeSingle();
+  if (error) {
+    if (notesTableMissing(error)) return { state: "off" };
+    console.error("lesson_notes", error.message);
+    return { state: "error" };
+  }
+  return { state: "ok", body: (data?.body as string | undefined) ?? "" };
+}

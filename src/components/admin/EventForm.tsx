@@ -7,7 +7,7 @@ import { ImagePicker } from "./ImagePicker";
 import { RowsEditor } from "./RowsEditor";
 import { CostFields, TagsField } from "./StudentFields";
 import type { Tag } from "@/lib/data/types";
-import { FormGroup as Group, adminButton, adminField, adminLabel, FormFooter } from "./ui";
+import { FormGroup as Group, adminField, adminLabel, FormFooter, SaveButton } from "./ui";
 
 const modeOptions = [{ value: "", label: "Not set" }, ...DELIVERY_MODES.map((m) => ({ value: m, label: MODE_LABEL[m] }))];
 
@@ -93,7 +93,7 @@ export function EventForm({ event: ev, media, tags, joinUrl = "" }: { event?: Si
       </Group>
 
       <FormFooter>
-        <button type="submit" disabled={pending} className={adminButton}>{pending ? "Saving…" : ev ? "Save changes" : "Create event"}</button>
+        <SaveButton pending={pending} label={ev ? "Save changes" : "Save new event"} />
       </FormFooter>
     </form>
   );

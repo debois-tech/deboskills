@@ -3,7 +3,7 @@ import { saveSettings } from "@/app/admin/(app)/settings/actions";
 import type { SiteSettings } from "@/lib/site-settings";
 import { ImagePicker } from "./ImagePicker";
 import { RowsEditor } from "./RowsEditor";
-import { FormGroup as Group, adminButton, adminField, adminLabel, FormFooter } from "./ui";
+import { FormGroup as Group, adminField, adminLabel, FormFooter, SaveButton } from "./ui";
 import { useAdminForm } from "./useAdminForm";
 
 /** Contact details, social links, logo and tagline. `stored` holds what the database has; empty fields use the environment value on the site. */
@@ -37,7 +37,7 @@ export function SettingsForm({ stored, media }: { stored: SiteSettings; media: {
       </Group>
 
       <FormFooter>
-        <button type="submit" disabled={pending} className={adminButton}>{pending ? "Saving…" : "Save settings"}</button>
+        <SaveButton pending={pending} label="Save settings" />
       </FormFooter>
     </form>
   );

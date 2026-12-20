@@ -1,5 +1,6 @@
 import { CERT_RELATIONSHIPS, DELIVERY_MODES, PROGRAM_STATUSES, SKILL_LEVELS, type CertRelationship, type DeliveryMode, type ProgramStatus, type SkillLevel } from "@/lib/data/types";
 import { isUuid } from "@/lib/ids";
+import { BOOKLET_MAX_CHARS, LESSON_TYPES, type StoredLesson } from "@/lib/lessons";
 import { videoLinkProblem } from "@/lib/student/youtube";
 import { httpUrl } from "@/lib/url";
 
@@ -18,7 +19,7 @@ export type ProgramInput = {
   certifications: { certificationId: string; relationship: CertRelationship }[];
   tagIds: string[]; isPaid: boolean; talkToUs: boolean; venue: string;
   /** what enrolled students get; a lesson keeps its id across saves so their progress stays attached to it */
-  content: { lessons: { id: string; title: string; video_url: string; section: string; preview: boolean }[]; booklet: string; links: { title: string; url: string }[] };
+  content: { lessons: (StoredLesson & { section: string; preview: boolean })[]; booklet: string; links: { title: string; url: string }[] };
 };
 export type ProgramErrors = Partial<Record<string, string>>;
 
@@ -45,7 +46,8 @@ export function readRows(fd: FormData, prefix: string, max = 60): Rows {
 }
 
 export const pick = <T extends string>(list: readonly T[], v: string): T | null => (list as readonly string[]).includes(v) ? (v as T) : null;
-export const text = (fd: FormData, k: string, max: number) => { const v = fd.get(k); return typeof v === "string" ? v.trim().slice(0, max) : ""; };
+/** Browsers submit textarea line breaks as CRLF; normalise to LF first so the limit counts what the author sees (and the booklet box's own counter) and nothing is cut silently. */
+export const text = (fd: FormData, k: string, max: number) => { const v = fd.get(k); return typeof v === "string" ? v.replace(/\r\n?/g, "\n").trim().slice(0, max) : ""; };
 export const checked = (fd: FormData, k: string) => fd.get(k) === "on";
 
 /** Whole rupees from a form field ("12,500" or "₹12500"). Empty = not published (null). Anything else that is not a whole number is an error. */
@@ -101,13 +103,21 @@ export function parseProgramForm(fd: FormData): { value: ProgramInput; errors: P
   const lessonRows = readRows(fd, "lessons", 501);
   // A link that was already stored keeps working as it did, so an old Vimeo or Drive lesson does not block saving the fee.
   const stored = new Set(lessonRows.map((r) => (r.saved ?? "").trim()).filter((u) => u && httpUrl(u)));
+  // A lesson is a video OR a booklet: only the active type's field is kept, whatever else the form carried.
   const lessons = lessonRows
-    .map((r) => ({ id: isUuid(r.id ?? "") ? r.id : crypto.randomUUID(), title: (r.title ?? "").trim().slice(0, 200), video_url: (r.video_url ?? "").trim().slice(0, 300), section: (r.section ?? "").trim().slice(0, 120), preview: r.preview === "on" }))
-    .filter((l) => l.title || l.video_url);
-  for (const [i, l] of lessons.entries()) {
-    const problem = l.title ? (stored.has(l.video_url) ? "" : videoLinkProblem(l.video_url)) : "Give this lesson a title.";
+    .map((r) => {
+      const typeRaw = (r.type ?? "").trim(), type = pick(LESSON_TYPES, typeRaw);
+      const base = { id: isUuid(r.id ?? "") ? r.id : crypto.randomUUID(), title: (r.title ?? "").trim().slice(0, 200), section: (r.section ?? "").trim().slice(0, 120), preview: r.preview === "on" };
+      const video_url = (r.video_url ?? "").trim().slice(0, 300), body = (r.body ?? "").replace(/\r\n?/g, "\n").trim(); // over-limit is an error below, never a silent cut
+      return { badType: typeRaw && !type, l: type === "booklet" ? { ...base, type: "booklet" as const, body } : { ...base, type: "video" as const, video_url } };
+    })
+    .filter(({ l }) => l.title || (l.type === "booklet" ? l.body : l.video_url));
+  for (const [i, { badType, l }] of lessons.entries()) {
+    const tooLong = l.type === "booklet" && l.body.length > BOOKLET_MAX_CHARS;
+    const problem = badType ? "Choose Video or Booklet." : l.title ? (tooLong ? `The booklet is ${l.body.length.toLocaleString("en-IN")} characters; the most a booklet can hold is ${BOOKLET_MAX_CHARS.toLocaleString("en-IN")}. Shorten it or split it into two lessons.` : l.type === "booklet" || stored.has(l.video_url) ? "" : videoLinkProblem(l.video_url)) : "Give this lesson a title.";
     if (problem) { errors.lessons = `Lesson ${i + 1}${l.title ? ` (${l.title})` : ""}: ${problem}`; break; }
   }
+  if (lessons.reduce((n, { l }) => n + (l.type === "booklet" ? l.body.length : 0), 0) > 1_000_000) errors.lessons = "The booklets together are too long (over 1,000,000 characters). Shorten or split them.";
   if (lessons.length > 500) errors.lessons = "A program can have up to 500 lessons.";
   const links = readRows(fd, "links")
     .map((r) => ({ title: (r.title ?? "").trim().slice(0, 160), url: httpUrl((r.url ?? "").trim().slice(0, 300)) }))
@@ -118,7 +128,7 @@ export function parseProgramForm(fd: FormData): { value: ProgramInput; errors: P
     errors,
     value: {
       tagIds: readTagIds(fd), isPaid: checked(fd, "isPaid"), talkToUs: checked(fd, "talkToUs"), venue: text(fd, "venue", 600),
-      content: { lessons, booklet: text(fd, "booklet", 100000), links: links.map((l) => ({ ...l, url: l.url ?? "" })) },
+      content: { lessons: lessons.map(({ l }) => l), booklet: checked(fd, "removeBooklet") ? "" : text(fd, "booklet", 100000), links: links.map((l) => ({ ...l, url: l.url ?? "" })) },
       title, slug, categoryId: categoryRaw && isUuid(categoryRaw) ? categoryRaw : null, summary: text(fd, "summary", 400), overview: text(fd, "overview", 8000), duration: text(fd, "duration", 60),
       mode: pick(DELIVERY_MODES, modeRaw), level: pick(SKILL_LEVELS, levelRaw),
       targetAudience: text(fd, "targetAudience", 2000), prerequisites: text(fd, "prerequisites", 2000), eligibility: text(fd, "eligibility", 2000),

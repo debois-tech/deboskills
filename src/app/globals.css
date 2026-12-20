@@ -86,6 +86,13 @@ body {
 .container-x { width: min(var(--container), 100% - 2rem); margin-inline: auto; }
 @media (min-width: 640px) { .container-x { width: min(var(--container), 100% - 3rem); } }
 
+/* A row of tabs / pills that may scroll sideways on a phone. overflow-x:auto alone makes overflow-y compute to auto too, so ANY 1px of
+   vertical overhang (a -1px margin, a focus ring) drew a tiny vertical scrollbar. Hence: clip the y axis, hide the bars, and from sm up
+   (where the row always fits) it is not a scroll container at all. Draw selected underlines with an inset shadow, never an overhang. */
+.scroll-row, .scroll-row-always { overflow-x: auto; overflow-y: clip; scrollbar-width: none; -ms-overflow-style: none; }
+.scroll-row::-webkit-scrollbar, .scroll-row-always::-webkit-scrollbar { display: none; width: 0; height: 0; }
+@media (min-width: 640px) { .scroll-row { overflow: visible; } }
+
 .skip-link { position: absolute; left: 1rem; top: -4rem; z-index: 100; background: var(--forest); color: var(--on-dark); padding: 0.75rem 1rem; border-radius: var(--radius-sm); }
 .skip-link:focus { top: 0.75rem; }
 
