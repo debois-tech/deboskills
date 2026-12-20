@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useRef, useState, type ChangeEvent, type FormEvent } from "react";
+import { fieldClass as field, labelClass as lbl } from "@/components/ui";
 import { track } from "@/lib/analytics";
 import { emptyInternshipApplication, INTERNSHIP_LIMITS, RESUME_MAX_BYTES, validateInternshipApplication, type InternshipFieldErrors, type InternshipApplicationInput } from "@/lib/internships";
 
@@ -17,9 +18,6 @@ const FAIL_COPY: Record<string, string> = {
 };
 // A stand-in used only to run the shared validator before the real file has been uploaded.
 const PLACEHOLDER = "uploads/00000000-0000-4000-8000-000000000000.pdf";
-
-const field = "mt-1 block min-h-11 w-full rounded-[var(--radius-sm)] border border-line-strong bg-wash px-3 py-2 text-ink aria-[invalid=true]:border-2 aria-[invalid=true]:border-error";
-const lbl = "block text-sm font-semibold";
 
 /** Apply for one internship. The PDF goes straight from the browser to private storage through a one-time link; the form then sends only its name. */
 export function InternshipApplyForm({ internship }: { internship: { slug: string; title: string } }) {

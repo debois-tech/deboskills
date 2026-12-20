@@ -3,7 +3,7 @@ import { useAdminForm } from "./useAdminForm";
 import { saveProject } from "@/app/admin/(app)/projects/actions";
 import { PROGRAM_STATUSES, type StudentProject } from "@/lib/data/types";
 import { ImagePicker } from "./ImagePicker";
-import { FormGroup as Group, adminButton, adminField, adminLabel } from "./ui";
+import { FormGroup as Group, adminButton, adminField, adminLabel, FormFooter } from "./ui";
 
 /** Create or edit a student project. */
 export function ProjectForm({ project: p, programs, media }: { project?: StudentProject; programs: { id: string; title: string }[]; media: { path: string; alt: string }[] }) {
@@ -41,9 +41,9 @@ export function ProjectForm({ project: p, programs, media }: { project?: Student
         <label className="flex min-h-11 items-center gap-3 font-semibold"><input type="checkbox" name="isFeatured" defaultChecked={p?.isFeatured} className="size-5 accent-[var(--brand)]" />Featured project (listed first)</label>
       </Group>
 
-      <div className="sticky bottom-0 -mx-5 border-t border-line bg-paper px-5 py-4 sm:-mx-8 sm:px-8">
+      <FormFooter>
         <button type="submit" disabled={pending} className={adminButton}>{pending ? "Saving…" : p ? "Save changes" : "Create project"}</button>
-      </div>
+      </FormFooter>
     </form>
   );
 }

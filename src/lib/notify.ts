@@ -2,7 +2,7 @@ import "server-only";
 import { Resend } from "resend";
 import { INTENTS, SITE } from "@/content/site";
 import { getSiteSettings } from "@/lib/data/site";
-import type { LeadInput } from "./leads";
+import type { LeadInput, TalkInput } from "./leads";
 
 const oneLine = (s: string) => s.replace(/[\r\n]+/g, " ").trim().slice(0, 120);
 /** Who gets the team mail: the addresses set in /admin/forms for that form, else LEAD_EMAIL_TO. */
@@ -58,6 +58,22 @@ async function notifySubmission(m: {
 const message = (text: string) => (text ? `\nMessage:\n${text}` : false);
 /** "Label: value" on one line, or false when the value is empty so the row drops out. */
 const opt = (label: string, v: string) => (v ? `${label}: ${oneLine(v)}` : false);
+
+/**
+ * A "Talk to us" popup lead. Nothing is stored. Goes by email to LEAD_EMAIL_TO through the same Resend setup as every other form; with that
+ * (or RESEND_API_KEY / LEAD_EMAIL_FROM) unset it is only logged, so the visitor still sees success.
+ * ponytail: set LEAD_EMAIL_TO + RESEND_API_KEY + LEAD_EMAIL_FROM to go live. Add a table (with its migration) when leads must be searchable in the admin.
+ */
+export async function deliverTalkLead(l: TalkInput): Promise<boolean> {
+  const to = teamInbox();
+  const text = compose([`Talk to us request on ${SITE.name}`, "", `Name: ${oneLine(l.name)}`, `City: ${oneLine(l.city)}`, `State: ${oneLine(l.state)}`, `Phone: ${oneLine(l.phone)}`, `Email: ${oneLine(l.email)}`, opt("Page", l.source)]);
+  // Production must set LEAD_EMAIL_TO, RESEND_API_KEY and LEAD_EMAIL_FROM; without them the lead is only logged (masked) and the visitor still sees success.
+  const masked = `${l.name ? l.name[0] + "***" : ""} | ${l.email.replace(/^(.).*(@.*)$/, "$1***$2")} | ${l.phone.replace(/.(?=.{2})/g, "*")} | ${oneLine(l.city)}, ${oneLine(l.state)}`;
+  if (!process.env.RESEND_API_KEY || !process.env.LEAD_EMAIL_FROM || !to.length) { console.info("talk-to-us lead (email not configured):", masked); return true; }
+  const sent = await sendMail({ to, replyTo: l.email, subject: `Talk to us: ${oneLine(l.name)}`, text });
+  if (!sent) console.info("talk-to-us lead (email failed):", masked);
+  return sent;
+}
 
 /** A new or repeat enquiry. Team only (an enquiry gets no automatic receipt). */
 export function notifyNewLead(lead: LeadInput, info: { leadId: string; isNew: boolean; programTitle: string; certificationName: string }, team: string[] = []): Promise<boolean> {

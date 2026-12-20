@@ -27,12 +27,12 @@ export async function SiteFooter() {
         <div className="grid grid-cols-2 gap-x-6 gap-y-10 md:grid-cols-4">
           {columns.map((c) => (
             <nav key={c.heading} aria-label={c.heading}>
-              <p className={heading}>{c.heading}</p>
+              <h2 className={heading}>{c.heading}</h2>
               <ul>{c.links.map((l) => <li key={l.href + l.label}><FooterLink l={l} /></li>)}</ul>
             </nav>
           ))}
           <div>
-            <p className={heading}>Part of DeboisTech</p>
+            <h2 className={heading}>Part of DeboisTech</h2>
             <address className="not-italic">
               <ul>
                 <li><a href={SITE.parent.url} target="_blank" rel="noopener noreferrer" className={linkClass}>deboistech.in<span className="sr-only"> (opens in a new tab)</span></a></li>

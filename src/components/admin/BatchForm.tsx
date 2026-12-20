@@ -2,7 +2,7 @@
 import { useAdminForm } from "./useAdminForm";
 import { saveBatch } from "@/app/admin/(app)/catalog-actions";
 import { BATCH_LABEL, BATCH_STATUSES, DELIVERY_MODES, MODE_LABEL, type Batch } from "@/lib/data/types";
-import { FormGroup as Group, adminButton, adminField, adminLabel } from "./ui";
+import { FormGroup as Group, adminButton, adminField, adminLabel, FormFooter } from "./ui";
 
 const modeOptions = [{ value: "", label: "Not set" }, ...DELIVERY_MODES.map((m) => ({ value: m, label: MODE_LABEL[m] }))];
 
@@ -52,9 +52,9 @@ export function BatchForm({ batch, programs, programId }: { batch?: Batch & { is
         </div>
       </Group>
 
-      <div className="sticky bottom-0 -mx-5 border-t border-line bg-paper px-5 py-4 sm:-mx-8 sm:px-8">
+      <FormFooter>
         <button type="submit" disabled={pending} className={adminButton}>{pending ? "Saving…" : b ? "Save changes" : "Create batch"}</button>
-      </div>
+      </FormFooter>
     </form>
   );
 }

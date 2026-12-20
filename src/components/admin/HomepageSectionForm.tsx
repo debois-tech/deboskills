@@ -3,7 +3,7 @@ import { saveSection } from "@/app/admin/(app)/homepage/actions";
 import { FIELDS, HOME_SECTION_LABEL, IMAGE_KEYS, type HomeSection } from "@/lib/home-sections";
 import { ImagePicker } from "./ImagePicker";
 import { RowsEditor } from "./RowsEditor";
-import { FormGroup as Group, adminButton, adminField, adminLabel } from "./ui";
+import { FormGroup as Group, adminButton, adminField, adminLabel, FormFooter } from "./ui";
 import { useAdminForm } from "./useAdminForm";
 
 /** Edit one homepage section (saved to the draft). Only the fields that section owns are shown. Empty text falls back to the default copy. */
@@ -88,10 +88,10 @@ export function HomepageSectionForm({ section: s, items, media }: { section: Hom
         </Group>
       )}
 
-      <div className="sticky bottom-0 -mx-5 border-t border-line bg-paper px-5 py-4 sm:-mx-8 sm:px-8">
+      <FormFooter>
         <button type="submit" disabled={pending} className={adminButton}>{pending ? "Saving…" : "Save to draft"}</button>
         <span className="ml-4 text-sm text-muted">Saving does not change the live homepage.</span>
-      </div>
+      </FormFooter>
     </form>
   );
 }

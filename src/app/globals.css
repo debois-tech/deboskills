@@ -9,9 +9,7 @@
   --forest: #000000;     /* pure black */
   --paper: #0a0a0a;      /* base page */
   --wash: #141414;       /* raised dark surface: cards, panels */
-  --forest-2: #141414;
   --forest-3: #1f1f1f;   /* highest dark step: active states */
-  --mint: #141414;       /* historical name, not green */
   /* text */
   --ink: #fafafa;
   --ink-muted: #a3a3a3;
@@ -33,14 +31,13 @@
   --radius-lg: 20px;
   --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
   --container: 1200px;
-  --header-h: 68px;
+  /* Bottom edge of the floating header pill (safe-area aware) plus a gap: where the mobile menu and the sticky subnav start. */
+  --header-bottom: calc(max(0.75rem, env(safe-area-inset-top)) + 4rem);
 }
 
 @theme inline {
   --color-forest: var(--forest);
-  --color-forest-2: var(--forest-2);
   --color-forest-3: var(--forest-3);
-  --color-mint: var(--mint);
   --color-wash: var(--wash);
   --color-paper: var(--paper);
   --color-ink: var(--ink);
@@ -61,7 +58,7 @@
 
 html {
   scroll-behavior: smooth;
-  scroll-padding-top: calc(var(--header-h) + 16px);
+  scroll-padding-top: calc(var(--header-bottom) + 3.5rem); /* header + sticky subnav; the one scroll offset, so sections carry no scroll-margin */
   -webkit-text-size-adjust: 100%;
 }
 ::selection { background: var(--brand-glow); color: var(--forest); }
@@ -93,7 +90,14 @@ body {
 .skip-link:focus { top: 0.75rem; }
 
 /* ---------- Display type ---------- */
-.display { font-weight: 700; letter-spacing: -0.04em; line-height: 1.02; text-wrap: balance; }
+.display { font-weight: 700; letter-spacing: -0.02em; line-height: 1.02; text-wrap: balance; }
+
+/* Floating WhatsApp button. BuyBar publishes its own height as --bar-h on <html>, so the button sits above the bar at any size. */
+.fab { bottom: max(1rem, env(safe-area-inset-bottom)); }
+@media (min-width: 640px) { .fab { bottom: max(1.5rem, env(safe-area-inset-bottom)); } }
+@media (max-width: 1023px) { .fab { bottom: calc(max(1rem, env(safe-area-inset-bottom)) + var(--bar-h, 0px)); } }
+/* The default ring is green: invisible against a white footer, so the button gets a dark ring with a light offset. */
+.fab:focus-visible { outline: 3px solid #0a0a0a; outline-offset: 3px; box-shadow: 0 0 0 3px #fafafa; border-radius: 9999px; }
 
 /* ---------- In-view choreography (JS sets data-inview; no-JS and server HTML see everything) ---------- */
 .reveal { transition: opacity 0.8s var(--ease), transform 0.8s var(--ease); transition-delay: var(--d, 0s); }
@@ -114,7 +118,7 @@ body {
 .light-surface {
   --ink: #0a0a0a; --ink-muted: #525252; --line: #d4d4d4; --line-strong: #8c8c8c;
   --brand: #1f7a3a; --brand-text: #1f7a3a; --brand-logo: #1f7a3a;
-  --wash: #f5f5f5; --paper: #ffffff; --forest: #0a0a0a; --forest-2: #f5f5f5; --forest-3: #ebebeb; --mint: #f5f5f5;
+  --wash: #f5f5f5; --paper: #ffffff; --forest: #0a0a0a; --forest-3: #ebebeb;
   --error: #b42318; --error-bg: #fdecea;
   background: #ffffff; color: #0a0a0a; color-scheme: light;
 }
@@ -157,6 +161,8 @@ main section { content-visibility: auto; contain-intrinsic-size: auto 900px; }
   transition: background-color 0.35s ease, box-shadow 0.35s ease, border-color 0.35s ease, max-width 0.45s var(--ease), height 0.35s var(--ease);
 }
 .glass-pill { max-width: 1200px; height: 3.5rem; }
+/* A full-width-capable glass strip (the sticky subnav): the pill's material without its fixed height. */
+.glass-bar { background: var(--g-bg); border: 1px solid var(--g-edge); -webkit-backdrop-filter: blur(22px) saturate(180%); backdrop-filter: blur(22px) saturate(180%); }
 /* Set briefly while a route change resets the pill, so it lands at full size instead of animating from the previous page's state. */
 .glass-pill[data-instant], .glass-panel[data-instant] { transition: none !important; }
 .glass-host .glass-panel { --g-bg: rgba(14, 14, 14, 0.86); }
@@ -174,7 +180,7 @@ main section { content-visibility: auto; contain-intrinsic-size: auto 900px; }
   /* The panel sets its own --g-bg above, so it has to be overridden by name. */
   .glass-host, .glass-host .glass-panel { --g-bg: rgb(14, 14, 14); }
   .glass-host[data-tone="light"], .glass-host[data-tone="light"] .glass-panel { --g-bg: rgb(255, 255, 255); }
-  .glass-pill, .glass-panel { -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .glass-pill, .glass-panel, .glass-bar { -webkit-backdrop-filter: none; backdrop-filter: none; }
 }
 
 /* ---------- Reduced motion: everything lands in its final state ---------- */

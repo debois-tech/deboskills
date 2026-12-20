@@ -3,7 +3,7 @@ import { useAdminForm } from "./useAdminForm";
 import { saveInternship } from "@/app/admin/(app)/internships/actions";
 import { DELIVERY_MODES, INTERNSHIP_PHASES, INTERNSHIP_PHASE_LABEL, MODE_LABEL, PROGRAM_STATUSES, type Internship } from "@/lib/data/types";
 import { RowsEditor } from "./RowsEditor";
-import { FormGroup as Group, adminButton, adminField, adminLabel } from "./ui";
+import { FormGroup as Group, adminButton, adminField, adminLabel, FormFooter } from "./ui";
 
 const modeOptions = [{ value: "", label: "Not set" }, ...DELIVERY_MODES.map((m) => ({ value: m, label: MODE_LABEL[m] }))];
 
@@ -68,9 +68,9 @@ export function InternshipForm({ internship: i }: { internship?: Internship }) {
         <label className="flex min-h-11 items-center gap-3 font-semibold"><input type="checkbox" name="isFeatured" defaultChecked={i?.isFeatured} className="size-5 accent-[var(--brand)]" />Featured internship</label>
       </Group>
 
-      <div className="sticky bottom-0 -mx-5 border-t border-line bg-paper px-5 py-4 sm:-mx-8 sm:px-8">
+      <FormFooter>
         <button type="submit" disabled={pending} className={adminButton}>{pending ? "Saving…" : i ? "Save changes" : "Create internship"}</button>
-      </div>
+      </FormFooter>
     </form>
   );
 }

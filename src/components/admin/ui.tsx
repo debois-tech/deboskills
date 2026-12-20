@@ -6,6 +6,11 @@ export const adminLabel = "block text-sm font-semibold";
 export const adminButton = "inline-flex min-h-11 items-center justify-center rounded-full bg-glow px-5 py-2 text-[15px] font-semibold text-forest transition-colors hover:bg-glow-hi disabled:opacity-60";
 export const adminButtonQuiet = "inline-flex min-h-11 items-center justify-center rounded-full border border-line-strong px-5 py-2 text-[15px] font-semibold text-ink transition-colors hover:border-brand-text hover:text-brand-text";
 
+/** The sticky save bar at the bottom of an admin form. */
+export function FormFooter({ children, className = "" }: { children: ReactNode; className?: string }) {
+  return <div className={`sticky bottom-0 -mx-5 border-t border-line bg-paper px-5 py-4 sm:-mx-8 sm:px-8 ${className}`.trimEnd()}>{children}</div>;
+}
+
 export function AdminTitle({ title, lead, actions }: { title: string; lead?: string; actions?: ReactNode }) {
   return (
     <div className="mb-8 flex flex-wrap items-end justify-between gap-4">

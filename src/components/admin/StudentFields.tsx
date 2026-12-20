@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import type { Tag } from "@/lib/data/types";
+import { chipToggleClass } from "@/components/ui";
 import { adminField, adminLabel } from "./ui";
 
 /** The "This has a cost" toggle with its price field. Certifications also pass `talkToUs` (false by default) to show the Talk to us switch. */
@@ -26,7 +27,7 @@ export function TagsField({ tags, selected }: { tags: Tag[]; selected: string[] 
       <legend className="sr-only">Tags</legend>
       <div className="flex flex-wrap gap-2">
         {tags.map((t) => (
-          <label key={t.id} className="inline-flex min-h-11 cursor-pointer items-center rounded-full border border-line-strong px-4 text-sm font-semibold has-checked:border-transparent has-checked:bg-glow has-checked:text-forest has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-[#4aae5e]">
+          <label key={t.id} className={chipToggleClass()}>
             <input type="checkbox" name="tagIds" value={t.id} defaultChecked={selected.includes(t.id)} className="sr-only" />{t.name}
           </label>
         ))}

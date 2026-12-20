@@ -35,17 +35,17 @@ export function StickySubnav({ items, applyHref }: { items: { id: string; label:
   }, [items]);
 
   return (
-    <nav aria-label="On this page" hidden={!show} className="fixed inset-x-0 top-[4.75rem] z-40 px-3 sm:px-5">
-      <div className="glass-host mx-auto flex max-w-[1020px] items-center gap-2 rounded-full pl-2 pr-1.5" data-tone="dark" style={{ background: "var(--g-bg)", border: "1px solid var(--g-edge)", backdropFilter: "blur(22px) saturate(180%)", WebkitBackdropFilter: "blur(22px) saturate(180%)" }}>
+    <nav aria-label="On this page" hidden={!show} className="fixed inset-x-0 top-[var(--header-bottom)] z-40 px-3 sm:px-5">
+      <div className="glass-host mx-auto flex max-w-[1020px] items-center gap-2 rounded-full pl-2 pr-1.5 glass-bar" data-tone="dark">
         <ul className="flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto py-1 [scrollbar-width:none]">
           {items.map((i) => (
             <li key={i.id} className="shrink-0">
               <a href={`#${i.id}`} aria-current={active === i.id ? "true" : undefined}
-                 className={`inline-flex min-h-9 items-center rounded-full px-3.5 text-[13.5px] font-semibold ${active === i.id ? "glass-active" : "glass-link"}`}>{i.label}</a>
+                 className={`inline-flex min-h-11 items-center rounded-full px-3.5 text-[13.5px] font-semibold ${active === i.id ? "glass-active" : "glass-link"}`}>{i.label}</a>
             </li>
           ))}
         </ul>
-        {!(me?.signedIn && applyHref.startsWith("/signup")) && <Link href={applyHref} onClick={() => track("click_apply_now", { cta_id: "subnav", destination: applyHref })} className={`${buttonClass("primary")} !min-h-9 shrink-0 !px-4 !py-1.5 !text-[13.5px]`}>Apply now</Link>}
+        {!(me?.signedIn && applyHref.startsWith("/signup")) && <Link href={applyHref} onClick={() => track("click_apply_now", { cta_id: "subnav", destination: applyHref })} className={`${buttonClass("primary")} !min-h-11 shrink-0 !px-4 !py-1.5 !text-[13.5px]`}>Apply now</Link>}
       </div>
     </nav>
   );

@@ -68,7 +68,7 @@ export function SearchTiles({ items }: { items: TileItem[] }) {
               return (
                 <li key={c.key}>
                   <button type="button" aria-pressed={active} onClick={() => setOn(active ? on.filter((k) => k !== c.key) : [...on, c.key])}
-                    className={`inline-flex min-h-10 items-center rounded-full border px-4 text-sm font-semibold transition-colors ${active ? "border-glow bg-glow text-forest" : "border-line-strong text-muted hover:text-ink"}`}>{c.label}</button>
+                    className={`inline-flex min-h-11 items-center rounded-full border px-4 text-sm font-semibold transition-colors ${active ? "border-glow bg-glow text-forest" : "border-line-strong text-muted hover:text-ink"}`}>{c.label}</button>
                 </li>
               );
             })}

@@ -64,3 +64,24 @@ export function parseLead(raw: unknown): LeadInput | null {
     utm: parseUtm(o.utm),
   };
 }
+
+/** The "Talk to us" popup: a short callback request. Same field rules as the full enquiry form; city and state are plain text. */
+export type TalkInput = { name: string; city: string; state: string; phone: string; email: string; /** the page it was opened on */ source: string; /** honeypot: real visitors never fill this */ website: string };
+export type TalkErrors = Partial<Record<"name" | "city" | "state" | "phone" | "email", string>>;
+export const emptyTalk = (): TalkInput => ({ name: "", city: "", state: "", phone: "", email: "", source: "", website: "" });
+
+export function validateTalk(v: TalkInput): TalkErrors {
+  const e: TalkErrors = contactErrors(v, LIMITS);
+  for (const k of ["city", "state"] as const) {
+    if (!v[k].trim()) e[k] = `Enter your ${k}.`;
+    else if (v[k].length > 80) e[k] = `Keep your ${k} under 80 characters.`;
+  }
+  return e;
+}
+
+/** Untrusted input to the typed shape (server side): unknown fields dropped. */
+export function parseTalk(raw: unknown): TalkInput | null {
+  const o = asObject(raw);
+  if (!o) return null;
+  return { name: t(o, "name"), city: t(o, "city"), state: t(o, "state"), phone: t(o, "phone"), email: t(o, "email"), source: s(o, "source", LIMITS.source), website: s(o, "website", 200) };
+}

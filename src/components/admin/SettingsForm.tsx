@@ -3,7 +3,7 @@ import { saveSettings } from "@/app/admin/(app)/settings/actions";
 import type { SiteSettings } from "@/lib/site-settings";
 import { ImagePicker } from "./ImagePicker";
 import { RowsEditor } from "./RowsEditor";
-import { FormGroup as Group, adminButton, adminField, adminLabel } from "./ui";
+import { FormGroup as Group, adminButton, adminField, adminLabel, FormFooter } from "./ui";
 import { useAdminForm } from "./useAdminForm";
 
 /** Contact details, social links, logo and tagline. `stored` holds what the database has; empty fields use the environment value on the site. */
@@ -36,9 +36,9 @@ export function SettingsForm({ stored, media }: { stored: SiteSettings; media: {
         <div><label htmlFor="tagline" className={adminLabel}>Tagline</label><input id="tagline" name="tagline" defaultValue={stored.tagline} maxLength={100} className={adminField} /></div>
       </Group>
 
-      <div className="sticky bottom-0 -mx-5 border-t border-line bg-paper px-5 py-4 sm:-mx-8 sm:px-8">
+      <FormFooter>
         <button type="submit" disabled={pending} className={adminButton}>{pending ? "Saving…" : "Save settings"}</button>
-      </div>
+      </FormFooter>
     </form>
   );
 }
