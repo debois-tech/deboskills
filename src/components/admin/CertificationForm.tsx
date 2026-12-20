@@ -6,7 +6,7 @@ import { PROGRAM_STATUSES } from "@/lib/data/types";
 import { ImagePicker } from "./ImagePicker";
 import { RowsEditor } from "./RowsEditor";
 import { CostFields, TagsField } from "./StudentFields";
-import { FormGroup as Group, adminButton, adminField, adminLabel } from "./ui";
+import { FormGroup as Group, adminButton, adminField, adminLabel, FormFooter } from "./ui";
 
 type Props = {
   tags: import("@/lib/data/types").Tag[];
@@ -134,9 +134,9 @@ export function CertificationForm({ cert, media, categories, providers, tags }: 
         <Check name="isFeatured" label="Featured certification (shown first)" on={c?.isFeatured} />
       </Group>
 
-      <div className="sticky bottom-0 -mx-5 border-t border-line bg-paper px-5 py-4 sm:-mx-8 sm:px-8">
+      <FormFooter>
         <button type="submit" disabled={pending} className={adminButton}>{pending ? "Saving…" : c ? "Save changes" : "Create certification"}</button>
-      </div>
+      </FormFooter>
     </form>
   );
 }

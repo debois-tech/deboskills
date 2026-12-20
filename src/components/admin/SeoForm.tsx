@@ -2,7 +2,7 @@
 import { saveSeo } from "@/app/admin/(app)/seo/actions";
 import { ImagePicker } from "./ImagePicker";
 import { useAdminForm } from "./useAdminForm";
-import { FormGroup as Group, adminButton, adminField, adminLabel } from "./ui";
+import { FormGroup as Group, adminButton, adminField, adminLabel, FormFooter } from "./ui";
 
 /** Search-engine and sharing text for one fixed page. Empty fields fall back to the page's own text. */
 export function SeoForm({ seo, media }: { seo: { path: string; title: string; description: string; ogImagePath: string; noindex: boolean }; media: { path: string; alt: string }[] }) {
@@ -29,9 +29,9 @@ export function SeoForm({ seo, media }: { seo: { path: string; title: string; de
         <label className="flex min-h-11 items-center gap-3 font-semibold"><input type="checkbox" name="noindex" defaultChecked={seo.noindex} className="size-5 accent-[var(--brand)]" />Ask search engines not to list this page</label>
       </Group>
 
-      <div className="sticky bottom-0 -mx-5 border-t border-line bg-paper px-5 py-4 sm:-mx-8 sm:px-8">
+      <FormFooter>
         <button type="submit" disabled={pending} className={adminButton}>{pending ? "Saving…" : "Save"}</button>
-      </div>
+      </FormFooter>
     </form>
   );
 }

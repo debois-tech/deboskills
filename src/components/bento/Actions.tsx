@@ -1,17 +1,36 @@
 "use client";
 import Link from "next/link";
-import { useActionState } from "react";
+import { useActionState, useEffect, useRef } from "react";
 import { buttonClass } from "@/components/ui";
 import { attendEvent, claimCertification, enrollFree } from "@/lib/student/actions";
+import { openTalk } from "@/lib/talk";
 import { tileClass } from "./Tiles";
 import { useMe } from "./useMe";
 
 const wide = `${buttonClass("primary")} w-full sm:w-auto`;
+/** "Talk to us": opens the popup form. Without JavaScript, or on a modified click (new tab), it is an ordinary link to the contact form. */
+function TalkLink({ href, className }: { href: string; className: string }) {
+  return <Link href={href} className={className} onClick={(e) => { if (e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return; e.preventDefault(); openTalk(); }}>Talk to us</Link>;
+}
 const signupThen = (path: string) => `/signup?next=${encodeURIComponent(path)}`;
 
 /** Children are for visitors: hidden once we know someone is signed in. */
 export function GuestOnly({ children, otherwise = null }: { children: React.ReactNode; otherwise?: React.ReactNode }) {
   return useMe()?.signedIn ? otherwise : children;
+}
+
+/** Publishes the bar's height as --bar-h on <html>, so the floating chat button can sit above it whatever its size. */
+function useBarHeight(ref: React.RefObject<HTMLElement | null>, key: unknown) {
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const root = document.documentElement;
+    const set = () => root.style.setProperty("--bar-h", `${el.offsetHeight + 8}px`);
+    set();
+    const ro = new ResizeObserver(set);
+    ro.observe(el);
+    return () => { ro.disconnect(); root.style.removeProperty("--bar-h"); };
+  }, [ref, key]);
 }
 
 /** The bar pinned to the bottom of a program page: price on the left, the one right next step on the right. */
@@ -25,11 +44,14 @@ export function BuyBar({ id, slug, price, listPrice, paid, open, talkHref, talkO
 }) {
   const me = useMe();
   const [state, action, pending] = useActionState(enrollFree, undefined);
+  const barRef = useRef<HTMLDivElement>(null);
+  useBarHeight(barRef, talkOnly);
   if (talkOnly) {
     return (
+      // A compact pill, centred: it never spans the page, and the page keeps bottom padding so it hides nothing.
       <div className="pointer-events-none sticky bottom-0 z-40 flex h-0 flex-col justify-end">
-        <div className="pointer-events-auto mx-auto mb-[max(0.75rem,env(safe-area-inset-bottom))] w-[min(24rem,calc(100%-1.5rem))]">
-          <Link href={talkHref} className={`${buttonClass("primary")} w-full whitespace-nowrap shadow-[0_12px_40px_-12px_rgba(0,0,0,0.55)]`}>Talk to us</Link>
+        <div ref={barRef} className="pointer-events-auto mb-[max(0.75rem,env(safe-area-inset-bottom))] self-center">
+          <TalkLink href={talkHref} className={`${buttonClass("primary")} whitespace-nowrap px-8`} />
         </div>
       </div>
     );
@@ -44,9 +66,9 @@ export function BuyBar({ id, slug, price, listPrice, paid, open, talkHref, talkO
   } else if (enrolled) {
     primary = <Link href={`/learn/${slug}`} className={cls}>Continue learning</Link>;
   } else if (!open) {
-    primary = <span className="inline-flex min-h-12 flex-1 items-center justify-center whitespace-nowrap px-4 text-[15px] font-semibold text-[#a3a3a3]">Registration is closed</span>;
+    primary = <span className="inline-flex min-h-12 flex-1 items-center justify-center whitespace-nowrap px-4 text-[15px] font-semibold text-muted">Registration is closed</span>;
   } else if (paid) {
-    primary = <Link href={talkHref} className={cls}>Talk to us</Link>;
+    primary = <TalkLink href={talkHref} className={cls} />;
   } else if (!me.signedIn) {
     primary = <Link href={signupThen(`/programs/${slug}`)} className={cls}>Sign up to enroll</Link>;
   } else {
@@ -60,12 +82,12 @@ export function BuyBar({ id, slug, price, listPrice, paid, open, talkHref, talkO
   return (
     // No height of its own (the bar hangs upwards from it), so it never leaves an empty strip above the footer.
     <div className="pointer-events-none sticky bottom-0 z-40 flex h-0 flex-col justify-end">
-      <div className="pointer-events-auto mx-3 mb-[max(0.75rem,env(safe-area-inset-bottom))] w-[min(48rem,100%-1.5rem)] self-center rounded-[2rem] border border-[#2e2e2e] bg-[#141414] p-2 text-[#fafafa] shadow-[0_12px_40px_-12px_rgba(0,0,0,0.7)] on-dark">
-        {state?.error && <p role="alert" className="px-4 pb-2 pt-1 text-sm font-medium text-[#ff8a80]">{state.error}</p>}
+      <div ref={barRef} className="pointer-events-auto mb-[max(0.75rem,env(safe-area-inset-bottom))] w-[min(40rem,100%-1.5rem)] self-center rounded-[var(--radius-lg)] border border-line bg-wash p-2 text-ink shadow-[0_8px_30px_-12px_rgba(0,0,0,0.6)] on-dark">
+        {state?.error && <p role="alert" className="px-4 pb-2 pt-1 text-sm font-medium text-error">{state.error}</p>}
         <div className="flex flex-wrap items-center justify-between gap-2 sm:flex-nowrap">
-          <p className="pl-4 text-lg font-bold">{price}{listPrice && <span className="ml-2 text-sm font-medium text-[#a3a3a3] line-through"><span className="sr-only">Was </span>{listPrice}</span>}</p>
+          <p className="pl-4 text-lg font-bold">{price}{listPrice && <span className="ml-2 text-sm font-medium text-muted line-through"><span className="sr-only">Was </span>{listPrice}</span>}</p>
           <div className="flex w-full gap-2 sm:w-auto">
-            {showTalk && <Link href={talkHref} className="inline-flex min-h-12 flex-1 items-center justify-center whitespace-nowrap rounded-full border border-[#6b6b6b] px-5 text-[15px] font-semibold hover:border-[#4aae5e] sm:flex-none">Talk to us</Link>}
+            {showTalk && <TalkLink href={talkHref} className="inline-flex min-h-12 flex-1 items-center justify-center whitespace-nowrap rounded-full border border-line-strong px-5 text-[15px] font-semibold transition-colors hover:border-brand-text sm:flex-none" />}
             {primary}
           </div>
         </div>
@@ -117,7 +139,7 @@ export function CertAction({ id, slug, paid, price, talkOnly = false, talkHref =
   const me = useMe();
   const [state, action, pending] = useActionState(claimCertification, undefined);
   const primary = buttonClass("primary");
-  if (talkOnly) return <Link href={talkHref} className={primary}>Talk to us</Link>;
+  if (talkOnly) return <TalkLink href={talkHref} className={primary} />;
   if (!me) return null;
   if (me.signedIn && me.certificationIds.includes(id)) return <Link href="/account/certifications" className={primary}>You have this. View it</Link>;
   if (paid) {
@@ -125,7 +147,7 @@ export function CertAction({ id, slug, paid, price, talkOnly = false, talkHref =
     return (
       <div className="flex flex-wrap items-center gap-4">
         <p className="display text-3xl sm:text-4xl">{price}</p>
-        <Link href={talkHref} className={primary}>Talk to us</Link>
+        <TalkLink href={talkHref} className={primary} />
       </div>
     );
   }

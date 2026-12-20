@@ -2,7 +2,7 @@
 import { useActionState } from "react";
 import { adminField, adminLabel } from "@/components/admin/ui";
 import { tileClass } from "./Tiles";
-import { buttonClass } from "@/components/ui";
+import { buttonClass, chipToggleClass } from "@/components/ui";
 import type { Tag } from "@/lib/data/types";
 import { saveProfile, type ActionState } from "@/lib/student/actions";
 
@@ -35,7 +35,7 @@ export function ProfileForm({ email, tags, profile, onCancel, onSaved }: {
           <legend className="text-sm font-semibold">Interests <span className="font-normal text-muted">(pick at least {Math.min(3, tags.length)})</span></legend>
           <div className="mt-2 flex flex-wrap gap-2">
             {tags.map((t) => (
-              <label key={t.id} className="inline-flex min-h-11 cursor-pointer items-center rounded-full border border-line-strong px-4 text-sm font-semibold has-checked:border-transparent has-checked:bg-glow has-checked:text-forest has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-[#4aae5e]">
+              <label key={t.id} className={chipToggleClass()}>
                 <input type="checkbox" name="interest_ids" value={t.id} defaultChecked={(state?.picked ?? profile.interestIds).includes(t.id)} className="sr-only" />{t.name}
               </label>
             ))}

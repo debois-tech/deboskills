@@ -6,7 +6,7 @@
  * The visitor's IP for rate limiting. Prefers headers the hosting platform sets itself (a client cannot forge them),
  * then the LAST entry of X-Forwarded-For (added by the nearest proxy). The first entry is whatever the client sent, so it is never trusted.
  */
-export function clientIp(req: Request): string {
+export function clientIp(req: Pick<Request, "headers">): string {
   const h = req.headers;
   const platform = h.get("x-vercel-forwarded-for")?.split(",")[0]?.trim() || h.get("x-real-ip")?.trim();
   if (platform) return platform;

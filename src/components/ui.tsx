@@ -29,6 +29,15 @@ export function ButtonLink({
   );
 }
 
+/** Text input and its label, shared by the public forms. */
+export const fieldClass = "mt-1 block min-h-11 w-full rounded-[var(--radius-sm)] border border-line-strong bg-wash px-3 py-2 text-ink aria-[invalid=true]:border-2 aria-[invalid=true]:border-error";
+export const labelClass = "block text-sm font-semibold";
+
+/** A checkbox chip: a <label> wrapping a visually hidden input. `pill` for inline lists, `tile` for a roomier grid. */
+export const chipToggleClass = (shape: "pill" | "tile" = "pill") =>
+  `cursor-pointer text-sm font-semibold has-checked:border-transparent has-checked:bg-glow has-checked:text-forest has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-glow ${
+    shape === "pill" ? "inline-flex min-h-11 items-center rounded-full border border-line-strong px-4" : "flex min-h-14 items-center justify-center rounded-[var(--radius)] border border-line bg-paper p-2 transition-colors"}`;
+
 /** theme: "light" is the default black scope, "white" is the light scope. */
 export function Section({
   id, theme = "light", children, className = "", labelledBy,

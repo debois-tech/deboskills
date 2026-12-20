@@ -81,7 +81,7 @@ export default async function ProgramPage({ params }: Params) {
         </div>
       </div>
       <PixelEdge from="var(--paper)" to="#ffffff" />
-      <section className="light-surface pb-36 pt-14 sm:pb-28 sm:pt-20" aria-label="Program details">
+      <section className="light-surface pb-40 pt-14 sm:pb-32 sm:pt-20" aria-label="Program details">
         <div className="container-x grid items-start gap-4 lg:grid-cols-2">
           {overview.length > 0 && <Card title="Overview" wide><div className="max-w-3xl space-y-4 text-[17px] leading-relaxed">{overview.map((t, i) => <p key={i}>{t}</p>)}</div></Card>}
           {previews.length > 0 && (

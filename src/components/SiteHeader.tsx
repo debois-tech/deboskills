@@ -30,13 +30,13 @@ function Bell({ notices }: { notices: Extract<Me, { signedIn: true }>["notices"]
         <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 0 1-3.4 0" /></svg>
         {notices.length > 0 && <span aria-hidden className="absolute right-2.5 top-2.5 size-2.5 rounded-full bg-[var(--g-accent)]" />}
       </button>
-      <div id={id} popover="auto" onBeforeToggle={place} aria-label="Notifications" className="pointer-events-auto fixed inset-auto m-0 w-[min(18rem,calc(100vw-1.5rem))] rounded-[var(--radius-lg)] border border-[#262626] bg-[#141414] p-2 text-[#fafafa] shadow-xl on-dark">
+      <div id={id} popover="auto" onBeforeToggle={place} aria-label="Notifications" className="pointer-events-auto fixed inset-auto m-0 w-[min(18rem,calc(100vw-1.5rem))] rounded-[var(--radius-lg)] border border-line bg-wash p-2 text-ink shadow-xl on-dark">
         {notices.length === 0
-          ? <p className="p-3 text-sm text-[#a3a3a3]">Nothing yet. Events you attend show up here.</p>
+          ? <p className="p-3 text-sm text-muted">Nothing yet. Events you attend show up here.</p>
           : <ul>{notices.map((n) => (
               <li key={n.href}>
-                <Link href={n.href} className="block rounded-[var(--radius)] p-3 hover:bg-[#1f1f1f]">
-                  <span className="block text-xs font-semibold text-[#4aae5e]">{NOTICE_LABEL[n.kind]}</span>
+                <Link href={n.href} className="block rounded-[var(--radius)] p-3 hover:bg-forest-3">
+                  <span className="block text-xs font-semibold text-brand-text">{NOTICE_LABEL[n.kind]}</span>
                   <span className="mt-0.5 block text-sm font-semibold">{n.title}</span>
                 </Link>
               </li>
@@ -109,7 +109,7 @@ export function SiteHeader({ items, cta, logoSrc = "" }: { items: NavLink[]; cta
   const isActive = (href: string) => (href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(href + "/"));
   const link = (n: NavLink, mobile = false) => {
     const active = !n.external && isActive(n.href);
-    const cls = `${mobile ? "block px-4 py-3 text-base" : "px-3.5 py-2 text-[13.5px]"} rounded-full font-semibold tracking-[-0.01em] transition-[background-color,color] duration-200 ${active ? "glass-active" : "glass-link"}`;
+    const cls = `${mobile ? "block px-4 py-3 text-base" : "px-3.5 py-2.5 text-[13.5px]"} rounded-full font-semibold tracking-[-0.01em] transition-[background-color,color] duration-200 ${active ? "glass-active" : "glass-link"}`;
     // A menu item can point off the site; those open in a new tab and say so.
     return n.external
       ? <a key={n.href + n.label} href={n.href} target="_blank" rel="noopener noreferrer" className={cls}>{n.label}<span className="sr-only"> (opens in a new tab)</span></a>
@@ -133,7 +133,7 @@ export function SiteHeader({ items, cta, logoSrc = "" }: { items: NavLink[]; cta
           <Link href={account.href} className="glass-link hidden whitespace-nowrap rounded-full px-3.5 py-2 text-[13.5px] font-semibold lg:inline-flex">{account.label}</Link>
           <span className={me?.signedIn ? "hidden" : "hidden sm:block"}>
             <Link href={cta.href} onClick={() => track("click_apply_now", { cta_id: "header", destination: cta.href })}
-                  className={`${buttonClass("primary")} !min-h-9 !px-4 !py-1.5 !text-[13.5px]`}>
+                  className={`${buttonClass("primary")} !min-h-11 !px-4 !py-1.5 !text-[13.5px]`}>
               {cta.label}
             </Link>
           </span>
@@ -151,7 +151,7 @@ export function SiteHeader({ items, cta, logoSrc = "" }: { items: NavLink[]; cta
       </div>
       {/* Takes the tap that closes the menu, so the page underneath does not get it. */}
       {open && <div aria-hidden onClick={() => setOpen(false)} className="pointer-events-auto fixed inset-0 -z-10 lg:hidden" />}
-      <div id={panelId} hidden={!open} className="glass-panel pointer-events-auto absolute inset-x-3 top-[4.25rem] rounded-3xl p-3 sm:inset-x-5 lg:hidden">
+      <div id={panelId} hidden={!open} className="glass-panel pointer-events-auto absolute inset-x-3 top-[var(--header-bottom)] rounded-[var(--radius-lg)] p-3 sm:inset-x-5 lg:hidden">
         <nav aria-label="Mobile primary" className="flex flex-col">
           {items.map((n) => link(n, true))}
           {link(account, true)}

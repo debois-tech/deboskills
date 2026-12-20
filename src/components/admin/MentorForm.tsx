@@ -3,7 +3,7 @@ import { useAdminForm } from "./useAdminForm";
 import { saveMentor } from "@/app/admin/(app)/mentors/actions";
 import { PROGRAM_STATUSES, type Mentor } from "@/lib/data/types";
 import { ImagePicker } from "./ImagePicker";
-import { FormGroup as Group, adminButton, adminField, adminLabel } from "./ui";
+import { FormGroup as Group, adminButton, adminField, adminLabel, FormFooter } from "./ui";
 
 /** Create or edit a mentor. The programs they teach are ticked here (one place to edit the link). */
 export function MentorForm({ mentor: m, programs, media }: { mentor?: Mentor; programs: { id: string; title: string }[]; media: { path: string; alt: string }[] }) {
@@ -54,9 +54,9 @@ export function MentorForm({ mentor: m, programs, media }: { mentor?: Mentor; pr
         <label className="flex min-h-11 items-center gap-3 font-semibold"><input type="checkbox" name="isFeatured" defaultChecked={m?.isFeatured} className="size-5 accent-[var(--brand)]" />Featured mentor (listed first)</label>
       </Group>
 
-      <div className="sticky bottom-0 -mx-5 border-t border-line bg-paper px-5 py-4 sm:-mx-8 sm:px-8">
+      <FormFooter>
         <button type="submit" disabled={pending} className={adminButton}>{pending ? "Saving…" : m ? "Save changes" : "Create mentor"}</button>
-      </div>
+      </FormFooter>
     </form>
   );
 }

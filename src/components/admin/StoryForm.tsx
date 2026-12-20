@@ -3,7 +3,7 @@ import { useAdminForm } from "./useAdminForm";
 import { saveStory } from "@/app/admin/(app)/testimonials/actions";
 import { PROGRAM_STATUSES, type Story } from "@/lib/data/types";
 import { ImagePicker } from "./ImagePicker";
-import { FormGroup as Group, adminButton, adminField, adminLabel } from "./ui";
+import { FormGroup as Group, adminButton, adminField, adminLabel, FormFooter } from "./ui";
 
 /** Create or edit a student story: a written quote, a video link, or both. */
 export function StoryForm({ story: s, programs, batches, media }: {
@@ -49,9 +49,9 @@ export function StoryForm({ story: s, programs, batches, media }: {
         <label className="flex min-h-11 items-center gap-3 font-semibold"><input type="checkbox" name="isFeatured" defaultChecked={s?.isFeatured} className="size-5 accent-[var(--brand)]" />Featured story (listed first)</label>
       </Group>
 
-      <div className="sticky bottom-0 -mx-5 border-t border-line bg-paper px-5 py-4 sm:-mx-8 sm:px-8">
+      <FormFooter>
         <button type="submit" disabled={pending} className={adminButton}>{pending ? "Saving…" : s ? "Save changes" : "Create story"}</button>
-      </div>
+      </FormFooter>
     </form>
   );
 }

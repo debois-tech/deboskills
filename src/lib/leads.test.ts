@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { emptyLead, parseLead, validateLead, type LeadInput } from "./leads";
+import { emptyLead, emptyTalk, parseLead, parseTalk, validateLead, validateTalk, type LeadInput } from "./leads";
 import { normalisePhone } from "./submissions/fields";
 
 const valid = (over: Partial<LeadInput> = {}): LeadInput => ({
@@ -55,5 +55,21 @@ describe("application fields (apply as a learner)", () => {
     expect(parseLead(valid())?.batch).toBe("");
     expect(validateLead({ ...valid(), batch: "x".repeat(41) }).batch).toBeTruthy();
     expect(validateLead({ ...valid(), education: "x".repeat(121) }).education).toBeTruthy();
+  });
+});
+
+describe("validateTalk (the Talk to us popup)", () => {
+  const ok = { ...emptyTalk(), name: "Asha", city: "Pune", state: "Maharashtra", phone: "+91 98765 43210", email: "asha@example.com" };
+  it("accepts a complete request", () => expect(validateTalk(ok)).toEqual({}));
+  it("requires every field", () => expect(Object.keys(validateTalk(emptyTalk())).sort()).toEqual(["city", "email", "name", "phone", "state"]));
+  it("rejects a short phone and a bad email", () => {
+    expect(validateTalk({ ...ok, phone: "12345" }).phone).toBeTruthy();
+    expect(validateTalk({ ...ok, email: "nope" }).email).toBeTruthy();
+  });
+  it("drops unknown fields and keeps the honeypot", () => {
+    const p = parseTalk({ ...ok, admin: true, website: "http://spam" });
+    expect(p).toMatchObject({ website: "http://spam" });
+    expect(p).not.toHaveProperty("admin");
+    expect(parseTalk("x")).toBeNull();
   });
 });

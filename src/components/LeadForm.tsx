@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import { INTENTS, SITE, type Intent } from "@/content/site";
 import type { ProgramOption } from "@/lib/data/types";
+import { fieldClass as field, labelClass as lbl } from "@/components/ui";
 import { track } from "@/lib/analytics";
 import { emptyLead, LIMITS, validateLead, type FieldErrors, type LeadInput } from "@/lib/leads";
 
@@ -14,9 +15,6 @@ const FAIL_COPY: Record<string, string> = {
   delivery_failed: "We could not save your details just now.",
   invalid: "Some details need fixing. Check the highlighted fields.",
 };
-
-const field = "mt-1 block min-h-11 w-full rounded-[var(--radius-sm)] border border-line-strong bg-wash px-3 py-2 text-ink aria-[invalid=true]:border-2 aria-[invalid=true]:border-error";
-const lbl = "block text-sm font-semibold";
 
 /** The one enquiry/application form (Apply, Contact, program pages). Validation is shared with the server; typed input survives a failed send. */
 export function LeadForm({ programs, certifications = [], initialIntent = "enquiry", initialProgram = "", initialCertification = "", contactEmail = SITE.email }: {

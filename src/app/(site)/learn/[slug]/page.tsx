@@ -61,7 +61,7 @@ export default async function LearnPage({ params, searchParams }: { params: Prom
         </div>
         {lessons.length > 0 && (
           <div className="mt-3 flex items-center gap-4">
-            <progress value={count} max={lessons.length} aria-label="Course progress" className="h-2 w-full overflow-hidden rounded-full bg-wash [&::-moz-progress-bar]:bg-[#4aae5e] [&::-webkit-progress-bar]:bg-[#262626] [&::-webkit-progress-value]:bg-[#4aae5e]" />
+            <progress value={count} max={lessons.length} aria-label="Course progress" className="h-2 w-full overflow-hidden rounded-full bg-wash [&::-moz-progress-bar]:bg-glow [&::-webkit-progress-bar]:bg-line [&::-webkit-progress-value]:bg-glow" />
             <p className="whitespace-nowrap text-sm text-muted">{count} of {lessons.length} done</p>
           </div>
         )}
@@ -111,7 +111,7 @@ export default async function LearnPage({ params, searchParams }: { params: Prom
                     <ol start={g.from + 1} className="grid gap-3 sm:grid-cols-3 lg:grid-cols-6">
                       {g.items.map((l, i) => (
                         <li key={l.id} className="flex flex-col">
-                          <Link href={href(l.id)} aria-current={l.id === lesson.id ? "true" : undefined} className={`${tileClass} flex flex-1 flex-col gap-2 p-4 aria-[current=true]:border-[#4aae5e]`}>
+                          <Link href={href(l.id)} aria-current={l.id === lesson.id ? "true" : undefined} className={`${tileClass} flex flex-1 flex-col gap-2 p-4 aria-[current=true]:border-glow`}>
                             <span className="font-mono text-xs font-semibold text-brand-text">{String(g.from + i + 1).padStart(2, "0")}{done.has(l.id) && " done"}</span>
                             <span className="text-sm font-semibold leading-snug">{l.title}</span>
                           </Link>

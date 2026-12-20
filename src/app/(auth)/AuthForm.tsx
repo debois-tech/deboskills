@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useActionState, useRef, useState } from "react";
-import { buttonClass } from "@/components/ui";
+import { buttonClass, chipToggleClass } from "@/components/ui";
 import type { Tag } from "@/lib/data/types";
 import { signIn, signUp, type AuthState } from "./actions";
 
@@ -133,7 +133,7 @@ export function AuthForm({ mode, tags = [], message, next: after = null }: { mod
                 <p className="mt-2 text-sm text-muted">Pick at least {need}. We show you matching programs, events and certifications first.</p>
                 <div className="mt-5 grid grid-cols-2 gap-2 sm:grid-cols-3">
                   {tags.map((t) => (
-                    <label key={t.id} className="flex min-h-14 cursor-pointer items-center justify-center rounded-[var(--radius)] border border-line bg-paper p-2 text-sm font-semibold transition-colors has-checked:border-transparent has-checked:bg-glow has-checked:text-forest has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-[#4aae5e]">
+                    <label key={t.id} className={chipToggleClass("tile")}>
                       <input type="checkbox" name="interest_ids" value={t.id} className="sr-only" checked={picked.includes(t.id)}
                         onChange={(e) => setPicked(e.target.checked ? [...picked, t.id] : picked.filter((x) => x !== t.id))} />
                       {t.name}

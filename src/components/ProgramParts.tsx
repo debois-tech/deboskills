@@ -42,7 +42,7 @@ export function CurriculumAccordion({ modules }: { modules: Module[] }) {
             <div className="mt-4 grid gap-6 pl-0 sm:pl-12 md:grid-cols-[1.4fr_1fr]">
               {m.topics.length > 0 && (
                 <div>
-                  <h4 className="text-sm font-semibold text-muted">Topics</h4>
+                  <h3 className="text-sm font-semibold text-muted">Topics</h3>
                   <ul className="mt-2 space-y-1.5">
                     {m.topics.map((t) => <li key={t} className="flex gap-3"><span aria-hidden className="mt-2.5 size-1.5 shrink-0 bg-brand-logo" />{t}</li>)}
                   </ul>
@@ -51,13 +51,13 @@ export function CurriculumAccordion({ modules }: { modules: Module[] }) {
               <div className="space-y-4">
                 {m.tools.length > 0 && (
                   <div>
-                    <h4 className="text-sm font-semibold text-muted">Tools</h4>
+                    <h3 className="text-sm font-semibold text-muted">Tools</h3>
                     <ul className="mt-2 flex flex-wrap gap-2">{m.tools.map((t) => <li key={t}><Tag>{t}</Tag></li>)}</ul>
                   </div>
                 )}
                 {m.deliverable && (
                   <div>
-                    <h4 className="text-sm font-semibold text-muted">You produce</h4>
+                    <h3 className="text-sm font-semibold text-muted">You produce</h3>
                     <p className="mt-2">{m.deliverable}</p>
                   </div>
                 )}
@@ -69,6 +69,9 @@ export function CurriculumAccordion({ modules }: { modules: Module[] }) {
     </ol>
   );
 }
+
+const statusPill = "inline-flex items-center gap-2 rounded-full border px-3 py-1 text-sm font-semibold";
+const openPill = "border-brand-text/40 bg-brand-text/10 text-brand-text";
 
 /** Batches as cards (no horizontal-scroll table, so it reads the same order on a phone). The batch fee replaces the program fee when set. */
 export function BatchList({ batches, applyHref, hideFee = false }: { batches: Batch[]; applyHref: string; hideFee?: boolean }) {
@@ -89,7 +92,13 @@ export function BatchList({ batches, applyHref, hideFee = false }: { batches: Ba
             <p className="font-mono text-xs font-semibold uppercase tracking-[0.08em] text-brand-text">{BATCH_LABEL[b.status]}{b.code ? `, ${b.code}` : ""}</p>
             <p className="display mt-3 text-2xl sm:text-3xl">{b.startDate ? formatDate(b.startDate) : "Date to be announced"}</p>
             {lines.length > 0 && <ul className="mt-3 space-y-1 text-muted">{lines.map((l) => <li key={l}>{l}</li>)}</ul>}
-            <p className="mt-4 text-sm font-semibold">{open ? <GuestOnly otherwise="Registration is open"><a href={applyHref} className="inline-flex min-h-11 items-center underline underline-offset-4">Registration is open. Apply now</a></GuestOnly> : "Registration is closed"}</p>
+            <div className="mt-4">
+              {open
+                ? <GuestOnly otherwise={<span className={`${statusPill} ${openPill}`}><span aria-hidden className="size-2 rounded-full bg-current" />Registration is open</span>}>
+                    <a href={applyHref} className={`${statusPill} ${openPill} min-h-11 !px-4 transition-colors hover:bg-brand-text/20`}><span aria-hidden className="size-2 rounded-full bg-current" />Registration is open. Apply now</a>
+                  </GuestOnly>
+                : <span className={`${statusPill} border-line-strong text-muted`}><span aria-hidden className="size-2 rounded-full bg-current" />Registration is closed</span>}
+            </div>
           </li>
         );
       })}

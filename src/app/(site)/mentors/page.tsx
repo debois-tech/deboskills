@@ -31,7 +31,7 @@ function MentorTile({ m }: { m: Mentor }) {
           <ul className="mt-4 flex flex-wrap gap-2">
             {links.map(([label, url]) => (
               <li key={label}>
-                <a href={url} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-10 items-center rounded-full border border-line-strong px-4 text-sm font-semibold hover:border-brand-text hover:text-brand-text">{label}<span className="sr-only"> of {m.name} (opens in a new tab)</span></a>
+                <a href={url} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center rounded-full border border-line-strong px-4 text-sm font-semibold hover:border-brand-text hover:text-brand-text">{label}<span className="sr-only"> of {m.name} (opens in a new tab)</span></a>
               </li>
             ))}
           </ul>

@@ -8,7 +8,7 @@ import { CERT_RELATIONSHIPS, CERT_RELATIONSHIP_LABEL, DELIVERY_MODES, LEVEL_LABE
 import { ImagePicker } from "./ImagePicker";
 import { LessonsEditor, type LessonRow } from "./LessonsEditor";
 import { RowsEditor } from "./RowsEditor";
-import { FormGroup as Group, adminButton, adminButtonQuiet, adminField, adminLabel } from "./ui";
+import { FormGroup as Group, adminButton, adminButtonQuiet, adminField, adminLabel, FormFooter } from "./ui";
 
 export type ProgramContent = { lessons: LessonRow[]; booklet: string; links: { title: string; url: string }[] };
 const STEPS = ["Basics", "Lessons and materials", "Price", "Tags and publish"];
@@ -228,11 +228,11 @@ function Form({ program, media, categories, certifications, tags, content, initi
 
       </div>
 
-      <div className="sticky bottom-0 -mx-5 flex flex-wrap gap-3 border-t border-line bg-paper px-5 py-4 sm:-mx-8 sm:px-8">
+      <FormFooter className="flex flex-wrap gap-3">
         {step > 0 && <button type="button" onClick={() => setStep(step - 1)} className={adminButtonQuiet}>Back</button>}
         {step < STEPS.length - 1 && <button key="next" type="button" onClick={() => setStep(step + 1)} className={p ? adminButtonQuiet : adminButton}>Next</button>}
         {(p || step === STEPS.length - 1) && <button key="save" type="submit" disabled={pending} className={adminButton}>{pending ? "Saving…" : p ? "Save changes" : "Create program"}</button>}
-      </div>
+      </FormFooter>
     </form>
   );
 }

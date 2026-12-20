@@ -226,6 +226,21 @@ test("program pages no longer offer a cart, and paid programs fall back to Talk 
   }
 });
 
+test("Talk to us opens the lead popup, Escape closes it, and it validates", async ({ page }) => {
+  await page.goto("/programs/sample-ai-ml");
+  const dialog = page.getByRole("dialog", { name: "Talk to us" });
+  // Before hydration the link just navigates to the contact page, so retry the click until the dialog shows.
+  await expect(async () => {
+    if (!page.url().includes("/programs/")) await page.goBack();
+    await page.getByRole("link", { name: "Talk to us" }).click();
+    await expect(dialog).toBeVisible({ timeout: 1000 });
+  }).toPass({ timeout: 15_000 });
+  await dialog.getByRole("button", { name: "Send details" }).click();
+  await expect(dialog.getByText("Enter your name.")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+});
+
 test("the old cart and checkout addresses are gone", async ({ request }) => {
   for (const route of ["/cart", "/checkout", "/checkout/success"]) expect((await request.get(route)).status()).toBe(404);
 });

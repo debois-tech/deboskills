@@ -1,7 +1,7 @@
 "use client";
 import { savePage } from "@/app/admin/(app)/pages/actions";
 import { useAdminForm } from "./useAdminForm";
-import { FormGroup as Group, adminButton, adminField, adminLabel } from "./ui";
+import { FormGroup as Group, adminButton, adminField, adminLabel, FormFooter } from "./ui";
 
 /** Edit the text of About, Privacy Policy or Terms. */
 export function PagesForm({ page }: { page: { slug: string; label: string; legal: boolean; title: string; lead: string; body: string; reviewed: boolean } }) {
@@ -35,9 +35,9 @@ export function PagesForm({ page }: { page: { slug: string; label: string; legal
         </Group>
       )}
 
-      <div className="sticky bottom-0 -mx-5 border-t border-line bg-paper px-5 py-4 sm:-mx-8 sm:px-8">
+      <FormFooter>
         <button type="submit" disabled={pending} className={adminButton}>{pending ? "Saving…" : "Save page"}</button>
-      </div>
+      </FormFooter>
     </form>
   );
 }
