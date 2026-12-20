@@ -10,13 +10,13 @@ import { useMe } from "./useMe";
 export function Catalog({ items, all }: { items: TileItem[]; all: string }) {
   const me = useMe();
   const { forYou, rest } = splitForYou(items, me?.signedIn ? me.interestIds : []);
-  if (!forYou.length) return <><h2 className="sr-only">{all}</h2><TileGrid items={items} /></>;
+  if (!forYou.length) return <><h2 className="sr-only">{all}</h2><TileGrid items={items} priority={3} /></>;
   const [first, ...more] = forYou;
   return (
     <>
       <h2 className="display mb-6 text-3xl sm:text-4xl">For you</h2>
       <div className="grid gap-4 lg:grid-cols-[1.5fr_1fr]">
-        <ItemTile item={first} size="lg" />
+        <ItemTile item={first} size="lg" priority />
         <div className="grid content-start gap-4">
           {more.slice(0, 2).map((i) => <ItemTile key={i.id} item={i} size="row" />)}
           <div className={`${tileClass} p-5`}>

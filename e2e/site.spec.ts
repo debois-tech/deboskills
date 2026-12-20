@@ -198,13 +198,15 @@ test("the old /privacy address permanently redirects to /privacy-policy", async 
   expect(res.headers().location).toContain("/privacy-policy");
 });
 
-test("programs filters work from the URL (no JavaScript needed) and say how many match", async ({ page }) => {
+test("programs filters apply from the URL and say how many match", async ({ page }) => {
   await page.goto("/programs?category=ai-ml");
   await expect(page.locator("#main").getByRole("link", { name: "Sample: AI and ML" })).toBeVisible();
   await expect(page.locator("#main").getByRole("link", { name: "Sample: Multi-Cloud Engineering" })).toHaveCount(0);
   await expect(page.getByRole("status")).toHaveText(/1 program match/);
   await page.goto("/programs?level=beginner");
+  await expect(page.getByRole("status")).toHaveText(/1 program match/);
   await expect(page.locator("#main").getByRole("link", { name: "Sample: Multi-Cloud Engineering" })).toBeVisible();
+  await expect(page.locator("#main").getByRole("link", { name: "Sample: AI and ML" })).toHaveCount(0);
   await page.goto("/programs?category=no-such-category");
   await expect(page.getByRole("heading", { name: "No program matches those filters." })).toBeVisible();
 });

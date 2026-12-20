@@ -16,7 +16,7 @@ export function Cover({ path, className = "", priority = false, contain = false,
   return (
     <div aria-hidden className={`relative overflow-hidden bg-forest-3 ${className}`}>
       {src
-        ? <Image src={src} alt="" fill priority={priority} sizes={sizes} className={contain ? "object-contain p-[8%]" : "object-cover"} />
+        ? <Image src={src} alt="" fill preload={priority} sizes={sizes} className={contain ? "object-contain p-[8%]" : "object-cover"} />
         : <div className="absolute inset-0 bg-[radial-gradient(120%_140%_at_0%_0%,rgba(74,174,94,0.38),transparent_62%),radial-gradient(90%_110%_at_100%_100%,rgba(74,174,94,0.16),transparent_60%)]" />}
     </div>
   );
@@ -26,7 +26,7 @@ export function Cover({ path, className = "", priority = false, contain = false,
  * One program, event or certification. `lg` is the big tile of a bento row, `row` the compact horizontal one, `md` the grid card.
  * The title link is stretched over the whole tile, so the tile is one click target with one accessible name.
  */
-export function ItemTile({ item, size = "md", as: H = "h3" }: { item: TileItem; size?: "lg" | "md" | "row"; as?: "h2" | "h3" }) {
+export function ItemTile({ item, size = "md", as: H = "h3", priority = false }: { item: TileItem; size?: "lg" | "md" | "row"; as?: "h2" | "h3"; /** preload the cover: for tiles in the first screenful */ priority?: boolean }) {
   const title = (
     <H className={`display ${size === "lg" ? "text-3xl sm:text-4xl" : size === "row" ? "text-xl" : "text-2xl"}`}>
       <Link href={item.href} className="after:absolute after:inset-0 after:rounded-[var(--radius-lg)]">{item.title}</Link>
@@ -50,7 +50,7 @@ export function ItemTile({ item, size = "md", as: H = "h3" }: { item: TileItem; 
   );
   return (
     <article className={`${tileClass} ${lift} relative flex h-full flex-col p-3`}>
-      <Cover path={item.imagePath} contain={item.contain} className={`rounded-[var(--radius)] ${size === "lg" ? "min-h-48 flex-1 sm:min-h-64" : "aspect-[16/10]"}`} />
+      <Cover path={item.imagePath} contain={item.contain} priority={priority} className={`rounded-[var(--radius)] ${size === "lg" ? "min-h-48 flex-1 sm:min-h-64" : "aspect-[16/10]"}`} />
       <div className="flex flex-col gap-3 p-3 pt-4">
         {chips}
         {title}
@@ -62,10 +62,10 @@ export function ItemTile({ item, size = "md", as: H = "h3" }: { item: TileItem; 
 }
 
 /** A responsive grid of tiles. */
-export function TileGrid({ items, as }: { items: TileItem[]; as?: "h2" | "h3" }) {
+export function TileGrid({ items, as, priority = 0 }: { items: TileItem[]; as?: "h2" | "h3"; /** how many leading tiles get a preloaded cover (the first row) */ priority?: number }) {
   return (
     <ul className="grid items-stretch gap-4 sm:grid-cols-2 lg:grid-cols-3">
-      {items.map((i) => <li key={i.id} className="flex flex-col [&>*]:flex-1"><ItemTile item={i} as={as} /></li>)}
+      {items.map((i, n) => <li key={i.id} className="flex flex-col [&>*]:flex-1"><ItemTile item={i} as={as} priority={n < priority} /></li>)}
     </ul>
   );
 }

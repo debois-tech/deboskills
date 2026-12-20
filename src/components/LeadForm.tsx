@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useRef, useState, type ChangeEvent, type FormEvent } from "react";
+import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import { INTENTS, SITE, type Intent } from "@/content/site";
 import type { ProgramOption } from "@/lib/data/types";
 import { fieldClass as field, labelClass as lbl } from "@/components/ui";
@@ -22,14 +22,21 @@ export function LeadForm({ programs, certifications = [], initialIntent = "enqui
   contactEmail?: string;
   programs: ProgramOption[]; certifications?: { slug: string; name: string }[]; initialIntent?: Intent; initialProgram?: string; initialCertification?: string;
 }) {
-  const [v, setV] = useState<LeadInput>(() => emptyLead(initialIntent, programs.some((p) => p.slug === initialProgram) ? initialProgram : "", certifications.some((c) => c.slug === initialCertification) ? initialCertification : ""));
+  const prog = programs.some((p) => p.slug === initialProgram) ? initialProgram : "";
+  const cert = certifications.some((c) => c.slug === initialCertification) ? initialCertification : "";
+  const [v, setV] = useState<LeadInput>(() => emptyLead(initialIntent, prog, cert));
+  const started = useRef(false);
+  // The page may learn its ?program= etc. only after hydration; take them in without remounting, but never over what the visitor has started on.
+  useEffect(() => {
+    if (started.current) return;
+    setV((p) => (p.intent === initialIntent && p.program === prog && p.certification === cert ? p : { ...p, intent: initialIntent, program: prog, certification: cert }));
+  }, [initialIntent, prog, cert]);
   const [errors, setErrors] = useState<FieldErrors>({});
   const [phase, setPhase] = useState<Phase>("idle");
   const [failCode, setFailCode] = useState("");
   const [reference, setReference] = useState("");
   const [confirmation, setConfirmation] = useState("");
   const [batchDropped, setBatchDropped] = useState(false);
-  const started = useRef(false);
   const summaryRef = useRef<HTMLDivElement>(null);
   const resultRef = useRef<HTMLDivElement>(null);
 

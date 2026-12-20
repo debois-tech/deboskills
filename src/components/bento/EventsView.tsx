@@ -12,7 +12,7 @@ const pad = (n: number) => String(n).padStart(2, "0");
 
 /** Upcoming events as a month calendar beside their tiles, or as a plain list. `dated` carries each event's India-time day (YYYY-MM-DD). */
 export function EventsView({ items, dated, today }: { items: TileItem[]; dated: Dated[]; today: string }) {
-  const [view, setView] = useState<"calendar" | "list">("calendar");
+  const [view, setView] = useState<"calendar" | "list">("list");
   const [month, setMonth] = useState(() => (dated[0]?.day ?? today).slice(0, 7));
   // A day with several events opens a list of them under the calendar; a day with one links straight to it.
   const [picked, setPicked] = useState("");

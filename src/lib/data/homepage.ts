@@ -32,16 +32,22 @@ export async function getHomepageState(): Promise<{ draft: HomeSection[]; live: 
   return { draft: rows.length ? resolveHomepage(rows) : liveSections, live: liveSections, hasDraft: rows.length > 0 };
 }
 
-/** Everything the sections can show, fetched once per render. Each list is already limited to published rows by Row Level Security. */
+/** What the homepage actually renders, fetched once per render. Each list is already limited to published rows by Row Level Security. */
 export type HomeBundle = {
-  programs: Program[]; certifications: Certification[]; internships: Internship[]; projects: StudentProject[];
-  stories: Story[]; mentors: Mentor[]; events: SiteEvent[]; faqs: { id?: string; question: string; answer: string }[];
+  programs: Program[]; certifications: Certification[]; mentors: Mentor[]; events: SiteEvent[]; faqs: { id?: string; question: string; answer: string }[];
 };
 
 export async function getHomeBundle(): Promise<HomeBundle> {
-  const [programs, certifications, internships, projects, stories, mentors, events, faqs] = await Promise.all([
-    getPublishedPrograms(), getPublishedCertifications(), getPublishedInternships(), getPublishedProjects(),
-    getPublishedStories(), getPublishedMentors(), getPublishedEvents(), getGlobalFaqs(),
+  const [programs, certifications, mentors, events, faqs] = await Promise.all([
+    getPublishedPrograms(), getPublishedCertifications(), getPublishedMentors(), getPublishedEvents(), getGlobalFaqs(),
   ]);
-  return { programs, certifications, internships, projects, stories, mentors, events, faqs: faqs.map((f) => ({ id: f.id, question: f.question, answer: f.answer })) };
+  return { programs, certifications, mentors, events, faqs: faqs.map((f) => ({ id: f.id, question: f.question, answer: f.answer })) };
+}
+
+/** Admin only: everything a section's item picker can offer, including the lists the homepage itself does not render. */
+export type HomePickerBundle = HomeBundle & { internships: Internship[]; projects: StudentProject[]; stories: Story[] };
+
+export async function getHomePickerBundle(): Promise<HomePickerBundle> {
+  const [base, internships, projects, stories] = await Promise.all([getHomeBundle(), getPublishedInternships(), getPublishedProjects(), getPublishedStories()]);
+  return { ...base, internships, projects, stories };
 }

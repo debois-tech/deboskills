@@ -162,7 +162,7 @@ main section { content-visibility: auto; contain-intrinsic-size: auto 900px; }
 }
 .glass-pill { max-width: 1200px; height: 3.5rem; }
 /* A full-width-capable glass strip (the sticky subnav): the pill's material without its fixed height. */
-.glass-bar { background: var(--g-bg); border: 1px solid var(--g-edge); -webkit-backdrop-filter: blur(22px) saturate(180%); backdrop-filter: blur(22px) saturate(180%); }
+.glass-bar { --g-bg: rgba(14, 14, 14, 0.84); background: var(--g-bg); border: 1px solid var(--g-edge); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
 /* Set briefly while a route change resets the pill, so it lands at full size instead of animating from the previous page's state. */
 .glass-pill[data-instant], .glass-panel[data-instant] { transition: none !important; }
 .glass-host .glass-panel { --g-bg: rgba(14, 14, 14, 0.86); }

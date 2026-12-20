@@ -2,6 +2,7 @@ import Link from "next/link";
 import { AdminNav } from "@/components/admin/AdminNav";
 import { adminButtonQuiet } from "@/components/admin/ui";
 import { Logo } from "@/components/Logo";
+import { ResetMe } from "@/components/bento/ResetMe";
 import { requireRole, ADMIN } from "@/lib/admin/auth";
 import { supabaseConfigured } from "@/lib/data/mode";
 import { signOut } from "@/app/(auth)/actions";
@@ -36,7 +37,7 @@ export default async function AdminAppLayout({ children }: { children: React.Rea
           </div>
         </AdminNav>
       </aside>
-      <main id="main" className="min-w-0 p-5 pb-0 sm:p-8 sm:pb-0">{children}</main>
+      <main id="main" className="min-w-0 p-5 pb-0 sm:p-8 sm:pb-0"><ResetMe />{children}</main>
     </div>
   );
 }

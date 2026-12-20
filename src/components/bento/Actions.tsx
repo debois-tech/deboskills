@@ -5,8 +5,10 @@ import { buttonClass } from "@/components/ui";
 import { attendEvent, claimCertification, enrollFree } from "@/lib/student/actions";
 import { openTalk } from "@/lib/talk";
 import { tileClass } from "./Tiles";
-import { useMe } from "./useMe";
+import { resetMe, useMe } from "./useMe";
 
+/** Enrolling, taking a seat or claiming changes what /api/me says, so the next lookup (after the redirect) must not come from memory. */
+const fresh = <A extends unknown[], R>(fn: (...a: A) => Promise<R>) => (...a: A) => { resetMe(); return fn(...a); };
 const wide = `${buttonClass("primary")} w-full sm:w-auto`;
 /** "Talk to us": opens the popup form. Without JavaScript, or on a modified click (new tab), it is an ordinary link to the contact form. */
 function TalkLink({ href, className }: { href: string; className: string }) {
@@ -43,7 +45,7 @@ export function BuyBar({ id, slug, price, listPrice, paid, open, talkHref, talkO
   talkOnly?: boolean;
 }) {
   const me = useMe();
-  const [state, action, pending] = useActionState(enrollFree, undefined);
+  const [state, action, pending] = useActionState(fresh(enrollFree), undefined);
   const barRef = useRef<HTMLDivElement>(null);
   useBarHeight(barRef, talkOnly);
   if (talkOnly) {
@@ -102,7 +104,7 @@ export function AttendCard({ id, slug, price, when, where, deadline, state, live
   state: "open" | "soon" | "closed" | "ended"; live: boolean;
 }) {
   const me = useMe();
-  const [res, action, pending] = useActionState(attendEvent, undefined);
+  const [res, action, pending] = useActionState(fresh(attendEvent), undefined);
   const code = me?.signedIn ? me.tickets[id] : undefined;
   const primary = `${buttonClass("primary")} w-full`;
   const off = "inline-flex min-h-12 w-full items-center justify-center rounded-full border border-line-strong px-6 font-semibold text-muted";
@@ -137,7 +139,7 @@ export function AttendCard({ id, slug, price, when, where, deadline, state, live
 /** The main button on a certification page. `price` is empty when nothing can be charged, and it is the only place the price shows. */
 export function CertAction({ id, slug, paid, price, talkOnly = false, talkHref = "/contact" }: { id: string; slug: string; paid: boolean; price: string; talkOnly?: boolean; talkHref?: string }) {
   const me = useMe();
-  const [state, action, pending] = useActionState(claimCertification, undefined);
+  const [state, action, pending] = useActionState(fresh(claimCertification), undefined);
   const primary = buttonClass("primary");
   if (talkOnly) return <TalkLink href={talkHref} className={primary} />;
   if (!me) return null;

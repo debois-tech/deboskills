@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { SITE } from "@/content/site";
-import { getPublishedPrograms } from "@/lib/data/public";
+import { getFooterPrograms } from "@/lib/data/public";
 import { FALLBACK_FOOTER, getFooterColumns, getSiteSettings, type FooterColumn, type NavLink } from "@/lib/data/site";
 
 const linkClass = "inline-block py-2 text-[15px] text-muted transition-colors hover:text-ink";
@@ -18,7 +18,7 @@ export async function SiteFooter() {
   const [settings, saved] = await Promise.all([getSiteSettings(), getFooterColumns()]);
   let columns: FooterColumn[] | null = saved;
   if (!columns) {
-    const programs = (await getPublishedPrograms()).slice(0, 5);
+    const programs = await getFooterPrograms();
     columns = [{ heading: "Programs", links: [{ label: "All programs", href: "/programs", external: false }, ...programs.map((p) => ({ label: p.title, href: `/programs/${p.slug}`, external: false }))] }, ...FALLBACK_FOOTER];
   }
   return (

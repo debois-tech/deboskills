@@ -1,10 +1,11 @@
 import "server-only";
+import { cache } from "react";
 import { formatDate } from "@/lib/format";
 import { publicClient } from "@/lib/supabase/public";
 import { CERTIFICATION_SELECT, EVENT_SELECT, INTERNSHIP_SELECT, MENTOR_SELECT, PROGRAM_SELECT, PROJECT_SELECT, STORY_SELECT, rowToCertification, rowToEvent, rowToInternship, rowToMentor, rowToProgram, rowToProject, rowToStory } from "./map";
 import { SAMPLE, supabaseConfigured } from "./mode";
 import { SAMPLE_FAQS, SAMPLE_PROGRAMS, SAMPLE_TAGS } from "./sample";
-import { batchIsOpen, internshipIsOpen, type Certification, type Internship, type Mentor, type SiteEvent, type Story, type StudentProject, type DeliveryMode, type Faq, type Program, type ProgramOption, type SkillLevel, type Tag } from "./types";
+import { batchIsOpen, internshipIsOpen, type Certification, type Internship, type Mentor, type SiteEvent, type Story, type StudentProject, type Faq, type Program, type ProgramOption, type Tag } from "./types";
 
 /**
  * Public reads. Sample mode returns labelled fixtures (programs and FAQs only); with no Supabase config it returns nothing (pages show honest
@@ -22,21 +23,30 @@ export async function getTags(): Promise<Tag[]> {
   return data ?? [];
 }
 
-export async function getPublishedPrograms(): Promise<Program[]> {
+export const getPublishedPrograms = cache(async (): Promise<Program[]> => {
   if (SAMPLE) return SAMPLE_PROGRAMS;
   if (!live()) return [];
   const { data, error } = await publicClient().from("programs").select(PROGRAM_SELECT).eq("status", "published").order("title");
   if (error) { console.error("getPublishedPrograms", error.message); return []; }
   return (data ?? []).map(rowToProgram);
-}
+});
 
-export async function getPublishedProgram(slug: string): Promise<Program | null> {
+/** The first few program titles for the footer: a narrow select instead of the full nested program rows. Same order as getPublishedPrograms (title). */
+export const getFooterPrograms = cache(async (limit = 5): Promise<{ slug: string; title: string }[]> => {
+  if (SAMPLE) return SAMPLE_PROGRAMS.slice(0, limit).map((p) => ({ slug: p.slug, title: p.title }));
+  if (!live()) return [];
+  const { data, error } = await publicClient().from("programs").select("slug, title").eq("status", "published").order("title").limit(limit);
+  if (error) { console.error("getFooterPrograms", error.message); return []; }
+  return data ?? [];
+});
+
+export const getPublishedProgram = cache(async (slug: string): Promise<Program | null> => {
   if (SAMPLE) return SAMPLE_PROGRAMS.find((p) => p.slug === slug) ?? null;
   if (!live()) return null;
   const { data, error } = await publicClient().from("programs").select(PROGRAM_SELECT).eq("status", "published").eq("slug", slug).maybeSingle();
   if (error) { console.error("getPublishedProgram", error.message); return null; }
   return data ? rowToProgram(data) : null;
-}
+});
 
 /** Lessons the admin marked "Free preview" on a published program. GET, so it is cached with the page like the other reads. */
 export async function getPreviewLessons(programId: string): Promise<{ id: string; title: string; video_url: string }[]> {
@@ -65,28 +75,6 @@ export async function getProgramOptions(): Promise<ProgramOption[]> {
     id: p.id, slug: p.slug, title: p.title,
     batches: p.batches.filter((b) => batchIsOpen(b)).map((b) => ({ id: b.id, label: [b.code || "Batch", b.startDate && `starts ${formatDate(b.startDate)}`].filter(Boolean).join(", ") })),
   }));
-}
-
-// ---------- program catalogue filters ----------
-
-export type ProgramFilters = { category: string; tech: string; level: string; mode: string; open: boolean };
-
-/** Reads ?category=&tech=&level=&mode=&open=1 from the URL. Unknown values simply match nothing (they are never trusted as markup or SQL). */
-export function parseProgramFilters(sp: Record<string, string | string[] | undefined>): ProgramFilters {
-  const one = (k: string) => { const v = sp[k]; return (Array.isArray(v) ? v[0] : v)?.slice(0, 80) ?? ""; };
-  return { category: one("category"), tech: one("tech"), level: one("level"), mode: one("mode"), open: one("open") === "1" };
-}
-
-export const hasFilters = (f: ProgramFilters) => Boolean(f.category || f.tech || f.level || f.mode || f.open);
-
-/** Filtering happens here, not in the database: a catalogue is tens of programs, so one query plus an in-memory filter is enough. */
-export function filterPrograms(programs: Program[], f: ProgramFilters): Program[] {
-  return programs.filter((p) =>
-    (!f.category || p.categorySlug === f.category) &&
-    (!f.tech || p.tools.some((t) => t.toLowerCase() === f.tech.toLowerCase())) &&
-    (!f.level || p.level === (f.level as SkillLevel)) &&
-    (!f.mode || p.mode === (f.mode as DeliveryMode) || p.batches.some((b) => b.mode === (f.mode as DeliveryMode))) &&
-    (!f.open || p.batches.some((b) => batchIsOpen(b))));
 }
 
 // ---------- certifications ----------
@@ -137,12 +125,12 @@ export async function getPublishedEvents(): Promise<SiteEvent[]> {
   return (data ?? []).map(rowToEvent);
 }
 
-export async function getPublishedEvent(slug: string): Promise<SiteEvent | null> {
+export const getPublishedEvent = cache(async (slug: string): Promise<SiteEvent | null> => {
   if (!live()) return null;
   const { data, error } = await publicClient().from("events").select(EVENT_SELECT).eq("status", "published").eq("slug", slug).maybeSingle();
   if (error) { console.error("getPublishedEvent", error.message); return null; }
   return data ? rowToEvent(data) : null;
-}
+});
 
 // ---------- mentors, student stories, student projects ----------
 // Featured first, then newest (stories, projects) or by name (mentors). Row Level Security hides drafts and archived rows from the anonymous client.

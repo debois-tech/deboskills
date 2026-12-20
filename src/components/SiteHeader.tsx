@@ -66,10 +66,11 @@ export function SiteHeader({ items, cta, logoSrc = "" }: { items: NavLink[]; cta
   useIsoLayoutEffect(() => {
     const pill = pillRef.current, host = pill?.parentElement;
     if (!pill || !host) return;
-    let raf = 0, settle = 0;
-    const update = () => {
-      raf = 0;
-      host.dataset.scrolled = window.scrollY > 24 ? "true" : "false";
+    let raf = 0, settle = 0, trail = 0, sampledAt = 0;
+    // Tone sampling (layout read + hit-testing) runs at most every 100ms while scrolling, with one trailing sample so it always settles on the final position.
+    const sample = () => {
+      trail = 0;
+      sampledAt = performance.now();
       const r = pill.getBoundingClientRect();
       // Sample three points across the pill; majority wins. A pixel-edge SVG is decoration, so look just below it instead.
       let lightVotes = 0;
@@ -80,6 +81,13 @@ export function SiteHeader({ items, cta, logoSrc = "" }: { items: NavLink[]; cta
         if (el?.closest(".light-surface")) lightVotes++;
       }
       host.dataset.tone = lightVotes >= 2 ? "light" : "dark";
+    };
+    const update = () => {
+      raf = 0;
+      host.dataset.scrolled = window.scrollY > 24 ? "true" : "false";
+      const wait = 100 - (performance.now() - sampledAt);
+      if (wait <= 0) sample();
+      else if (!trail) trail = window.setTimeout(sample, wait);
     };
     const onScroll = () => { if (!raf) raf = requestAnimationFrame(update); };
     pill.dataset.instant = "";
@@ -94,6 +102,7 @@ export function SiteHeader({ items, cta, logoSrc = "" }: { items: NavLink[]; cta
       window.removeEventListener("scroll", onScroll);
       window.removeEventListener("resize", onScroll);
       if (raf) cancelAnimationFrame(raf);
+      if (trail) clearTimeout(trail);
       if (settle) cancelAnimationFrame(settle);
       delete pill.dataset.instant;
     };

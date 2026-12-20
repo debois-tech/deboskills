@@ -4,7 +4,7 @@ import "./globals.css";
 import { SITE } from "@/content/site";
 
 const manrope = Manrope({ variable: "--font-manrope", subsets: ["latin"], display: "swap" });
-const mono = JetBrains_Mono({ variable: "--font-mono-jb", subsets: ["latin"], display: "swap" });
+const mono = JetBrains_Mono({ variable: "--font-mono-jb", subsets: ["latin"], display: "swap", preload: false });
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE.url),

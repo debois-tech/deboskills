@@ -4,13 +4,13 @@ import { HomepageSectionForm } from "@/components/admin/HomepageSectionForm";
 import { AdminTitle, Notice, adminButtonQuiet } from "@/components/admin/ui";
 import { ACCESS, requireRole } from "@/lib/admin/auth";
 import { listMediaForPicker } from "@/lib/admin/media-query";
-import { getHomeBundle, getHomepageState, type HomeBundle } from "@/lib/data/homepage";
+import { getHomePickerBundle, getHomepageState, type HomePickerBundle } from "@/lib/data/homepage";
 import { HOME_SECTION_LABEL, isHomeKey, isPickerKey, type PickerKey } from "@/lib/home-sections";
 
 export const metadata = { title: "Edit homepage section" };
 
 /** The published items a section can show, as { id, title }. Read as a visitor, so drafts and archived items are never offered. */
-function itemsFor(key: PickerKey, b: HomeBundle): { id: string; title: string }[] {
+function itemsFor(key: PickerKey, b: HomePickerBundle): { id: string; title: string }[] {
   switch (key) {
     case "programs": return b.programs.map((x) => ({ id: x.id, title: x.title }));
     case "certifications": return b.certifications.map((x) => ({ id: x.id, title: x.name }));
@@ -27,7 +27,7 @@ export default async function EditHomepageSectionPage({ params, searchParams }: 
   await requireRole(ACCESS.homepage);
   const [{ key }, { saved, error }] = await Promise.all([params, searchParams]);
   if (!isHomeKey(key)) notFound();
-  const [{ draft }, bundle, media] = await Promise.all([getHomepageState(), isPickerKey(key) ? getHomeBundle() : null, listMediaForPicker()]);
+  const [{ draft }, bundle, media] = await Promise.all([getHomepageState(), isPickerKey(key) ? getHomePickerBundle() : null, listMediaForPicker()]);
   const section = draft.find((s) => s.key === key);
   if (!section) notFound();
   return (
