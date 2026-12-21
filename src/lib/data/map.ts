@@ -15,7 +15,7 @@ export const CERTIFICATION_SELECT =
 type Row = Record<string, unknown>;
 const str = (v: unknown) => (typeof v === "string" ? v : "");
 const num = (v: unknown) => (typeof v === "number" ? v : null);
-const arr = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []);
+const arr = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string" && x.trim() !== "") : []);
 const rows = (v: unknown): Row[] => (Array.isArray(v) ? (v as Row[]) : []);
 /** A to-one embed arrives as an object (or null when Row Level Security hides it). */
 const one = (v: unknown): Row | null => (v && typeof v === "object" && !Array.isArray(v) ? (v as Row) : null);
@@ -84,6 +84,9 @@ export function rowToCertification(r: Row): Certification {
     }),
   };
 }
+
+/** The signed-in person's own profile row (null when there is none) as the profile form uses it. */
+export const rowToProfile = (r: Row | null) => ({ phone: str(r?.phone), city: str(r?.city), state: str(r?.state), country: str(r?.country), interestIds: arr(r?.interest_ids) });
 
 /** The nested select used wherever a full internship is read. */
 export const INTERNSHIP_SELECT = "*, faqs(*)";

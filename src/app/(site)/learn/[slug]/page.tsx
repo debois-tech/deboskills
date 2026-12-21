@@ -11,7 +11,7 @@ import { getNote } from "@/components/student/data";
 import { buttonClass } from "@/components/ui";
 import { requireRole, ROLES } from "@/lib/admin/auth";
 import { supabaseConfigured } from "@/lib/data/mode";
-import { toLesson, type Lesson, type StoredLesson } from "@/lib/lessons";
+import { storedLessons, storedLinks, toLesson, type Lesson } from "@/lib/lessons";
 import { formatDate } from "@/lib/format";
 import { isUuid } from "@/lib/ids";
 import { setLessonDone } from "@/lib/student/actions";
@@ -45,8 +45,8 @@ export default async function LearnPage({ params, searchParams }: { params: Prom
   ]);
   if (!enrollment && user.role !== "admin") redirect(`/programs/${slug}`);
 
-  const lessons = ((content?.lessons ?? []) as StoredLesson[]).map(toLesson); // old rows have no type: they are videos
-  const links = (content?.links ?? []) as { title: string; url: string }[];
+  const lessons = storedLessons(content?.lessons).map(toLesson); // old rows have no type: they are videos
+  const links = storedLinks(content?.links).filter((l) => l.url).map((l) => ({ url: l.url, title: l.title || l.url }));
   const legacyBooklet = ((content?.booklet as string | null) ?? "").trim(); // course-level text from before lessons could be booklets; shown only while it is still there
   const done = new Set((enrollment?.done_lesson_ids as string[] | null) ?? []);
   const at = Math.max(0, lessons.findIndex((l) => (query.lesson ? l.id === query.lesson : !done.has(l.id))));

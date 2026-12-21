@@ -4,6 +4,7 @@ import { cache } from "react";
 import { requireRole, ROLES } from "@/lib/admin/auth";
 import { CERTIFICATION_SELECT, rowToCertification } from "@/lib/data/map";
 import { supabaseConfigured } from "@/lib/data/mode";
+import { storedLessons } from "@/lib/lessons";
 import type { Certification } from "@/lib/data/types";
 import { notesTableMissing } from "@/lib/student/notes";
 import { noticeKind, type NoticeKind } from "@/lib/student/notices";
@@ -33,7 +34,7 @@ export const getEnrollments = cache(async (): Promise<{ courses: Course[]; certs
   const ids = (data ?? []).flatMap((r) => (r.program_id ? [r.program_id as string] : []));
   const content = ids.length ? await db.from("program_content").select("program_id, lessons").in("program_id", ids) : { data: [], error: null };
   if (content.error) throw new Error(`program_content: ${content.error.message}`);
-  const live = new Map((content.data ?? []).map((c) => [c.program_id as string, new Set(((c.lessons ?? []) as { id: string }[]).map((l) => l.id))]));
+  const live = new Map((content.data ?? []).map((c) => [c.program_id as string, new Set(storedLessons(c.lessons).map((l) => l.id))]));
   const courses: Course[] = [], certs: OwnedCert[] = [];
   for (const r of (data ?? []) as Record<string, unknown>[]) {
     const base = { id: r.id as string, amount: (r.amount as number) ?? 0, source: (r.source as string) ?? "", createdAt: r.created_at as string };

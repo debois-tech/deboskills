@@ -5,6 +5,7 @@ import { after } from "next/server";
 import { requireRole, ROLES } from "@/lib/admin/auth";
 import { getTags } from "@/lib/data/public";
 import { isUuid } from "@/lib/ids";
+import { storedLessons } from "@/lib/lessons";
 import { sendTicketEmail } from "@/lib/notify";
 import { clampNote, NOTE_MAX, notesTableMissing, type NoteState } from "@/lib/student/notes";
 import { serverClient } from "@/lib/supabase/server";
@@ -93,7 +94,7 @@ export async function saveNote(prev: NoteState, fd: FormData): Promise<NoteState
     sb.from("enrollments").select("id").eq("user_id", user.userId).eq("program_id", programId).maybeSingle(),
     sb.from("program_content").select("lessons").eq("program_id", programId).maybeSingle(),
   ]);
-  const has = ((content.data?.lessons ?? []) as { id: string }[]).some((l) => l.id === lessonId);
+  const has = storedLessons(content.data?.lessons).some((l) => l.id === lessonId);
   if (!enrolled.data || !has) return fail("Notes are only for lessons in courses you are enrolled in.");
   const { error } = await sb.from("lesson_notes").upsert({ user_id: user.userId, program_id: programId, lesson_id: lessonId, body }, { onConflict: "user_id,program_id,lesson_id" });
   if (error) {

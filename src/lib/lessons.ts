@@ -11,11 +11,19 @@ export type Lesson = { id: string; title: string; type: LessonType; video_url: s
 
 export const lessonType = (l: { type?: unknown }): LessonType => (l.type === "booklet" ? "booklet" : "video");
 
+const objects = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is Record<string, unknown> => !!x && typeof x === "object" && !Array.isArray(x)) : []);
+const text = (v: unknown) => (typeof v === "string" ? v : "");
+/** program_content.lessons as read from the database: untrusted jsonb that may be null, not a list, or hold half-filled rows. `type` and `preview` pass through. */
+export const storedLessons = (v: unknown): StoredLesson[] =>
+  objects(v).map((l) => ({ ...l, id: text(l.id), title: text(l.title), video_url: text(l.video_url), body: text(l.body), section: text(l.section) }));
+/** program_content.links, same treatment. */
+export const storedLinks = (v: unknown): { title: string; url: string }[] => objects(v).map((l) => ({ title: text(l.title), url: text(l.url) }));
+
 /** Fills in the defaults of a stored lesson (type "video" when absent) and drops the field the type does not use. */
 export function toLesson(l: StoredLesson): Lesson {
   const type = lessonType(l);
   return {
-    id: l.id, title: l.title ?? "", type, section: l.section ?? "", preview: l.preview === true,
+    id: l.id, title: l.title || "Untitled lesson", type, section: l.section ?? "", preview: l.preview === true,
     video_url: type === "video" ? (l.video_url ?? "") : "", body: type === "booklet" ? (l.body ?? "") : "",
   };
 }

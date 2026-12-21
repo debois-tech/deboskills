@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { getStudent } from "@/components/student/data";
 import { ProfileCard } from "@/components/student/ProfileCard";
 import { Title } from "@/components/student/parts";
+import { rowToProfile } from "@/lib/data/map";
 import { getTags } from "@/lib/data/public";
 import { serverClient } from "@/lib/supabase/server";
 
@@ -18,7 +19,7 @@ export default async function ProfilePage() {
     <>
       <Title>Profile</Title>
       <ProfileCard email={user.email} tags={tags}
-        profile={{ fullName: user.fullName, phone: data?.phone ?? "", city: data?.city ?? "", state: data?.state ?? "", country: data?.country ?? "", interestIds: (data?.interest_ids as string[] | null) ?? [] }} />
+        profile={{ fullName: user.fullName, ...rowToProfile(data) }} />
     </>
   );
 }

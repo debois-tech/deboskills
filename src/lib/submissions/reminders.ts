@@ -5,7 +5,7 @@ import { serviceClient } from "./service";
 
 // The value stored in event_registrations.reminded for each email we send, and the wording it gets.
 const KINDS = { tomorrow: "day_before", today: "same_day", live: "live" } as const;
-type Row = { id: string; email: string; ticket_code: string; reminded: string[]; events: { title: string; starts_at: string; ends_at: string | null } };
+type Row = { id: string; email: string; ticket_code: string; reminded: string[] | null; events: { title: string; starts_at: string; ends_at: string | null } };
 
 /** Emails ticket holders whose event is tomorrow, today or live. Safe to call as often as you like: each kind goes to a ticket once. */
 export async function sendDueReminders(now = new Date()): Promise<{ sent: number; failed: number }> {
@@ -19,9 +19,10 @@ export async function sendDueReminders(now = new Date()): Promise<{ sent: number
   let sent = 0, failed = 0;
   for (const r of (data ?? []) as unknown as Row[]) {
     const kind = noticeKind(r.events.starts_at, r.events.ends_at, now);
-    if (!kind || kind === "upcoming" || r.reminded.includes(KINDS[kind])) continue;
+    const reminded = r.reminded ?? []; // TEXT[] without NOT NULL
+    if (!kind || kind === "upcoming" || reminded.includes(KINDS[kind])) continue;
     if (!(await sendReminderEmail(kind, { email: r.email, event_title: r.events.title, starts_at: r.events.starts_at, ticket_code: r.ticket_code }))) { failed++; continue; }
-    const { error: markError } = await sb.from("event_registrations").update({ reminded: [...r.reminded, KINDS[kind]] }).eq("id", r.id);
+    const { error: markError } = await sb.from("event_registrations").update({ reminded: [...reminded, KINDS[kind]] }).eq("id", r.id);
     if (markError) console.error("sendDueReminders", markError.message);
     sent++;
   }

@@ -132,6 +132,8 @@ body {
    so its title, steps, cards, notices and the sticky save bar all share one axis. Tables and the dashboard get the wide column. */
 .admin-shell .admin-page { max-width: 80rem; }
 .admin-shell .admin-page:has(.admin-narrow) { max-width: 56rem; }
+/* A data table that uses the whole main area (.admin-wide). */
+.admin-shell .admin-page:has(.admin-wide) { max-width: none; }
 /* The public-site rule would skip painting admin sections that are off screen, which makes a long form jump as it scrolls. */
 .admin-shell main section { content-visibility: visible; }
 /* Folding sections (<Collapsible>): our own chevron instead of the browser marker; it turns when THIS details is open (not an outer one). */

@@ -1,12 +1,13 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AdminTitle, Notice, adminButtonQuiet, DangerZone } from "@/components/admin/ui";
-import { ProgramForm, type ProgramContent } from "@/components/admin/ProgramForm";
+import { ProgramForm } from "@/components/admin/ProgramForm";
 import { ACCESS, requireRole } from "@/lib/admin/auth";
 import { getTags } from "@/lib/data/public";
 import { programFormChoices } from "@/lib/admin/catalog-query";
 import { listMediaForPicker } from "@/lib/admin/media-query";
 import { PROGRAM_SELECT, rowToProgram } from "@/lib/data/map";
+import { storedLessons, storedLinks } from "@/lib/lessons";
 import { isUuid } from "@/lib/ids";
 import { serverClient } from "@/lib/supabase/server";
 import { deleteProgram } from "../../actions";
@@ -33,7 +34,7 @@ export default async function EditProgramPage({ params, searchParams }: { params
         </>} />
       {saved && <Notice kind="ok">Saved. Changes are live on the website for published programs.</Notice>}
       {error && <Notice kind="error">{error}</Notice>}
-      <ProgramForm key={program.id} formKey={`${saved ?? ""}-${JSON.stringify(content)}`} initialStep={step === "lessons" ? 1 : 0} program={program} media={media} tags={tags} content={content as ProgramContent | null} {...choices} />
+      <ProgramForm key={program.id} formKey={`${saved ?? ""}-${JSON.stringify(content)}`} initialStep={step === "lessons" ? 1 : 0} program={program} media={media} tags={tags} content={content && { lessons: storedLessons(content.lessons), booklet: String(content.booklet ?? ""), links: storedLinks(content.links) }} {...choices} />
 
       <DangerZone title="Delete this program" button="Delete program" action={deleteProgram} id={program.id}>This removes the program, its modules, batches and FAQs for good. Leads keep their record but lose the link to this program. A program that students are enrolled in cannot be deleted. To hide a program without deleting it, set its status to Archived instead.</DangerZone>
       <div className="h-20" />
