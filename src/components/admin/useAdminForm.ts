@@ -1,4 +1,5 @@
 "use client";
+import { openAncestors } from "./FoldControls";
 import { startTransition, useActionState, useEffect, useRef, type FormEvent } from "react";
 
 type State = { error?: string; errors?: Record<string, string | undefined> } | undefined;
@@ -26,6 +27,8 @@ export function useAdminForm(action: (prev: State, fd: FormData) => Promise<Stat
     // The first field marked invalid; else the first field-level message (a repeating-rows editor); else the summary at the top.
     const target = form.querySelector<HTMLElement>('[aria-invalid="true"]') ?? form.querySelectorAll<HTMLElement>('[role="alert"]')[1] ?? form.querySelector<HTMLElement>('[role="alert"]');
     if (!target) return;
+    form.querySelectorAll('[aria-invalid="true"]').forEach(openAncestors); // every problem may sit in a folded section, not just the first
+    openAncestors(target);
     target.scrollIntoView({ block: "center" });
     // A fieldset (an image picker) is not focusable itself, so focus the first control inside it.
     const focusable = target.matches("input, select, textarea, button") ? target : target.querySelector<HTMLElement>("input, select, textarea");

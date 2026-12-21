@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { AttendCard } from "@/components/bento/Actions";
-import { Cover, chipClass, tileClass } from "@/components/bento/Tiles";
+import { Cover, chipClass, quietClass, tileClass } from "@/components/bento/Tiles";
 import { FAQAccordion } from "@/components/FAQAccordion";
 import { Breadcrumb } from "@/components/ui";
 import { EVENTS_PAGE } from "@/content/pages";
@@ -31,28 +31,28 @@ export default async function EventPage({ params }: Params) {
   const state = eventHasEnded(e) || e.phase === "completed" ? "ended" : e.phase === "upcoming" ? "soon" : eventAcceptsRegistration(e) ? "open" : "closed";
   const description = paragraphs(e.description);
   const faqs = e.faqs.filter((f) => f.isPublished).map((f) => ({ question: f.question, answer: f.answer }));
-  const card = `${tileClass} p-6 sm:p-8`;
-  const h2 = "display mb-5 text-2xl sm:text-3xl";
+  const card = `${tileClass} p-5 sm:p-7`;
+  const h2 = "display mb-4 text-h3 sm:mb-5";
 
   return (
     <>
-      <div className="pb-6"><Breadcrumb items={[{ label: "Home", href: "/" }, { label: "Events", href: "/events" }, { label: e.title }]} /></div>
-      <section className="light-surface py-8 sm:py-14" aria-labelledby="event-title">
-        <div className="container-x grid items-start gap-4 lg:grid-cols-[1.5fr_1fr]">
-          <div className="grid gap-4 max-lg:order-last">
-            <Cover path={e.bannerPath} priority className="h-52 rounded-[var(--radius-lg)] sm:h-80" />
+      <div className="pb-2 sm:pb-4"><Breadcrumb items={[{ label: "Home", href: "/" }, { label: "Events", href: "/events" }, { label: e.title }]} /></div>
+      <section className="light-surface pb-10 pt-4 sm:pb-16 sm:pt-6" aria-labelledby="event-title">
+        <div className="container-x grid items-start gap-5 lg:grid-cols-[1.5fr_1fr] lg:gap-8">
+          <div className="grid gap-5 max-lg:order-last">
+            <Cover path={e.bannerPath} priority className="h-48 rounded-[var(--radius-lg)] sm:h-72" />
             <div className={card}>
               <ul className="flex flex-wrap gap-2">
                 {[EVENT_TYPE_LABEL[e.type], e.mode && MODE_LABEL[e.mode]].filter(Boolean).map((c) => <li key={c as string} className={chipClass}>{c}</li>)}
               </ul>
-              <h1 id="event-title" className="display mt-4 text-3xl sm:text-5xl">{e.title}</h1>
-              {e.summary && <p className="mt-4 text-lg leading-relaxed text-muted">{e.summary}</p>}
-              {description.length > 0 && <div className="mt-6 space-y-4 text-[17px] leading-relaxed">{description.map((t, n) => <p key={n}>{t}</p>)}</div>}
+              <h1 id="event-title" className="display mt-4 text-h1">{e.title}</h1>
+              {e.summary && <p className="mt-3 text-lead text-muted">{e.summary}</p>}
+              {description.length > 0 && <div className="mt-6 space-y-4 text-prose">{description.map((t, n) => <p key={n}>{t}</p>)}</div>}
             </div>
             {e.agenda.length > 0 && (
               <div className={card}>
                 <h2 className={h2}>What we will cover</h2>
-                <ol className="space-y-2">{e.agenda.map((a, n) => <li key={n} className="flex gap-4 rounded-[var(--radius)] bg-paper px-4 py-3"><span className="font-mono text-sm font-semibold text-brand-text">{String(n + 1).padStart(2, "0")}</span>{a}</li>)}</ol>
+                <ol className="space-y-2">{e.agenda.map((a, n) => <li key={n} className={`${quietClass} flex gap-4 px-4 py-3`}><span className="font-mono text-sm font-semibold text-brand-text">{String(n + 1).padStart(2, "0")}</span>{a}</li>)}</ol>
               </div>
             )}
             {e.speakers.length > 0 && (
@@ -60,10 +60,10 @@ export default async function EventPage({ params }: Params) {
                 <h2 className={h2}>Speakers</h2>
                 <ul className="grid gap-3 sm:grid-cols-2">
                   {e.speakers.map((s, i) => (
-                    <li key={`${s.name}-${i}`} className="rounded-[var(--radius)] border border-line bg-paper p-4">
+                    <li key={`${s.name}-${i}`} className={`${quietClass} p-4`}>
                       <h3 className="text-lg font-bold">{s.name}</h3>
                       {s.designation && <p className="text-sm font-semibold text-muted">{s.designation}</p>}
-                      {s.bio && <p className="mt-2 whitespace-pre-line text-[15px] leading-relaxed">{s.bio}</p>}
+                      {s.bio && <p className="mt-2 whitespace-pre-line text-ui">{s.bio}</p>}
                     </li>
                   ))}
                 </ul>
@@ -73,7 +73,7 @@ export default async function EventPage({ params }: Params) {
               <div className={card}>
                 <h2 className={h2}>Recordings and resources</h2>
                 <ul className="space-y-2">
-                  {e.resources.map((r, n) => <li key={n}><a href={r.url} target="_blank" rel="noopener noreferrer" className="flex min-h-12 items-center rounded-[var(--radius)] bg-paper px-4 font-semibold underline-offset-4 hover:underline">{r.title}<span className="sr-only"> (opens in a new tab)</span></a></li>)}
+                  {e.resources.map((r, n) => <li key={n}><a href={r.url} target="_blank" rel="noopener noreferrer" className={`${quietClass} flex min-h-12 items-center px-4 font-semibold underline-offset-4 hover:underline`}>{r.title}<span className="sr-only"> (opens in a new tab)</span></a></li>)}
                 </ul>
               </div>
             )}

@@ -4,12 +4,15 @@ import { useActionState, useEffect, useRef } from "react";
 import { buttonClass } from "@/components/ui";
 import { attendEvent, claimCertification, enrollFree } from "@/lib/student/actions";
 import { openTalk } from "@/lib/talk";
-import { tileClass } from "./Tiles";
+import { Icon } from "@/components/icons";
+import { raisedClass } from "./Tiles";
 import { resetMe, useMe } from "./useMe";
 
 /** Enrolling, taking a seat or claiming changes what /api/me says, so the next lookup (after the redirect) must not come from memory. */
 const fresh = <A extends unknown[], R>(fn: (...a: A) => Promise<R>) => (...a: A) => { resetMe(); return fn(...a); };
 const wide = `${buttonClass("primary")} w-full sm:w-auto`;
+/** The floating bar at the bottom of a program page: the same frame whether it shows a price or just a question. */
+const BAR = "pointer-events-auto mb-[max(0.75rem,env(safe-area-inset-bottom))] w-[min(40rem,100%-1.5rem)] self-center rounded-[var(--radius-lg)] border border-line bg-wash pr-2 text-ink shadow-[0_14px_40px_-14px_rgba(0,0,0,0.75)] on-dark";
 /** "Talk to us": opens the popup form. Without JavaScript, or on a modified click (new tab), it is an ordinary link to the contact form. */
 function TalkLink({ href, className }: { href: string; className: string }) {
   return <Link href={href} className={className} onClick={(e) => { if (e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return; e.preventDefault(); openTalk(); }}>Talk to us</Link>;
@@ -50,10 +53,11 @@ export function BuyBar({ id, slug, price, listPrice, paid, open, talkHref, talkO
   useBarHeight(barRef, talkOnly);
   if (talkOnly) {
     return (
-      // A compact pill, centred: it never spans the page, and the page keeps bottom padding so it hides nothing.
+      // The same bar as a priced program, with a line of context instead of a price: a lone full-colour pill read as a stray sticker.
       <div className="pointer-events-none sticky bottom-0 z-40 flex h-0 flex-col justify-end">
-        <div ref={barRef} className="pointer-events-auto mb-[max(0.75rem,env(safe-area-inset-bottom))] self-center">
-          <TalkLink href={talkHref} className={`${buttonClass("primary")} whitespace-nowrap px-8`} />
+        <div ref={barRef} className={`${BAR} flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-2 pl-5`}>
+          <p className="min-w-0 flex-1 text-sm font-semibold">Questions about this program?</p>
+          <TalkLink href={talkHref} className={`${buttonClass("primary")} whitespace-nowrap`} />
         </div>
       </div>
     );
@@ -68,7 +72,7 @@ export function BuyBar({ id, slug, price, listPrice, paid, open, talkHref, talkO
   } else if (enrolled) {
     primary = <Link href={`/learn/${slug}`} className={cls}>Continue learning</Link>;
   } else if (!open) {
-    primary = <span className="inline-flex min-h-12 flex-1 items-center justify-center whitespace-nowrap px-4 text-[15px] font-semibold text-muted">Registration is closed</span>;
+    primary = <span className="inline-flex min-h-12 flex-1 items-center justify-center whitespace-nowrap px-4 text-ui font-semibold text-muted">Registration is closed</span>;
   } else if (paid) {
     primary = <TalkLink href={talkHref} className={cls} />;
   } else if (!me.signedIn) {
@@ -84,12 +88,12 @@ export function BuyBar({ id, slug, price, listPrice, paid, open, talkHref, talkO
   return (
     // No height of its own (the bar hangs upwards from it), so it never leaves an empty strip above the footer.
     <div className="pointer-events-none sticky bottom-0 z-40 flex h-0 flex-col justify-end">
-      <div ref={barRef} className="pointer-events-auto mb-[max(0.75rem,env(safe-area-inset-bottom))] w-[min(40rem,100%-1.5rem)] self-center rounded-[var(--radius-lg)] border border-line bg-wash p-2 text-ink shadow-[0_8px_30px_-12px_rgba(0,0,0,0.6)] on-dark">
-        {state?.error && <p role="alert" className="px-4 pb-2 pt-1 text-sm font-medium text-error">{state.error}</p>}
-        <div className="flex flex-wrap items-center justify-between gap-2 sm:flex-nowrap">
-          <p className="pl-4 text-lg font-bold">{price}{listPrice && <span className="ml-2 text-sm font-medium text-muted line-through"><span className="sr-only">Was </span>{listPrice}</span>}</p>
+      <div ref={barRef} className={`${BAR} py-2 pl-5`}>
+        {state?.error && <p role="alert" className="pb-2 text-sm font-medium text-error">{state.error}</p>}
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 sm:flex-nowrap">
+          <p className="text-h4 font-bold leading-tight">{price}{listPrice && <span className="ml-2 text-sm font-medium text-muted line-through"><span className="sr-only">Was </span>{listPrice}</span>}</p>
           <div className="flex w-full gap-2 sm:w-auto">
-            {showTalk && <TalkLink href={talkHref} className="inline-flex min-h-12 flex-1 items-center justify-center whitespace-nowrap rounded-full border border-line-strong px-5 text-[15px] font-semibold transition-colors hover:border-brand-text sm:flex-none" />}
+            {showTalk && <TalkLink href={talkHref} className={`${buttonClass("secondary")} flex-1 whitespace-nowrap sm:flex-none`} />}
             {primary}
           </div>
         </div>
@@ -107,14 +111,14 @@ export function AttendCard({ id, slug, price, when, where, deadline, state, live
   const [res, action, pending] = useActionState(fresh(attendEvent), undefined);
   const code = me?.signedIn ? me.tickets[id] : undefined;
   const primary = `${buttonClass("primary")} w-full`;
-  const off = "inline-flex min-h-12 w-full items-center justify-center rounded-full border border-line-strong px-6 font-semibold text-muted";
+  const off = "inline-flex min-h-12 w-full items-center justify-center rounded-full bg-tint px-6 text-ui font-semibold text-muted";
   return (
-    <aside aria-label="Attend this event" className={`${tileClass} p-6 lg:sticky lg:top-24`}>
-      <p className="display text-3xl">{price}</p>
-      <dl className="mt-4 space-y-3 text-[15px]">
-        <div><dt className="text-sm text-muted">When</dt><dd className="font-semibold">{when}</dd></div>
-        {where && <div><dt className="text-sm text-muted">Where</dt><dd className="font-semibold">{where}</dd></div>}
-        {deadline && state !== "ended" && <div><dt className="text-sm text-muted">Register by</dt><dd className="font-semibold">{deadline}</dd></div>}
+    <aside aria-label="Attend this event" className={`${raisedClass} p-5 sm:p-6 lg:sticky lg:top-[calc(var(--header-bottom)+0.75rem)]`}>
+      <p className="display text-h2">{price}</p>
+      <dl className="mt-4 space-y-4 border-t border-line-soft pt-4 text-ui">
+        <div><dt className="flex items-center gap-1.5 text-xs font-semibold text-muted"><Icon name="calendar" />When</dt><dd className="mt-0.5 font-semibold">{when}</dd></div>
+        {where && <div><dt className="flex items-center gap-1.5 text-xs font-semibold text-muted"><Icon name="place" />Where</dt><dd className="mt-0.5 font-semibold">{where}</dd></div>}
+        {deadline && state !== "ended" && <div><dt className="flex items-center gap-1.5 text-xs font-semibold text-muted"><Icon name="deadline" />Register by</dt><dd className="mt-0.5 font-semibold">{deadline}</dd></div>}
       </dl>
       <div className="mt-6">
         {code && state !== "ended" ? <Link href={`/account/tickets/${code}`} className={primary}>{live ? "Join now" : "View ticket"}</Link>
@@ -148,7 +152,7 @@ export function CertAction({ id, slug, paid, price, talkOnly = false, talkHref =
     if (!price) return null;
     return (
       <div className="flex flex-wrap items-center gap-4">
-        <p className="display text-3xl sm:text-4xl">{price}</p>
+        <p className="display text-h2">{price}</p>
         <TalkLink href={talkHref} className={primary} />
       </div>
     );

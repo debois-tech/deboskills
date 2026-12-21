@@ -10,7 +10,7 @@ export function PagesForm({ page }: { page: { slug: string; label: string; legal
   const err = (k: string) => e[k] ? <p id={`${k}-err`} className="mt-1 text-sm font-medium text-error">{e[k]}</p> : null;
 
   return (
-    <form ref={ref} onSubmit={onSubmit} className="max-w-4xl space-y-10">
+    <form ref={ref} onSubmit={onSubmit} className="admin-narrow space-y-6">
       {state?.error && <p role="alert" className="rounded-[var(--radius)] border-2 border-error bg-[var(--error-bg)] p-4 font-medium text-error">{state.error}</p>}
       <input type="hidden" name="slug" value={page.slug} />
 

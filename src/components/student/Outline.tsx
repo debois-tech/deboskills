@@ -15,18 +15,18 @@ export function Outline({ groups, current, done, href }: { groups: OutlineGroup[
       {groups.map((g) => {
         const ticks = g.items.filter((l) => done.has(l.id)).length;
         return (
-          <details key={g.from} open={groups.length === 1 || g.items.some((l) => l.id === current)} className="group rounded-[var(--radius)] border border-line bg-wash">
+          <details key={g.from} open={groups.length === 1 || g.items.some((l) => l.id === current)} className="group rounded-[var(--radius)] bg-wash">
             <summary className="flex min-h-12 cursor-pointer list-none items-center gap-3 px-4 py-2 font-semibold [&::-webkit-details-marker]:hidden">
               <svg {...svg} className="shrink-0 transition-transform group-open:rotate-90"><path d="M9 6l6 6-6 6" /></svg>
               <span className="min-w-0 flex-1 break-words">{g.section || "Lessons"}</span>
               <span className="shrink-0 text-xs font-normal text-muted">{ticks}/{g.items.length}<span className="sr-only"> lessons done</span></span>
             </summary>
-            <ol className="border-t border-line">
+            <ol className="border-t border-line-soft">
               {g.items.map((l, i) => {
                 const isDone = done.has(l.id), isNow = l.id === current;
                 return (
                   <li key={l.id}>
-                    <Link href={href(l.id)} aria-current={isNow ? "true" : undefined} className="flex min-h-12 items-start gap-3 px-4 py-3 text-sm hover:bg-forest-3 aria-[current=true]:bg-forest-3 aria-[current=true]:font-semibold">
+                    <Link href={href(l.id)} aria-current={isNow ? "true" : undefined} className="flex min-h-12 items-start gap-3 px-4 py-3 text-sm hover:bg-forest-3 aria-[current=true]:bg-forest-3 aria-[current=true]:font-semibold aria-[current=true]:shadow-[inset_3px_0_0_var(--color-glow)]">
                       <svg {...svg} className={`mt-0.5 shrink-0 ${isNow || isDone ? "text-brand-text" : "text-muted"}`}>{TYPE_PATH[l.type]}</svg>
                       <span className="min-w-0 break-words"><span className="font-mono text-xs text-muted">{String(g.from + i + 1).padStart(2, "0")}</span> {l.title}
                         <span className="sr-only"> ({l.type === "video" ? "video" : "booklet"})</span>{isDone && <span className="sr-only"> (completed)</span>}{isNow && <span className="sr-only"> (current lesson)</span>}

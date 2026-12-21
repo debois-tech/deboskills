@@ -44,7 +44,7 @@ export default async function StudentsPage({ searchParams }: { searchParams: Pro
     <>
       <AdminTitle title="Students" lead="Everyone who signed up, newest first." />
       {all.length === 0 ? <p className="text-muted">No students have signed up yet.</p> : (
-        <div className="max-w-6xl pb-10">
+        <div className="admin-narrow pb-10">
           <form className="flex flex-wrap items-center gap-2" role="search">
             <label className="sr-only" htmlFor="q">Search students</label>
             <input id="q" name="q" type="search" defaultValue={q} placeholder="Search by name, email or phone" className={`${adminField} !mt-0 min-w-0 flex-1 sm:max-w-sm`} />

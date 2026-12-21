@@ -57,7 +57,7 @@ export default function TalkDialog({ onClose }: { onClose: (sent: boolean) => vo
       className="m-auto max-h-[calc(100dvh-1.5rem)] w-[min(28rem,calc(100%-1.5rem))] overflow-y-auto rounded-[var(--radius-lg)] border border-line bg-wash p-0 text-ink backdrop:bg-black/70">
       <div className="p-5 sm:p-6">
         <div className="flex items-start justify-between gap-3">
-          <h2 id="talk-title" className="display text-2xl sm:text-3xl">{sent ? "Thanks, we will call you." : "Talk to us"}</h2>
+          <h2 id="talk-title" className="display text-h3">{sent ? "Thanks, we will call you." : "Talk to us"}</h2>
           <button type="button" onClick={close} className="-mr-2 -mt-1 inline-flex min-h-11 shrink-0 items-center rounded-full px-3 text-sm font-semibold text-muted hover:text-ink">Close</button>
         </div>
         {sent ? (

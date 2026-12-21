@@ -2,6 +2,7 @@ import { GuestOnly } from "@/components/bento/Actions";
 import { SearchTiles } from "@/components/bento/Catalog";
 import { ProgramsList } from "@/components/bento/ProgramsList";
 import { EmptyTile } from "@/components/bento/Tiles";
+import { CtaBand } from "@/components/CtaBand";
 import { rhythm } from "@/components/rhythm";
 import { ButtonLink, PageHero, Section } from "@/components/ui";
 import { PROGRAMS_PAGE } from "@/content/pages";
@@ -38,14 +39,10 @@ export default async function ProgramsPage() {
           key: "cta",
           render: (theme) => (
             <Section key="cta" theme={theme} labelledBy="cta">
-              <div className="rounded-[var(--radius-lg)] border border-line bg-wash p-6 sm:p-12">
-                <h2 id="cta" className="display text-4xl sm:text-6xl">{PROGRAMS_PAGE.cta.title}</h2>
-                <p className="mt-4 max-w-xl text-lg leading-relaxed text-muted">{PROGRAMS_PAGE.cta.lead}</p>
-                <div className="mt-8 flex flex-wrap gap-3">
-                  <GuestOnly><ButtonLink href="/signup" event="click_apply_now" eventProps={{ cta_id: "programs_closing" }}>Apply now</ButtonLink></GuestOnly>
-                  <ButtonLink href="/contact" variant="secondary" event="click_enquire_now" eventProps={{ cta_id: "programs_closing" }}>Ask a question</ButtonLink>
-                </div>
-              </div>
+              <CtaBand id="cta" title={PROGRAMS_PAGE.cta.title} lead={PROGRAMS_PAGE.cta.lead}>
+                <GuestOnly><ButtonLink href="/signup" event="click_apply_now" eventProps={{ cta_id: "programs_closing" }}>Apply now</ButtonLink></GuestOnly>
+                <ButtonLink href="/contact" variant="secondary" event="click_enquire_now" eventProps={{ cta_id: "programs_closing" }}>Ask a question</ButtonLink>
+              </CtaBand>
             </Section>
           ),
         },

@@ -15,12 +15,12 @@ export default async function TagsPage({ searchParams }: { searchParams: Promise
       <AdminTitle title="Tags" lead="Students pick these as interests when they sign up. Put them on programs, events and certifications to show those first." />
       {saved && <Notice kind="ok">Saved.</Notice>}
       {error && <Notice kind="error">{error}</Notice>}
-      <form action={saveTag} className="flex max-w-xl items-end gap-3">
+      <form action={saveTag} className="admin-narrow flex items-end gap-3">
         <label className="flex-1 text-sm font-semibold">New tag<input name="name" required maxLength={60} className={`${adminField} font-normal`} /></label>
         <button type="submit" className={adminButton}>Add tag</button>
       </form>
       {tags.length === 0 ? <p className="mt-8 text-muted">No tags yet. Add at least three so students have something to pick at signup.</p> : (
-        <ul className="mt-8 grid max-w-4xl gap-3 pb-10 lg:grid-cols-2">
+        <ul className="mt-8 grid gap-3 pb-10 sm:grid-cols-2">
           {tags.map((t) => (
             <li key={t.id} className="flex flex-wrap items-center gap-2 rounded-[var(--radius-lg)] border border-line bg-wash p-3">
               <form action={saveTag} className="flex min-w-0 flex-1 items-center gap-2">

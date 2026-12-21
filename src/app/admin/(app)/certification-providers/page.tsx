@@ -18,8 +18,8 @@ export default async function ProvidersPage({ searchParams }: { searchParams: Pr
       {saved && <Notice kind="ok">Saved.</Notice>}
       {error && <Notice kind="error">{error}</Notice>}
 
-      <section aria-labelledby="add" className="max-w-3xl border-t-2 border-ink pt-6">
-        <h2 id="add" className="text-xl font-extrabold">Add a provider</h2>
+      <section aria-labelledby="add" className="max-w-3xl rounded-[var(--radius)] border border-line bg-wash/40 p-4 sm:p-5">
+        <h2 id="add" className="text-lg font-bold">Add a provider</h2>
         <form action={saveProvider} className="mt-5 grid gap-4 sm:grid-cols-[1fr_1fr_6rem_auto] sm:items-end">
           <div><label htmlFor="new-name" className={adminLabel}>Name *</label><input id="new-name" name="name" required maxLength={80} className={adminField} /></div>
           <div><label htmlFor="new-url" className={adminLabel}>Website</label><input id="new-url" name="websiteUrl" type="url" maxLength={300} className={adminField} placeholder="https://" /></div>
@@ -29,7 +29,7 @@ export default async function ProvidersPage({ searchParams }: { searchParams: Pr
       </section>
 
       <section aria-labelledby="all" className="mt-14">
-        <h2 id="all" className="mb-4 text-xl font-extrabold">All providers ({rows.length})</h2>
+        <h2 id="all" className="mb-4 text-lg font-bold">All providers ({rows.length})</h2>
         {rows.length === 0 ? <p className="text-muted">No providers yet.</p> : (
           <TableWrap label="Certification providers">
             <table className="w-full min-w-[760px] text-[15px]">

@@ -118,7 +118,7 @@ export function SiteHeader({ items, cta, logoSrc = "" }: { items: NavLink[]; cta
   const isActive = (href: string) => (href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(href + "/"));
   const link = (n: NavLink, mobile = false) => {
     const active = !n.external && isActive(n.href);
-    const cls = `${mobile ? "block px-4 py-3 text-base" : "px-3.5 py-2.5 text-[13.5px]"} rounded-full font-semibold tracking-[-0.01em] transition-[background-color,color] duration-200 ${active ? "glass-active" : "glass-link"}`;
+    const cls = `${mobile ? "block px-4 py-3 text-base" : "px-3.5 py-2.5 text-sm"} rounded-full font-semibold tracking-[-0.01em] transition-[background-color,color] duration-200 ${active ? "glass-active" : "glass-link"}`;
     // A menu item can point off the site; those open in a new tab and say so.
     return n.external
       ? <a key={n.href + n.label} href={n.href} target="_blank" rel="noopener noreferrer" className={cls}>{n.label}<span className="sr-only"> (opens in a new tab)</span></a>
@@ -139,10 +139,10 @@ export function SiteHeader({ items, cta, logoSrc = "" }: { items: NavLink[]; cta
 
         <div className="flex items-center gap-0.5 sm:gap-2">
           {me?.signedIn && <Bell key={pathname} notices={me.notices} />}
-          <Link href={account.href} className="glass-link hidden whitespace-nowrap rounded-full px-3.5 py-2 text-[13.5px] font-semibold lg:inline-flex">{account.label}</Link>
+          <Link href={account.href} className="glass-link hidden whitespace-nowrap rounded-full px-3.5 py-2 text-sm font-semibold lg:inline-flex">{account.label}</Link>
           <span className={me?.signedIn ? "hidden" : "hidden sm:block"}>
             <Link href={cta.href} onClick={() => track("click_apply_now", { cta_id: "header", destination: cta.href })}
-                  className={`${buttonClass("primary")} !min-h-11 !px-4 !py-1.5 !text-[13.5px]`}>
+                  className={`${buttonClass("primary")} !min-h-11 !px-4 !py-1.5 !text-sm`}>
               {cta.label}
             </Link>
           </span>

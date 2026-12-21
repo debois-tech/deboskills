@@ -6,7 +6,7 @@ import type { Tag } from "@/lib/data/types";
 import { signIn, signUp, type AuthState } from "./actions";
 
 const link = "font-semibold text-ink underline underline-offset-4 hover:text-brand-text";
-const card = "w-full rounded-[var(--radius-lg)] border border-line bg-wash p-5 sm:p-6";
+const card = "w-full rounded-[var(--radius-lg)] border border-line bg-raised p-5 shadow-[var(--shadow-raise)] sm:p-6";
 const input = "block min-h-11 w-full rounded-[var(--radius)] border border-line-strong bg-paper px-3 text-base text-ink caret-[var(--brand)] placeholder:text-muted";
 const label = "mb-1.5 block text-sm font-semibold leading-5";
 const main = `${buttonClass()} !min-h-11 !py-2`;
@@ -80,12 +80,12 @@ export function AuthForm({ mode, tags = [], message, next: after = null }: { mod
     <div className={`w-full ${two && step === 1 && !state?.notice ? "max-w-xl" : "max-w-[25rem]"}`}>
       {two && (
         <ol aria-label="Sign up steps" className="mb-3 flex justify-center gap-1.5">
-          {steps.map((s, i) => <li key={s} aria-current={i === at ? "step" : undefined} className="inline-flex min-h-7 items-center rounded-full border border-line px-3 text-xs font-semibold text-muted aria-[current=step]:border-transparent aria-[current=step]:bg-glow aria-[current=step]:text-forest">{s}</li>)}
+          {steps.map((s, i) => <li key={s} aria-current={i === at ? "step" : undefined} className="inline-flex min-h-7 items-center rounded-full border border-line px-3 text-xs font-semibold text-muted aria-[current=step]:border-transparent aria-[current=step]:bg-ink aria-[current=step]:text-paper">{s}</li>)}
         </ol>
       )}
       {state?.notice ? (
         <div role="status" className={card}>
-          <h1 className="display text-2xl">Almost there</h1>
+          <h1 className="display text-h3">Almost there</h1>
           <p className="mt-3">{state.notice}</p>
         </div>
       ) : (
@@ -95,7 +95,7 @@ export function AuthForm({ mode, tags = [], message, next: after = null }: { mod
             onSubmit={(e) => { if (two && step === 0) { e.preventDefault(); next(); } else if (signup && step === 0 && !valid()) e.preventDefault(); }}>
             {after && <input type="hidden" name="next" value={after} />}
             <div data-step="0" hidden={two && step === 1} className="space-y-3">
-              <h1 className="display pb-1 text-2xl">{signup ? "Create your account" : "Welcome back"}</h1>
+              <h1 className="display pb-1 text-h3">{signup ? "Create your account" : "Welcome back"}</h1>
               {message && <p role="alert" className="rounded-[var(--radius)] border border-line-strong p-3 text-sm">{message}</p>}
               {state?.error && <p role="alert" className="rounded-[var(--radius)] border border-error bg-[var(--error-bg)] p-3 text-sm font-medium text-error">{state.error}</p>}
               {signup && field("name", "Name", { autoComplete: "name", maxLength: 120 })}
@@ -129,7 +129,7 @@ export function AuthForm({ mode, tags = [], message, next: after = null }: { mod
             </div>
             {two && (
               <fieldset hidden={step !== 1} className="min-w-0 text-center">
-                <legend className="w-full"><span className="display block text-2xl sm:text-3xl">What are you into?</span></legend>
+                <legend className="w-full"><span className="display block text-h3">What are you into?</span></legend>
                 <p className="mt-2 text-sm text-muted">Pick at least {need}. We show you matching programs, events and certifications first.</p>
                 <div className="mt-5 grid grid-cols-2 gap-2 sm:grid-cols-3">
                   {tags.map((t) => (

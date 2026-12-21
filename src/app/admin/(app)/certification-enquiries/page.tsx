@@ -31,7 +31,7 @@ export default async function CertificationEnquiriesPage({ searchParams }: { sea
   return (
     <>
       <AdminTitle title="Certification enquiries" lead={`${(count ?? 0).toLocaleString("en-IN")} ${count === 1 ? "enquiry" : "enquiries"} about a certification. Open the person to change status, owner or notes.`} />
-      <form method="get" className="mb-8 grid gap-4 border-t-2 border-ink pt-6 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_auto] lg:items-end">
+      <form method="get" className="mb-8 grid gap-4 rounded-[var(--radius)] border border-line bg-wash/40 p-4 sm:p-5 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_auto] lg:items-end">
         <div><label htmlFor="certification" className={adminLabel}>Certification</label>
           <select id="certification" name="certification" defaultValue={certification} className={adminField}><option value="">All certifications</option>{options.map((n) => <option key={n} value={n}>{n}</option>)}</select></div>
         <div><label htmlFor="status" className={adminLabel}>Lead status</label>

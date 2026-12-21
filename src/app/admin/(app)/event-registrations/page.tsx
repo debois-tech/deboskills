@@ -39,7 +39,7 @@ export default async function EventRegistrationsPage({ searchParams }: { searchP
       {error && <Notice kind="error">The registrations could not be loaded.</Notice>}
       {sp.saved && <Notice kind="ok">Saved.</Notice>}
       {sp.error && <Notice kind="error">{sp.error}</Notice>}
-      <form method="get" className="mb-8 grid gap-4 border-t-2 border-ink pt-6 sm:grid-cols-2 lg:grid-cols-[1.4fr_1fr_1fr_auto] lg:items-end">
+      <form method="get" className="mb-8 grid gap-4 rounded-[var(--radius)] border border-line bg-wash/40 p-4 sm:p-5 sm:grid-cols-2 lg:grid-cols-[1.4fr_1fr_1fr_auto] lg:items-end">
         <div><label htmlFor="q" className={adminLabel}>Search name, email or phone</label><input id="q" name="q" defaultValue={q} className={adminField} /></div>
         <div><label htmlFor="event" className={adminLabel}>Event</label>
           <select id="event" name="event" defaultValue={eventId} className={adminField}><option value="">All events</option>{(events.data ?? []).map((e) => <option key={e.id} value={e.id}>{e.title}</option>)}</select></div>

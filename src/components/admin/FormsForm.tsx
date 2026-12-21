@@ -1,7 +1,7 @@
 "use client";
 import { saveFormSettings } from "@/app/admin/(app)/forms/actions";
 import { useAdminForm } from "./useAdminForm";
-import { adminButton, adminField, adminLabel } from "./ui";
+import { adminField, adminLabel, SaveButton } from "./ui";
 
 /** Settings for one public form. Each form on the page is its own small form, so one save never touches the others. */
 export function FormsForm({ form: f }: { form: { key: string; label: string; note: string; isEnabled: boolean; confirmationMessage: string; notifyEmails: string[] } }) {
@@ -25,7 +25,7 @@ export function FormsForm({ form: f }: { form: { key: string; label: string; not
         <p className="mt-1 text-sm text-muted">One address per line, up to 5. Leave empty to use the address set for the whole site on the server.</p>
         {e.notifyEmails && <p id={id("notifyEmails-err")} className="mt-1 text-sm font-medium text-error">{e.notifyEmails}</p>}
       </div>
-      <button type="submit" disabled={pending} className={adminButton}>{pending ? "Saving…" : `Save ${f.label.toLowerCase()}`}</button>
+      <div className="flex justify-center"><SaveButton pending={pending} label={`Save ${f.label.toLowerCase()}`} /></div>
     </form>
   );
 }

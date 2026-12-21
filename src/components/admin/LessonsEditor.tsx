@@ -3,21 +3,29 @@ import { useState } from "react";
 import { videoLinkProblem, youtubeEmbed } from "@/lib/student/youtube";
 import { BOOKLET_MAX_CHARS, lessonType, type LessonType, type StoredLesson } from "@/lib/lessons";
 import { BookletField } from "./BookletField";
-import { adminButtonQuiet, adminField, adminLabel } from "./ui";
+import { FoldAll } from "./FoldControls";
+import { Collapsible, adminButtonQuiet, adminField, adminLabel } from "./ui";
 
+/** With more lessons than this, the cards start folded (a new lesson always starts open). */
+const FOLD_AFTER = 3;
 const TYPE_LABEL: Record<LessonType, string> = { video: "Video", booklet: "Booklet" };
 
-const rowButton = "inline-flex min-h-11 items-center rounded-full px-3 text-sm font-semibold text-muted underline-offset-4 hover:text-ink hover:underline aria-disabled:pointer-events-none aria-disabled:opacity-40";
+const rowButton = "inline-flex size-11 items-center justify-center rounded-full text-muted transition-colors hover:bg-wash hover:text-ink aria-disabled:pointer-events-none aria-disabled:opacity-40";
+const icon = { "aria-hidden": true, viewBox: "0 0 24 24", className: "size-5", fill: "none", stroke: "currentColor", strokeWidth: 2, strokeLinecap: "round", strokeLinejoin: "round" } as const;
+const TYPE_ICON: Record<LessonType, React.ReactNode> = {
+  video: <svg {...icon} className="size-4 shrink-0 text-muted"><rect x="3" y="5" width="18" height="14" rx="3" /><path d="m10 9.5 5 2.5-5 2.5z" /></svg>,
+  booklet: <svg {...icon} className="size-4 shrink-0 text-muted"><path d="M5 4h10a4 4 0 0 1 4 4v12H9a4 4 0 0 1-4-4z" /><path d="M9 8h6M9 12h6" /></svg>,
+};
 
 /**
  * The lessons of a program, each a Video OR a Booklet. Fields are named `lessons[position][key]`, so the order on screen is the order the server reads,
  * while each lesson's id travels with it (students' completion ticks point at it). Nothing is saved until the form is submitted.
  * Flipping the type keeps the other type's text here in state, but only the active type's field is rendered, so only it is submitted (and the server drops the rest anyway).
  */
-type Row = { id: string; title: string; type: LessonType; video_url: string; body: string; section: string; preview: boolean; saved: string };
+type Row = { id: string; title: string; type: LessonType; video_url: string; body: string; section: string; preview: boolean; saved: string; open: boolean };
 
 export function LessonsEditor({ initial, error }: { initial: StoredLesson[]; error?: string }) {
-  const [rows, setRows] = useState(() => initial.map((l) => ({ id: l.id, title: l.title ?? "", type: lessonType(l), video_url: l.video_url ?? "", body: l.body ?? "", section: l.section ?? "", preview: l.preview ?? false, saved: l.video_url ?? "" })));
+  const [rows, setRows] = useState(() => initial.map((l) => ({ id: l.id, title: l.title ?? "", type: lessonType(l), video_url: l.video_url ?? "", body: l.body ?? "", section: l.section ?? "", preview: l.preview ?? false, saved: l.video_url ?? "", open: initial.length <= FOLD_AFTER })));
   const set = (id: string, patch: Partial<Row>) => setRows((r) => r.map((l) => (l.id === id ? { ...l, ...patch } : l)));
   const move = (i: number, by: number) => setRows((r) => {
     if (!r[i + by]) return r;
@@ -26,26 +34,28 @@ export function LessonsEditor({ initial, error }: { initial: StoredLesson[]; err
     return c;
   });
   // A new lesson starts in the same section as the one above it.
-  const add = () => setRows((r) => [...r, { id: crypto.randomUUID(), title: "", type: "video", video_url: "", body: "", section: r.at(-1)?.section ?? "", preview: false, saved: "" }]);
+  const add = () => setRows((r) => [...r, { id: crypto.randomUUID(), title: "", type: "video", video_url: "", body: "", section: r.at(-1)?.section ?? "", preview: false, saved: "", open: true }]);
 
   return (
-    <div>
+    <div data-items>
       {error && <p role="alert" className="mb-3 text-sm font-medium text-error">{error}</p>}
       <datalist id="lesson-sections">{[...new Set(rows.map((l) => l.section.trim()).filter(Boolean))].map((s) => <option key={s} value={s} />)}</datalist>
-      <ol className="space-y-4">
+      {rows.length > FOLD_AFTER && <FoldAll label="lessons" />}
+      <ol className="space-y-3">
         {rows.map((l, i) => {
           const n = i + 1, name = (k: string) => `lessons[${i}][${k}]`, field = (k: string) => `lesson-${l.id}-${k}`;
           const video = l.type === "video", embed = video ? youtubeEmbed(l.video_url.trim()) : null, problem = video ? videoLinkProblem(l.video_url) : null;
           return (
-            <li key={l.id} className="rounded-[var(--radius)] border border-line p-4 sm:p-5">
-              <div className="-mt-2 mb-2 flex flex-wrap items-center justify-between gap-x-3">
-                <h3 className="text-sm font-semibold text-muted">Lesson {n} · {TYPE_LABEL[l.type]}</h3>
-                <div className="-mx-3 flex flex-wrap sm:mx-0 sm:-mr-3">
-                  <button type="button" onClick={() => move(i, -1)} aria-disabled={i === 0} className={rowButton}>Move up<span className="sr-only">, lesson {n}</span></button>
-                  <button type="button" onClick={() => move(i, 1)} aria-disabled={i === rows.length - 1} className={rowButton}>Move down<span className="sr-only">, lesson {n}</span></button>
-                  <button type="button" onClick={() => setRows((r) => r.filter((x) => x.id !== l.id))} className={rowButton}>Remove<span className="sr-only"> lesson {n}</span></button>
-                </div>
-              </div>
+            <li key={l.id}>
+              <Collapsible itemMark defaultOpen={l.open} className="rounded-[var(--radius)] border border-line bg-paper" summaryClass="pr-4 sm:pr-36"
+                title={l.title.trim() || "Untitled lesson"}
+                leading={<><span className="font-mono text-sm font-semibold text-muted">{n}</span>{TYPE_ICON[l.type]}</>}
+                meta={<>{TYPE_LABEL[l.type]}{l.preview && " · Free preview"}{l.section.trim() && ` · ${l.section.trim()}`}</>}
+                actions={<>
+                  <button type="button" onClick={() => move(i, -1)} aria-disabled={i === 0} className={rowButton}><svg {...icon}><path d="m6 15 6-6 6 6" /></svg><span className="sr-only">Move up, lesson {n}</span></button>
+                  <button type="button" onClick={() => move(i, 1)} aria-disabled={i === rows.length - 1} className={rowButton}><svg {...icon}><path d="m6 9 6 6 6-6" /></svg><span className="sr-only">Move down, lesson {n}</span></button>
+                  <button type="button" onClick={() => setRows((r) => r.filter((x) => x.id !== l.id))} className={rowButton}><svg {...icon}><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13" /></svg><span className="sr-only">Remove lesson {n}</span></button>
+                </>}>
               <input type="hidden" name={name("id")} value={l.id} />
               <fieldset className="mb-4 min-w-0">
                 <legend className="sr-only">Type of lesson {n}</legend>
@@ -90,12 +100,13 @@ export function LessonsEditor({ initial, error }: { initial: StoredLesson[]; err
                   ? <div className="relative aspect-video w-full min-w-0 max-w-full overflow-hidden rounded-[var(--radius-sm)] border border-line bg-wash md:mt-6"><iframe key={embed} src={embed} loading="lazy" title={`Preview of lesson ${n}${l.title ? `: ${l.title}` : ""}`} allow="encrypted-media; picture-in-picture; fullscreen" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" className="absolute inset-0 h-full w-full border-0" /></div>
                   : <div className="grid aspect-video w-full place-items-center rounded-[var(--radius-sm)] border border-dashed border-line-strong p-4 text-center text-sm text-muted md:mt-6">{problem ? "No preview for this link." : "The video appears here when you paste its link."}</div>)}
               </div>
+              </Collapsible>
             </li>
           );
         })}
       </ol>
-      {rows.length === 0 && <p className="text-muted">No lessons yet.</p>}
-      <button type="button" onClick={add} className={`${adminButtonQuiet} mt-4`}>Add lesson</button>
+      {rows.length === 0 && <p className="rounded-[var(--radius)] border border-dashed border-line px-4 py-6 text-center text-sm text-muted">No lessons yet.</p>}
+      <button type="button" onClick={add} className={`${adminButtonQuiet} mt-3`}>Add lesson</button>
     </div>
   );
 }

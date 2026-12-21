@@ -22,7 +22,10 @@
   --brand-glow-hi: #8fd99c;
   --brand-logo: #3c944c;    /* graphics only, never text */
   --line: #262626;
+  --line-soft: #1f1f1f;     /* card hairlines and dividers: decoration only, never a control's border */
   --line-strong: #6b6b6b;   /* control borders, 3:1 or better */
+  --raised: #1a1a1a;        /* the one elevated surface of a view (the surface you act on) */
+  --shadow-raise: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 24px 48px -28px rgba(0, 0, 0, 0.85);
   --error: #ff8a80;
   --error-bg: #2a1210;
   /* shape + motion */
@@ -31,6 +34,9 @@
   --radius-lg: 20px;
   --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
   --container: 1200px;
+  /* Vertical rhythm: one section padding, one gap between a section header and its content. */
+  --section-y: clamp(3rem, 1.5rem + 4.5vw, 5rem);
+  --header-gap: clamp(1.5rem, 1rem + 2vw, 2.5rem);
   /* Bottom edge of the floating header pill (safe-area aware) plus a gap: where the mobile menu and the sticky subnav start. */
   --header-bottom: calc(max(0.75rem, env(safe-area-inset-top)) + 4rem);
 }
@@ -47,13 +53,47 @@
   --color-brand-logo: var(--brand-logo);
   --color-glow: var(--brand-glow);
   --color-line: var(--line);
+  --color-line-soft: var(--line-soft);
+  --color-raised: var(--raised);
   --color-ondark: var(--on-dark);
   --color-ondark-muted: var(--on-dark-muted);
   --color-error: var(--error);
   --color-line-strong: var(--line-strong);
   --color-glow-hi: var(--brand-glow-hi);
+  --color-tint: color-mix(in srgb, var(--ink) 8%, transparent);
+  --color-tint-hover: color-mix(in srgb, var(--ink) 14%, transparent);
   --font-sans: var(--font-manrope), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-mono-jb), ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+/*
+ * Type scale. Every size on the site is one of these (plus Tailwind's text-xs / text-sm / text-base). Display type is capped at 3.5rem and set
+ * in semibold with light tracking, so headings lead without shouting over 16-18px body text.
+ *   hero  the home headline        h1  a page title       h2  a section / card-group title
+ *   h3    a card title             h4  a row / tile title  lead  the paragraph under a title
+ *   prose long-form reading text   ui  buttons, nav, card copy
+ */
+@theme {
+  --text-hero: clamp(2.25rem, 1.6rem + 2.6vw, 3.5rem);
+  --text-hero--line-height: 1.08;
+  --text-hero--letter-spacing: -0.025em;
+  --text-h1: clamp(2rem, 1.5rem + 2vw, 2.75rem);
+  --text-h1--line-height: 1.1;
+  --text-h1--letter-spacing: -0.022em;
+  --text-h2: clamp(1.625rem, 1.3rem + 1.2vw, 2.25rem);
+  --text-h2--line-height: 1.15;
+  --text-h2--letter-spacing: -0.018em;
+  --text-h3: clamp(1.25rem, 1.1rem + 0.6vw, 1.5rem);
+  --text-h3--line-height: 1.25;
+  --text-h3--letter-spacing: -0.012em;
+  --text-h4: 1.125rem;
+  --text-h4--line-height: 1.35;
+  --text-lead: clamp(1.0625rem, 1rem + 0.3vw, 1.25rem);
+  --text-lead--line-height: 1.55;
+  --text-prose: 1.0625rem;
+  --text-prose--line-height: 1.7;
+  --text-ui: 0.9375rem;
+  --text-ui--line-height: 1.5;
 }
 
 html {
@@ -74,6 +114,11 @@ body {
 
 /* ---------- Focus (WCAG 2.2: visible, 3:1 on both scopes) ---------- */
 :focus-visible { outline: 3px solid var(--brand); outline-offset: 3px; border-radius: 4px; }
+/* Forced colours drop fills, so tinted controls (`.ctl`, which all carry a transparent border) get a real edge and a system focus colour. */
+@media (forced-colors: active) {
+  .ctl { border-color: ButtonText; }
+  :focus-visible { outline-color: Highlight; }
+}
 .on-dark :focus-visible, .on-dark:focus-visible { outline-color: var(--brand-glow); }
 /* Without this the browser draws unchecked radios and checkboxes white, which reads as selected on black. */
 .on-dark { color-scheme: dark; }
@@ -83,8 +128,24 @@ body {
 .admin-shell :is(button, a[class*="rounded-full"], a[class*="rounded-[var(--radius-sm)]"]):focus-visible { outline-offset: -3px; border-radius: 9999px; }
 .admin-shell nav a[class*="rounded-[var(--radius-sm)]"]:focus-visible { border-radius: var(--radius-sm); }
 
+/* Admin page column. Every page is centred in the main area; a page holding a form (anything marked .admin-narrow) is centred at reading width,
+   so its title, steps, cards, notices and the sticky save bar all share one axis. Tables and the dashboard get the wide column. */
+.admin-shell .admin-page { max-width: 80rem; }
+.admin-shell .admin-page:has(.admin-narrow) { max-width: 56rem; }
+/* The public-site rule would skip painting admin sections that are off screen, which makes a long form jump as it scrolls. */
+.admin-shell main section { content-visibility: visible; }
+/* Folding sections (<Collapsible>): our own chevron instead of the browser marker; it turns when THIS details is open (not an outer one). */
+.admin-shell summary.fold-summary { list-style: none; }
+.admin-shell summary.fold-summary::-webkit-details-marker { display: none; }
+.admin-shell summary.fold-summary:focus-visible { outline-offset: -3px; border-radius: var(--radius); }
+.admin-shell .fold-chev { transition: transform 0.15s var(--ease); }
+.admin-shell details[open] > summary > .fold-chev { transform: rotate(90deg); }
+@media (prefers-reduced-motion: reduce) { .admin-shell .fold-chev { transition: none; } }
+
 .container-x { width: min(var(--container), 100% - 2rem); margin-inline: auto; }
 @media (min-width: 640px) { .container-x { width: min(var(--container), 100% - 3rem); } }
+@media (min-width: 1280px) { .container-x { width: min(var(--container), 100% - 4rem); } }
+.section-y { padding-block: var(--section-y); }
 
 /* A row of tabs / pills that may scroll sideways on a phone. overflow-x:auto alone makes overflow-y compute to auto too, so ANY 1px of
    vertical overhang (a -1px margin, a focus ring) drew a tiny vertical scrollbar. Hence: clip the y axis, hide the bars, and from sm up
@@ -97,7 +158,10 @@ body {
 .skip-link:focus { top: 0.75rem; }
 
 /* ---------- Display type ---------- */
-.display { font-weight: 700; letter-spacing: -0.02em; line-height: 1.02; text-wrap: balance; }
+/* In a layer so a text-h1 / text-h2 ... utility on the same element wins on size, line-height and tracking. */
+@layer components {
+  .display { font-weight: 650; letter-spacing: -0.015em; line-height: 1.15; text-wrap: balance; }
+}
 
 /* Floating WhatsApp button. BuyBar publishes its own height as --bar-h on <html>, so the button sits above the bar at any size. */
 .fab { bottom: max(1rem, env(safe-area-inset-bottom)); }
@@ -123,7 +187,8 @@ body {
 /* ---------- Surfaces ---------- */
 /* White scope: the same token names with light values, so every nested component flips on its own. */
 .light-surface {
-  --ink: #0a0a0a; --ink-muted: #525252; --line: #d4d4d4; --line-strong: #8c8c8c;
+  --ink: #0a0a0a; --ink-muted: #525252; --line: #d4d4d4; --line-soft: #e6e6e6; --line-strong: #8c8c8c;
+  --raised: #ffffff; --shadow-raise: 0 1px 2px rgba(10, 10, 10, 0.06), 0 18px 36px -22px rgba(10, 10, 10, 0.28);
   --brand: #1f7a3a; --brand-text: #1f7a3a; --brand-logo: #1f7a3a;
   --wash: #f5f5f5; --paper: #ffffff; --forest: #0a0a0a; --forest-3: #ebebeb;
   --error: #b42318; --error-bg: #fdecea;

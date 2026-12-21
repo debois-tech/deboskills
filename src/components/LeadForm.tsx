@@ -132,7 +132,7 @@ export function LeadForm({ programs, certifications = [], initialIntent = "enqui
         <legend className={lbl}>What is this about? *</legend>
         <div className="mt-2 grid gap-3 sm:grid-cols-3">
           {INTENTS.map((i) => (
-            <label key={i.value} className="flex min-h-11 cursor-pointer items-start gap-3 rounded-[var(--radius)] border border-line-strong p-4 text-[15px] font-semibold transition-colors has-[:checked]:border-2 has-[:checked]:border-brand-text has-[:checked]:bg-wash has-[:focus-visible]:outline has-[:focus-visible]:outline-[3px] has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-brand">
+            <label key={i.value} className="flex min-h-11 cursor-pointer items-start gap-3 rounded-[var(--radius)] border border-line-strong p-4 text-ui font-semibold transition-colors has-[:checked]:border-2 has-[:checked]:border-brand-text has-[:checked]:bg-wash has-[:focus-visible]:outline has-[:focus-visible]:outline-[3px] has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-brand">
               <input type="radio" name="intent" value={i.value} checked={v.intent === i.value} onChange={set("intent")} className="mt-1 size-4 accent-[var(--brand)]" />
               {i.label}
             </label>

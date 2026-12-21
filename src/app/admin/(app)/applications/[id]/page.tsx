@@ -48,7 +48,7 @@ export default async function ApplicationPage({ params, searchParams }: { params
       <div className="grid gap-12 xl:grid-cols-2">
         <div className="space-y-12">
           <section aria-labelledby="details">
-            <h2 id="details" className="text-xl font-extrabold">Details</h2>
+            <h2 id="details" className="text-lg font-bold">Details</h2>
             <dl className="mt-4 divide-y divide-line border-y border-line">
               {([["Phone", a.phone, `tel:${a.phone.replace(/[^\d+]/g, "")}`], ["Email", a.email, `mailto:${a.email}`]] as const).map(([k, v, href]) => (
                 <div key={k} className="flex flex-wrap justify-between gap-2 py-3"><dt className="text-muted">{k}</dt><dd><a href={href} className="font-semibold underline underline-offset-4">{v}</a></dd></div>
@@ -59,7 +59,7 @@ export default async function ApplicationPage({ params, searchParams }: { params
           </section>
 
           <section aria-labelledby="manage">
-            <h2 id="manage" className="text-xl font-extrabold">Status and counsellor</h2>
+            <h2 id="manage" className="text-lg font-bold">Status and counsellor</h2>
             <form action={updateApplication} className="mt-4 grid gap-4 sm:grid-cols-2">
               <input type="hidden" name="id" value={a.id} />
               <div><label htmlFor="status" className={adminLabel}>Status</label>
@@ -78,7 +78,7 @@ export default async function ApplicationPage({ params, searchParams }: { params
 
         <div className="space-y-12">
           <section aria-labelledby="notes">
-            <h2 id="notes" className="text-xl font-extrabold">Follow-up notes</h2>
+            <h2 id="notes" className="text-lg font-bold">Follow-up notes</h2>
             <form action={addApplicationNote} className="mt-4">
               <input type="hidden" name="id" value={a.id} />
               <label htmlFor="body" className={adminLabel}>Add a note</label>
@@ -88,7 +88,7 @@ export default async function ApplicationPage({ params, searchParams }: { params
           </section>
 
           <section aria-labelledby="history">
-            <h2 id="history" className="text-xl font-extrabold">History</h2>
+            <h2 id="history" className="text-lg font-bold">History</h2>
             {((events.data ?? []) as unknown as Event[]).length === 0 ? <p className="mt-4 text-muted">No changes yet.</p> : (
               <ol className="mt-4 divide-y divide-line border-y border-line">
                 {((events.data ?? []) as unknown as Event[]).map((e) => (

@@ -12,7 +12,7 @@ export const textLink = "inline-flex min-h-11 items-center text-sm font-semibold
 export function Title({ children, lead }: { children: ReactNode; lead?: string }) {
   return (
     <header className="mb-7">
-      <h1 className="display text-3xl sm:text-4xl">{children}</h1>
+      <h1 className="display text-h2">{children}</h1>
       {lead && <p className="mt-2 text-muted">{lead}</p>}
     </header>
   );
@@ -22,7 +22,7 @@ export function Block({ title, href, link, children }: { title: string; href?: s
   return (
     <div className="mt-10 first:mt-0">
       <div className="mb-3 flex min-h-11 items-center justify-between gap-4">
-        <h2 className="display text-xl sm:text-2xl">{title}</h2>
+        <h2 className="display text-h3">{title}</h2>
         {href && <Link href={href} className={textLink}>{link}</Link>}
       </div>
       {children}
@@ -91,7 +91,7 @@ export function Tickets({ items }: { items: Ticket[] }) {
             </p>
             {!t.open && !t.cancelled && <p className="mt-0.5 text-xs text-muted">This event is no longer listed.</p>}
           </div>
-          {t.kind && t.kind !== "upcoming" && <span className={`${chipClass} shrink-0 !border-brand-text !text-brand-text`}>{NOTICE_LABEL[t.kind]}</span>}
+          {t.kind && t.kind !== "upcoming" && <span className={`${chipClass} shrink-0 !bg-brand-text/10 !text-brand-text`}>{NOTICE_LABEL[t.kind]}</span>}
         </li>
       ))}
     </ul>

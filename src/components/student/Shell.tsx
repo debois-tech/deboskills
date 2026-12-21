@@ -31,7 +31,7 @@ const pages = [
 ];
 
 const row = "flex min-h-11 w-full items-center gap-3 rounded-[var(--radius)] px-3 text-left text-sm font-semibold text-muted transition-colors hover:bg-forest-3 hover:text-ink aria-[current=page]:bg-forest-3 aria-[current=page]:text-ink [&[aria-current=page]>svg]:text-brand-text";
-const round = "relative grid size-11 place-items-center rounded-full border border-line text-muted transition-colors hover:border-line-strong hover:text-ink";
+const round = "ctl relative grid size-11 place-items-center rounded-full border border-transparent bg-tint text-muted transition-colors hover:bg-tint-hover hover:text-ink";
 
 /** The signed-in student's frame: sidebar from md up, top bar plus bottom tabs below it. */
 export function Shell({ admin, coming, children }: { admin: boolean; coming: number; children: React.ReactNode }) {
@@ -46,14 +46,14 @@ export function Shell({ admin, coming, children }: { admin: boolean; coming: num
     </>
   );
   const tabs = [pages[0], pages[1], pages[2], pages[5]];
-  const tab = "flex min-h-14 flex-col items-center justify-center gap-1 text-[11px] font-semibold text-muted aria-[current=page]:text-brand-text";
+  const tab = "flex min-h-14 flex-col items-center justify-center gap-1 text-xs font-semibold text-muted aria-[current=page]:text-brand-text";
   return (
     <div className="min-h-dvh bg-paper text-ink on-dark md:pl-60">
-      <aside className="fixed inset-y-0 left-0 hidden w-60 flex-col overflow-y-auto border-r border-line bg-wash p-3 md:flex">
+      <aside className="fixed inset-y-0 left-0 hidden w-60 flex-col overflow-y-auto border-r border-line-soft bg-wash p-3 md:flex">
         <Link href="/account" className="mb-6 mt-2 inline-flex min-h-11 items-center px-3"><Logo /></Link>
         <nav aria-label="My account" className="flex flex-1 flex-col">
           <ul className="space-y-1">{pages.map(item)}</ul>
-          <ul className="mt-auto space-y-1 border-t border-line pt-3">{rest}</ul>
+          <ul className="mt-auto space-y-1 border-t border-line-soft pt-3">{rest}</ul>
         </nav>
       </aside>
 
@@ -69,7 +69,7 @@ export function Shell({ admin, coming, children }: { admin: boolean; coming: num
 
       <main id="main" className="mx-auto w-full max-w-5xl px-4 pb-28 pt-4 md:px-8 md:pb-16 md:pt-2">{children}</main>
 
-      <nav aria-label="My account" className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-line bg-wash pb-[env(safe-area-inset-bottom)] md:hidden">
+      <nav aria-label="My account" className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-line-soft bg-wash pb-[env(safe-area-inset-bottom)] md:hidden">
         {tabs.map((p) => <Link key={p.href} href={p.href} aria-current={on(p.href) ? "page" : undefined} className={tab}>{p.i}{p.short}</Link>)}
         <button type="button" popoverTarget="student-more" aria-current={on(pages[3].href) || on(pages[4].href) ? "page" : undefined} className={tab}>{I.more}More</button>
       </nav>

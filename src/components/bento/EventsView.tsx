@@ -25,25 +25,25 @@ export function EventsView({ items, dated, today }: { items: TileItem[]; dated: 
   const label = MONTH.format(new Date(Date.UTC(y, m - 1, 1)));
   const tab = (v: "calendar" | "list", text: string) => (
     <button type="button" aria-pressed={view === v} onClick={() => setView(v)}
-      className={`inline-flex min-h-11 items-center rounded-full border px-5 text-sm font-semibold transition-colors ${view === v ? "border-glow bg-glow text-forest" : "border-line-strong text-muted hover:text-ink"}`}>{text}</button>
+      className={`ctl inline-flex min-h-11 items-center rounded-full border border-transparent px-[19px] text-sm font-semibold transition-colors ${view === v ? "bg-ink text-paper" : "bg-tint text-muted hover:text-ink"}`}>{text}</button>
   );
-  const nav = "inline-flex size-11 items-center justify-center rounded-full border border-line-strong hover:border-brand-text";
+  const nav = "ctl inline-flex size-11 items-center justify-center rounded-full border border-transparent bg-tint hover:bg-tint-hover";
   return (
     <>
       <div className="mb-6 flex gap-2">{tab("calendar", "Calendar")}{tab("list", "List")}</div>
       {view === "list" ? <Catalog items={items} all="Upcoming events" /> : (
         <>
           <h2 className="sr-only">Upcoming events</h2>
-          <div className="grid items-start gap-4 lg:grid-cols-[1.6fr_1fr]">
+          <div className="grid items-start gap-5 lg:grid-cols-[1.6fr_1fr]">
             <div className="light-surface rounded-[var(--radius-lg)] p-4 sm:p-6">
               <div className="flex items-center justify-between gap-3">
                 <button type="button" onClick={() => shift(-1)} className={nav}><span aria-hidden>{"<"}</span><span className="sr-only">Previous month</span></button>
-                <p aria-live="polite" className="display text-xl sm:text-2xl">{label}</p>
+                <p aria-live="polite" className="display text-h4">{label}</p>
                 <button type="button" onClick={() => shift(1)} className={nav}><span aria-hidden>{">"}</span><span className="sr-only">Next month</span></button>
               </div>
               <table className="mt-4 w-full table-fixed border-separate border-spacing-1">
                 <caption className="sr-only">Events in {label}</caption>
-                <thead><tr>{DAYS.map((d) => <th key={d} scope="col" className="pb-1 text-[11px] font-semibold text-muted sm:text-xs">{d}</th>)}</tr></thead>
+                <thead><tr>{DAYS.map((d) => <th key={d} scope="col" className="pb-1 text-xs font-semibold text-muted">{d}</th>)}</tr></thead>
                 <tbody>
                   {weeks.map((week, w) => (
                     <tr key={w}>
@@ -71,7 +71,7 @@ export function EventsView({ items, dated, today }: { items: TileItem[]; dated: 
                     <p className="mt-4 text-sm font-semibold text-muted">{Number(picked.slice(8))} {label}</p>
                     <ul className="mt-2 space-y-2">
                       {pickedEvents.map((e) => (
-                        <li key={e.slug}><Link href={`/events/${e.slug}`} className="flex min-h-11 items-center rounded-[var(--radius)] bg-wash px-4 py-2 text-[15px] font-semibold underline-offset-4 hover:underline">{e.title}</Link></li>
+                        <li key={e.slug}><Link href={`/events/${e.slug}`} className="flex min-h-11 items-center rounded-[var(--radius)] bg-wash px-4 py-2 text-ui font-semibold underline-offset-4 hover:underline">{e.title}</Link></li>
                       ))}
                     </ul>
                   </>

@@ -14,7 +14,7 @@ export function LegalPage({ title, lead, sections, reviewed }: { title: string; 
           <Section key="legal" theme={theme} labelledBy="legal-body">
             <h2 id="legal-body" className="sr-only">{title}</h2>
             {!reviewed && (
-              <p role="note" className="mb-8 max-w-3xl rounded-[var(--radius)] border border-line-strong p-4 text-[15px]">
+              <p role="note" className="mb-8 max-w-3xl rounded-[var(--radius)] border border-line-strong p-4 text-ui">
                 <strong>Draft.</strong> This text is waiting for review by DeboisTech and may change before launch.
               </p>
             )}

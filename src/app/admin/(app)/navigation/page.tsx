@@ -28,16 +28,16 @@ export default async function NavigationPage({ searchParams }: { searchParams: P
       <AdminTitle title="Navigation" lead="The header menu and the footer links. The order here is the order on the website." />
       {saved && <Notice kind="ok">Saved. The {saved === "footer" ? "footer links are" : "header menu is"} live on the website.</Notice>}
 
-      <section aria-labelledby="header-menu" className="mt-2">
-        <h2 id="header-menu" className="mb-1 text-2xl font-extrabold">Header menu</h2>
+      <section aria-labelledby="header-menu" className="rounded-[var(--radius)] border border-line bg-wash/40 p-4 sm:p-5">
+        <h2 id="header-menu" className="mb-1 text-lg font-bold">Header menu</h2>
         <p className="mb-5 max-w-2xl text-muted">Clear every row and save to go back to the built-in menu.</p>
         <NavigationForm key={`header-${saved ?? "x"}`} area="header"
           initial={header.length ? header : NAV.map((n) => ({ groupLabel: "", label: n.label, href: n.href, enabled: true }))}
           cta={ctaRow ? { label: ctaRow.label, href: ctaRow.href } : { label: FALLBACK_CTA.label, href: FALLBACK_CTA.href }} />
       </section>
 
-      <section aria-labelledby="footer-links" className="mt-16 border-t-2 border-ink pt-8">
-        <h2 id="footer-links" className="mb-1 text-2xl font-extrabold">Footer links</h2>
+      <section aria-labelledby="footer-links" className="mt-6 rounded-[var(--radius)] border border-line bg-wash/40 p-4 sm:p-5">
+        <h2 id="footer-links" className="mb-1 text-lg font-bold">Footer links</h2>
         <p className="mb-5 max-w-2xl text-muted">Links with the same column heading share a column. Once you save, these replace the built-in columns, including the automatic list of programs. Clear every row and save to go back to the built-in footer.</p>
         <NavigationForm key={`footer-${saved ?? "x"}`} area="footer" initial={footer} />
       </section>

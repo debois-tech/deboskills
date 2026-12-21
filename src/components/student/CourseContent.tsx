@@ -22,7 +22,7 @@ export function CourseContent({ summary, children }: { summary: ReactNode; child
         <span>{summary}</span>
         <span aria-hidden className="transition-transform group-open/cc:rotate-90">›</span>
       </summary>
-      <h2 className="mb-3 text-lg font-semibold max-lg:hidden">Course content</h2>
+      <h2 className="display mb-3 text-h4 max-lg:hidden">Course content</h2>
       <div className="max-lg:mt-3 max-lg:max-h-[60dvh] max-lg:overflow-y-auto max-lg:overscroll-contain">{children}</div>
     </details>
   );

@@ -27,7 +27,7 @@ export default async function BatchesPage({ searchParams }: { searchParams: Prom
       {saved && <Notice kind="ok">Saved.</Notice>}
       {error && <Notice kind="error">{error}</Notice>}
 
-      <form method="get" className="mb-8 grid gap-4 border-t-2 border-ink pt-6 sm:grid-cols-[1fr_auto] sm:items-end">
+      <form method="get" className="mb-8 grid gap-4 rounded-[var(--radius)] border border-line bg-wash/40 p-4 sm:p-5 sm:grid-cols-[1fr_auto] sm:items-end">
         <div><label htmlFor="program" className={adminLabel}>Program</label>
           <select id="program" name="program" defaultValue={programId} className={adminField}><option value="">All programs</option>{(programs.data ?? []).map((p) => <option key={p.id} value={p.id}>{p.title}</option>)}</select></div>
         <button type="submit" className={adminButton}>Filter</button>

@@ -2,13 +2,13 @@
 import { useAdminForm } from "./useAdminForm";
 import { saveGlobalFaqs } from "@/app/admin/(app)/actions";
 import { RowsEditor } from "./RowsEditor";
-import { adminButton } from "./ui";
+import { SaveButton } from "./ui";
 
 /** Site-wide FAQs (shown on the home page and the FAQ page). Program-specific FAQs are edited on the program itself. */
 export function FaqForm({ initial }: { initial: { question: string; answer: string; isPublished: boolean }[] }) {
   const { state, pending, onSubmit, ref } = useAdminForm(saveGlobalFaqs);
   return (
-    <form ref={ref} onSubmit={onSubmit} className="max-w-3xl space-y-6">
+    <form ref={ref} onSubmit={onSubmit} className="admin-narrow space-y-6">
       {state?.error && <p role="alert" className="rounded-[var(--radius)] border-2 border-error bg-[var(--error-bg)] p-4 font-medium text-error">{state.error}</p>}
       <RowsEditor name="faqs" itemLabel="Question" initial={initial} error={state?.errors?.faqs}
         fields={[
@@ -16,7 +16,7 @@ export function FaqForm({ initial }: { initial: { question: string; answer: stri
           { key: "answer", label: "Answer", kind: "textarea" },
           { key: "isPublished", label: "Show on the website", kind: "checkbox" },
         ]} />
-      <button type="submit" disabled={pending} className={adminButton}>{pending ? "Saving…" : "Save FAQs"}</button>
+      <div className="flex justify-center"><SaveButton pending={pending} label="Save FAQs" /></div>
     </form>
   );
 }

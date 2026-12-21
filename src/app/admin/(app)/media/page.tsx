@@ -28,8 +28,8 @@ export default async function MediaPage({ searchParams }: { searchParams: Promis
       {saved && <Notice kind="ok">Saved.</Notice>}
       {error && <Notice kind="error">{error}</Notice>}
 
-      <section aria-labelledby="upload" className="max-w-2xl border-t-2 border-ink pt-6">
-        <h2 id="upload" className="text-xl font-extrabold">Upload an image</h2>
+      <section aria-labelledby="upload" className="max-w-2xl rounded-[var(--radius)] border border-line bg-wash/40 p-4 sm:p-5">
+        <h2 id="upload" className="text-lg font-bold">Upload an image</h2>
         <form action={uploadMedia} encType="multipart/form-data" className="mt-5 space-y-5">
           <div>
             <label htmlFor="file" className={adminLabel}>Image *</label>
@@ -46,7 +46,7 @@ export default async function MediaPage({ searchParams }: { searchParams: Promis
       </section>
 
       <section aria-labelledby="library" className="mt-14">
-        <h2 id="library" className="text-xl font-extrabold">Library ({assets.length})</h2>
+        <h2 id="library" className="text-lg font-bold">Library ({assets.length})</h2>
         {assets.length === 0 ? <p className="mt-4 text-muted">No images yet.</p> : (
           <ul className="mt-5 grid gap-6 sm:grid-cols-2 xl:grid-cols-3">
             {assets.map((a) => (

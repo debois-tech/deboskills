@@ -41,7 +41,7 @@ export default async function InternshipApplicationPage({ params, searchParams }
       <div className="grid gap-12 xl:grid-cols-2">
         <div className="space-y-12">
           <section aria-labelledby="details">
-            <h2 id="details" className="text-xl font-extrabold">Details</h2>
+            <h2 id="details" className="text-lg font-bold">Details</h2>
             <dl className="mt-4 divide-y divide-line border-y border-line">
               {([["Phone", a.phone, `tel:${a.phone.replace(/[^\d+]/g, "")}`], ["Email", a.email, `mailto:${a.email}`]] as const).map(([k, v, href]) => (
                 <div key={k} className="flex flex-wrap justify-between gap-2 py-3"><dt className="text-muted">{k}</dt><dd><a href={href} className="font-semibold underline underline-offset-4">{v}</a></dd></div>
@@ -52,7 +52,7 @@ export default async function InternshipApplicationPage({ params, searchParams }
             {a.message && <><h3 className="mt-8 text-sm font-semibold text-muted">Message</h3><p className="mt-2 whitespace-pre-line">{a.message}</p></>}
           </section>
           <section aria-labelledby="resume">
-            <h2 id="resume" className="text-xl font-extrabold">Resume</h2>
+            <h2 id="resume" className="text-lg font-bold">Resume</h2>
             {a.resume_path ? (
               <div className="mt-4 flex flex-wrap items-center gap-3">
                 <a href={`/admin/internship-applications/${a.id}/resume`} target="_blank" rel="noopener noreferrer" className={adminButton}>Open resume<span className="sr-only"> (opens in a new tab)</span></a>
@@ -64,7 +64,7 @@ export default async function InternshipApplicationPage({ params, searchParams }
         </div>
         <div className="space-y-12">
           <section aria-labelledby="manage">
-            <h2 id="manage" className="text-xl font-extrabold">Status and owner</h2>
+            <h2 id="manage" className="text-lg font-bold">Status and owner</h2>
             <form action={updateInternshipApplication} className="mt-4 grid gap-4 sm:grid-cols-2">
               <input type="hidden" name="id" value={a.id} />
               <div><label htmlFor="status" className={adminLabel}>Status</label>

@@ -13,7 +13,7 @@ export function ProjectForm({ project: p, programs, media }: { project?: Student
   const err = (k: string) => e[k] ? <p id={`${k}-err`} className="mt-1 text-sm font-medium text-error">{e[k]}</p> : null;
 
   return (
-    <form ref={ref} onSubmit={onSubmit} className="max-w-4xl space-y-10">
+    <form ref={ref} onSubmit={onSubmit} className="admin-narrow space-y-6">
       {state?.error && <p role="alert" className="rounded-[var(--radius)] border-2 border-error bg-[var(--error-bg)] p-4 font-medium text-error">{state.error}</p>}
       <input type="hidden" name="id" value={p?.id ?? ""} />
 
@@ -30,7 +30,7 @@ export function ProjectForm({ project: p, programs, media }: { project?: Student
         </div>
       </Group>
 
-      <Group title="Project image">
+      <Group fold title="Project image">
         <ImagePicker name="image" legend="Project image" value={p?.imagePath ?? ""} media={media} error={e.image} />
       </Group>
 

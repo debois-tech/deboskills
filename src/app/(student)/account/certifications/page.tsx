@@ -34,7 +34,7 @@ function Card({ owned }: { owned: OwnedCert }) {
       <div className="px-2 pb-1 pt-4">
         <h2 className="display text-2xl">{c.name}</h2>
         <p className="mt-1 text-sm text-muted">{c.provider && `${c.provider.name}. `}Yours since {day(owned.createdAt)}.</p>
-        {got.length > 0 && <ul aria-label="What you got" className="mt-3 flex flex-wrap gap-1.5">{got.map((g) => <li key={g} className={`${chipClass} !border-brand-text !text-brand-text`}>{g}</li>)}</ul>}
+        {got.length > 0 && <ul aria-label="What you got" className="mt-3 flex flex-wrap gap-1.5">{got.map((g) => <li key={g} className={`${chipClass} !bg-brand-text/10 !text-brand-text`}>{g}</li>)}</ul>}
         {facts.length > 0 && (
           <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
             {facts.map(([k, v]) => <div key={k}><dt className="text-xs text-muted">{k}</dt><dd className="font-semibold">{v}</dd></div>)}

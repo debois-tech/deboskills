@@ -20,7 +20,7 @@ export function LessonTabs({ tabs, panels, initial }: { tabs: TabDef[]; panels: 
 
   return (
     <div>
-      <div ref={list} role="tablist" aria-label="Lesson sections" onKeyDown={onKey} className="scroll-row flex gap-1 border-b border-line">
+      <div ref={list} role="tablist" aria-label="Lesson sections" onKeyDown={onKey} className="scroll-row flex gap-1 border-b border-line-soft">
         {tabs.map((t) => (
           <button
             key={t.id} type="button" role="tab" id={`${uid}-t-${t.id}`} aria-selected={active === t.id} aria-controls={`${uid}-p-${t.id}`} tabIndex={active === t.id ? 0 : -1}

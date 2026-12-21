@@ -32,7 +32,7 @@ export default async function ActivityLogPage({ searchParams }: { searchParams: 
     <>
       <AdminTitle title="Activity log" lead={`${(count ?? 0).toLocaleString("en-IN")} ${count === 1 ? "entry" : "entries"}${entity || action ? " match" : ""}. Newest first. Entries cannot be edited or deleted.`} />
 
-      <form method="get" className="mb-8 grid gap-4 border-t-2 border-ink pt-6 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_auto] lg:items-end">
+      <form method="get" className="mb-8 grid gap-4 rounded-[var(--radius)] border border-line bg-wash/40 p-4 sm:p-5 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_auto] lg:items-end">
         <div><label htmlFor="entity" className={adminLabel}>What it was about</label><input id="entity" name="entity" defaultValue={entity} placeholder="program, lead, event" maxLength={40} className={adminField} /></div>
         <div><label htmlFor="action" className={adminLabel}>Action contains</label><input id="action" name="action" defaultValue={action} placeholder="update, publish, delete" maxLength={40} className={adminField} /></div>
         <button type="submit" className={adminButton}>Filter</button>

@@ -1,3 +1,4 @@
+import { raisedClass } from "@/components/bento/Tiles";
 import { LeadForm } from "@/components/LeadForm";
 import { rhythm } from "@/components/rhythm";
 import { PageHero, Section } from "@/components/ui";
@@ -26,25 +27,25 @@ export default async function ContactPage() {
         key: "contact",
         render: (theme) => (
           <Section key="contact" theme={theme} labelledBy="contact-title">
-            <div className="grid gap-12 lg:grid-cols-[0.7fr_1.3fr] lg:gap-20">
+            <div className="grid gap-10 lg:grid-cols-[0.7fr_1.3fr] lg:gap-14">
               <div>
-                <h2 id="contact-title" className="display text-3xl sm:text-4xl">Talk to the team.</h2>
+                <h2 id="contact-title" className="display text-h2">Talk to the team.</h2>
                 {details.length ? (
                   <ul className="mt-6">
                     {details.map((d) => (
                       <li key={d.label} className="border-t border-line py-4">
-                        <p className="font-mono text-xs font-semibold uppercase tracking-[0.08em] text-muted">{d.label}</p>
+                        <p className="text-xs font-semibold text-muted">{d.label}</p>
                         {d.href ? (
-                          <a href={d.href} {...(d.external ? { target: "_blank", rel: "noopener noreferrer" } : {})} className="mt-1 inline-block py-1 text-lg font-semibold underline-offset-4 hover:underline">
+                          <a href={d.href} {...(d.external ? { target: "_blank", rel: "noopener noreferrer" } : {})} className="mt-1 inline-block py-1 text-prose font-semibold underline-offset-4 hover:underline">
                             {d.text}{d.external && <span className="sr-only"> (opens in a new tab)</span>}
                           </a>
-                        ) : <p className="mt-1 whitespace-pre-line py-1 text-lg font-semibold">{d.text}</p>}
+                        ) : <p className="mt-1 whitespace-pre-line py-1 text-prose font-semibold">{d.text}</p>}
                       </li>
                     ))}
                   </ul>
-                ) : <p className="mt-4 max-w-sm text-lg text-muted">{CONTACT.noDetails}</p>}
+                ) : <p className="mt-4 max-w-sm text-prose text-muted">{CONTACT.noDetails}</p>}
               </div>
-              <div className="max-w-3xl"><LeadForm programs={programs} initialIntent="enquiry" contactEmail={site.email} /></div>
+              <div className={`${raisedClass} max-w-3xl p-5 sm:p-8`}><LeadForm programs={programs} initialIntent="enquiry" contactEmail={site.email} /></div>
             </div>
           </Section>
         ),

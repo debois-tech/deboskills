@@ -27,7 +27,7 @@ export function AdminNav({ items, children }: { items: { href: string; label: st
             const active = i.href === current;
             return (
               <Link key={i.href} href={i.href} aria-current={active ? "page" : undefined} onClick={() => setOpenOn(null)}
-                className={`flex min-h-11 shrink-0 items-center whitespace-nowrap rounded-[var(--radius-sm)] px-3 text-sm font-semibold transition-colors md:min-h-10 ${active ? "bg-glow text-forest" : "text-muted hover:bg-wash hover:text-ink"}`}>
+                className={`relative flex min-h-11 shrink-0 items-center whitespace-nowrap rounded-[var(--radius-sm)] px-3 text-sm font-semibold transition-colors md:min-h-10 ${active ? "bg-wash text-ink before:absolute before:inset-y-2 before:left-0 before:w-[3px] before:rounded-full before:bg-glow" : "text-muted hover:bg-wash/60 hover:text-ink"}`}>
                 {i.label}
               </Link>
             );

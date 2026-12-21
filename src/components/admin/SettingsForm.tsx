@@ -14,7 +14,7 @@ export function SettingsForm({ stored, media }: { stored: SiteSettings; media: {
   const err = (k: string) => e[k] ? <p id={`${k}-err`} className="mt-1 text-sm font-medium text-error">{e[k]}</p> : null;
 
   return (
-    <form ref={ref} onSubmit={onSubmit} className="max-w-4xl space-y-10">
+    <form ref={ref} onSubmit={onSubmit} className="admin-narrow space-y-6">
       {state?.error && <p role="alert" className="rounded-[var(--radius)] border-2 border-error bg-[var(--error-bg)] p-4 font-medium text-error">{state.error}</p>}
 
       <Group title="Contact details" hint="Shown on the Contact page and in the footer. A field left empty is hidden unless the environment supplies a value.">
@@ -25,13 +25,13 @@ export function SettingsForm({ stored, media }: { stored: SiteSettings; media: {
         </div>
       </Group>
 
-      <Group title="Social media" hint="Each link needs a name (for example LinkedIn) and a full web address starting with https://.">
+      <Group fold open={!!stored.social.length} title="Social media" hint="Each link needs a name (for example LinkedIn) and a full web address starting with https://.">
         <RowsEditor name="social" itemLabel="Link" error={e.social}
           initial={stored.social.map((s) => ({ label: s.label, url: s.url }))}
           fields={[{ key: "label", label: "Name", kind: "text" }, { key: "url", label: "Web address (https://)", kind: "text" }]} />
       </Group>
 
-      <Group title="Logo and tagline" hint="The logo replaces the built-in DeboSkills mark in the header. The tagline is the large faint line at the bottom of every page.">
+      <Group fold title="Logo and tagline" hint="The logo replaces the built-in DeboSkills mark in the header. The tagline is the large faint line at the bottom of every page.">
         <ImagePicker name="logo" legend="Logo" value={stored.logoPath} media={media} error={e.logo} />
         <div><label htmlFor="tagline" className={adminLabel}>Tagline</label><input id="tagline" name="tagline" defaultValue={stored.tagline} maxLength={100} className={adminField} /></div>
       </Group>

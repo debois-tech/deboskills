@@ -18,7 +18,7 @@ export function InternshipForm({ internship: i }: { internship?: Internship }) {
   );
 
   return (
-    <form ref={ref} onSubmit={onSubmit} className="max-w-4xl space-y-10">
+    <form ref={ref} onSubmit={onSubmit} className="admin-narrow space-y-6">
       {state?.error && <p role="alert" className="rounded-[var(--radius)] border-2 border-error bg-[var(--error-bg)] p-4 font-medium text-error">{state.error}</p>}
       <input type="hidden" name="id" value={i?.id ?? ""} />
 
@@ -46,13 +46,13 @@ export function InternshipForm({ internship: i }: { internship?: Internship }) {
         </div>
       </Group>
 
-      <Group title="Questions about this internship">
+      <Group fold title="Questions about this internship">
         <RowsEditor name="faqs" itemLabel="Question" error={e.faqs}
           initial={(i?.faqs ?? []).map((q) => ({ question: q.question, answer: q.answer, isPublished: q.isPublished }))}
           fields={[{ key: "question", label: "Question", kind: "text" }, { key: "answer", label: "Answer", kind: "textarea" }, { key: "isPublished", label: "Show on the website", kind: "checkbox" }]} />
       </Group>
 
-      <Group title="Search engines" hint="Optional. Leave empty to use the title and short description.">
+      <Group fold title="Search engines" hint="Optional. Leave empty to use the title and short description.">
         <div className="grid gap-5">
           <div><label htmlFor="seoTitle" className={adminLabel}>Page title</label><input id="seoTitle" name="seoTitle" defaultValue={i?.seoTitle} maxLength={70} className={adminField} /></div>
           <div><label htmlFor="seoDescription" className={adminLabel}>Page description</label><textarea id="seoDescription" name="seoDescription" rows={2} defaultValue={i?.seoDescription} maxLength={170} className={adminField} /></div>

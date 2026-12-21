@@ -34,7 +34,7 @@ export default async function FaqsPage() {
             <div className="max-w-3xl space-y-12">
               {groups.map((g) => (
                 <div key={g.title}>
-                  <h3 className="display mb-4 text-2xl sm:text-3xl">{g.title}</h3>
+                  <h3 className="display mb-4 text-h3">{g.title}</h3>
                   <FAQAccordion items={g.items} />
                 </div>
               ))}

@@ -41,7 +41,7 @@ export default async function LeadPage({ params, searchParams }: { params: Promi
       <div className="grid gap-12 xl:grid-cols-[1fr_1fr]">
         <div className="space-y-12">
           <section aria-labelledby="contact">
-            <h2 id="contact" className="text-xl font-extrabold">Contact</h2>
+            <h2 id="contact" className="text-lg font-bold">Contact</h2>
             <dl className="mt-4 divide-y divide-line border-y border-line">
               {([["Phone", l.phone, `tel:${l.phone.replace(/[^\d+]/g, "")}`], ["Email", l.email, `mailto:${l.email}`]] as const).map(([k, v, href]) => (
                 <div key={k} className="flex flex-wrap justify-between gap-2 py-3"><dt className="text-muted">{k}</dt><dd><a href={href} className="font-semibold underline underline-offset-4">{v}</a></dd></div>
@@ -54,7 +54,7 @@ export default async function LeadPage({ params, searchParams }: { params: Promi
           </section>
 
           <section aria-labelledby="manage">
-            <h2 id="manage" className="text-xl font-extrabold">Status and owner</h2>
+            <h2 id="manage" className="text-lg font-bold">Status and owner</h2>
             <form action={updateLead} className="mt-4 grid gap-4 sm:grid-cols-2">
               <input type="hidden" name="id" value={l.id} />
               <div><label htmlFor="status" className={adminLabel}>Status</label>
@@ -73,7 +73,7 @@ export default async function LeadPage({ params, searchParams }: { params: Promi
 
         <div className="space-y-12">
           <section id="notes" aria-labelledby="notes-h">
-            <h2 id="notes-h" className="text-xl font-extrabold">Follow-up notes</h2>
+            <h2 id="notes-h" className="text-lg font-bold">Follow-up notes</h2>
             <form action={addNote} className="mt-4">
               <input type="hidden" name="id" value={l.id} />
               <label htmlFor="body" className={adminLabel}>Add a note</label>
@@ -90,7 +90,7 @@ export default async function LeadPage({ params, searchParams }: { params: Promi
           </section>
 
           <section aria-labelledby="history">
-            <h2 id="history" className="text-xl font-extrabold">Enquiry history</h2>
+            <h2 id="history" className="text-lg font-bold">Enquiry history</h2>
             <ol className="mt-4 divide-y divide-line border-y border-line">
               {((subs.data ?? []) as unknown as Sub[]).map((s) => (
                 <li key={s.id} className="py-4">

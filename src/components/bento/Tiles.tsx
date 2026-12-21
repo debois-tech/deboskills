@@ -1,14 +1,21 @@
 import Image from "next/image";
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { Badge } from "@/components/ui";
+import { Badge, chipPill } from "@/components/ui";
 import { mediaUrl } from "@/lib/admin/media";
 import type { TileItem } from "@/lib/student/items";
 
-/** The one card surface of the bento design. Colours come from tokens, so it is dark on a dark section and light on a white one. */
-export const tileClass = "rounded-[var(--radius-lg)] border border-line bg-wash";
-const lift = "transition-transform duration-300 hover:-translate-y-0.5";
-export const chipClass = "inline-flex min-h-7 items-center rounded-full border border-line-strong px-3 text-xs font-semibold text-muted";
+/**
+ * Three surfaces, so a view has a hierarchy instead of a pile of equal boxes. Colours come from tokens: dark on a dark section, light on a white one.
+ *  tileClass    the default card: a faint fill with a hairline.
+ *  raisedClass  THE surface you act on (price + enroll, attend, the form): one per view, lifted by a shadow.
+ *  quietClass   something inside a card (a row, a step): fill only, no outline, so cards never nest outlines.
+ */
+export const tileClass = "rounded-[var(--radius-lg)] border border-line-soft bg-wash";
+export const raisedClass = "rounded-[var(--radius-lg)] border border-line bg-raised shadow-[var(--shadow-raise)]";
+export const quietClass = "rounded-[var(--radius)] bg-paper outline outline-1 -outline-offset-1 outline-transparent"; // transparent outline: invisible, but forced-colors mode draws it, and it adds no size
+const lift = "transition-[transform,border-color] duration-300 hover:-translate-y-0.5 hover:border-line-strong";
+export const chipClass = chipPill;
 
 /** A cover image from the media library, or a quiet green wash while the item has none. `contain` is for logos: shown whole, with room around them. */
 export function Cover({ path, className = "", priority = false, contain = false, sizes = "(min-width:1024px) 560px, 92vw" }: { path: string; className?: string; priority?: boolean; contain?: boolean; sizes?: string }) {
@@ -28,7 +35,7 @@ export function Cover({ path, className = "", priority = false, contain = false,
  */
 export function ItemTile({ item, size = "md", as: H = "h3", priority = false }: { item: TileItem; size?: "lg" | "md" | "row"; as?: "h2" | "h3"; /** preload the cover: for tiles in the first screenful */ priority?: boolean }) {
   const title = (
-    <H className={`display ${size === "lg" ? "text-3xl sm:text-4xl" : size === "row" ? "text-xl" : "text-2xl"}`}>
+    <H className={`display ${size === "lg" ? "text-h2" : size === "row" ? "text-h4" : "text-h3"}`}>
       <Link href={item.href} className="after:absolute after:inset-0 after:rounded-[var(--radius-lg)]">{item.title}</Link>
     </H>
   );
@@ -44,18 +51,18 @@ export function ItemTile({ item, size = "md", as: H = "h3", priority = false }: 
       <div className="flex min-w-0 flex-col justify-center gap-2 py-1">
         {title}
         {item.when && <p className="text-sm text-muted">{item.when}</p>}
-        {item.price && <p className="text-sm font-semibold text-brand-text">{item.price}</p>}
+        {item.price && <p className="text-sm font-semibold">{item.price}</p>}
       </div>
     </article>
   );
   return (
     <article className={`${tileClass} ${lift} relative flex h-full flex-col p-3`}>
       <Cover path={item.imagePath} contain={item.contain} priority={priority} className={`rounded-[var(--radius)] ${size === "lg" ? "min-h-48 flex-1 sm:min-h-64" : "aspect-[16/10]"}`} />
-      <div className="flex flex-col gap-3 p-3 pt-4">
+      <div className="flex flex-1 flex-col gap-2.5 p-3 pt-4">
         {chips}
         {title}
-        {item.text && <p className={`text-[15px] leading-relaxed text-muted ${size === "lg" ? "line-clamp-3" : "line-clamp-2"}`}>{item.text}</p>}
-        {item.price && <p className="text-sm font-semibold text-brand-text">{item.price}</p>}
+        {item.text && <p className={`text-ui text-muted ${size === "lg" ? "line-clamp-3" : "line-clamp-2"}`}>{item.text}</p>}
+        {item.price && <p className="mt-auto pt-1 text-sm font-semibold">{item.price}</p>}
       </div>
     </article>
   );
@@ -64,7 +71,7 @@ export function ItemTile({ item, size = "md", as: H = "h3", priority = false }: 
 /** A responsive grid of tiles. */
 export function TileGrid({ items, as, priority = 0 }: { items: TileItem[]; as?: "h2" | "h3"; /** how many leading tiles get a preloaded cover (the first row) */ priority?: number }) {
   return (
-    <ul className="grid items-stretch gap-4 sm:grid-cols-2 lg:grid-cols-3">
+    <ul className="grid items-stretch gap-5 sm:grid-cols-2 lg:grid-cols-3">
       {items.map((i, n) => <li key={i.id} className="flex flex-col [&>*]:flex-1"><ItemTile item={i} as={as} priority={n < priority} /></li>)}
     </ul>
   );
@@ -74,8 +81,8 @@ export function TileGrid({ items, as, priority = 0 }: { items: TileItem[]; as?: 
 export function EmptyTile({ title, body, children, as: H = "h2" }: { title: string; body: string; children?: ReactNode; as?: "h2" | "h3" }) {
   return (
     <div className={`${tileClass} max-w-2xl p-6 sm:p-8`}>
-      <H className="display text-3xl sm:text-4xl">{title}</H>
-      <p className="mt-3 text-lg text-muted">{body}</p>
+      <H className="display text-h3">{title}</H>
+      <p className="mt-2 text-prose text-muted">{body}</p>
       {children && <div className="mt-6">{children}</div>}
     </div>
   );

@@ -15,7 +15,7 @@ export function StoryForm({ story: s, programs, batches, media }: {
   const err = (k: string) => e[k] ? <p id={`${k}-err`} className="mt-1 text-sm font-medium text-error">{e[k]}</p> : null;
 
   return (
-    <form ref={ref} onSubmit={onSubmit} className="max-w-4xl space-y-10">
+    <form ref={ref} onSubmit={onSubmit} className="admin-narrow space-y-6">
       {state?.error && <p role="alert" className="rounded-[var(--radius)] border-2 border-error bg-[var(--error-bg)] p-4 font-medium text-error">{state.error}</p>}
       <input type="hidden" name="id" value={s?.id ?? ""} />
 
@@ -38,7 +38,7 @@ export function StoryForm({ story: s, programs, batches, media }: {
         </div>
       </Group>
 
-      <Group title="Photograph">
+      <Group fold title="Photograph">
         <ImagePicker name="photo" legend="Student photograph" value={s?.photoPath ?? ""} media={media} error={e.photo} />
       </Group>
 

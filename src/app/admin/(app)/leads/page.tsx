@@ -33,7 +33,7 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
       <AdminTitle title="Enquiries" lead={`${(count ?? 0).toLocaleString("en-IN")} ${count === 1 ? "enquiry matches" : "enquiries match"}.`}
         actions={canExport ? <a href={`/admin/leads/export?${filterQuery(f)}`} className={adminButtonQuiet}>Export to CSV</a> : undefined} />
 
-      <form method="get" className="mb-8 grid gap-4 border-t-2 border-ink pt-6 sm:grid-cols-2 lg:grid-cols-[1.4fr_1fr_1fr_auto] lg:items-end">
+      <form method="get" className="mb-8 grid gap-4 rounded-[var(--radius)] border border-line bg-wash/40 p-4 sm:p-5 sm:grid-cols-2 lg:grid-cols-[1.4fr_1fr_1fr_auto] lg:items-end">
         <div><label htmlFor="q" className={adminLabel}>Search name, email or phone</label><input id="q" name="q" defaultValue={f.q} className={adminField} /></div>
         <div><label htmlFor="status" className={adminLabel}>Status</label>
           <select id="status" name="status" defaultValue={f.status} className={adminField}><option value="">All statuses</option>{Object.entries(LEAD_STATUS_LABEL).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></div>

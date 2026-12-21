@@ -3,8 +3,8 @@ import { SITE } from "@/content/site";
 import { getFooterPrograms } from "@/lib/data/public";
 import { FALLBACK_FOOTER, getFooterColumns, getSiteSettings, type FooterColumn, type NavLink } from "@/lib/data/site";
 
-const linkClass = "inline-block py-2 text-[15px] text-muted transition-colors hover:text-ink";
-const heading = "mb-2 text-base font-bold text-ink";
+const linkClass = "inline-block py-2 text-ui text-muted transition-colors hover:text-ink";
+const heading = "mb-2 text-sm font-semibold text-ink";
 
 const FooterLink = ({ l }: { l: NavLink }) => l.external
   ? <a href={l.href} target="_blank" rel="noopener noreferrer" className={linkClass}>{l.label}<span className="sr-only"> (opens in a new tab)</span></a>
@@ -23,8 +23,8 @@ export async function SiteFooter() {
   }
   return (
     <footer className="light-surface border-t border-line">
-      <div className="container-x pt-14 sm:pt-20">
-        <div className="grid grid-cols-2 gap-x-6 gap-y-10 md:grid-cols-4">
+      <div className="container-x pt-12 sm:pt-16">
+        <div className="grid grid-cols-2 gap-x-6 gap-y-8 md:grid-cols-4">
           {columns.map((c) => (
             <nav key={c.heading} aria-label={c.heading}>
               <h2 className={heading}>{c.heading}</h2>
@@ -38,7 +38,7 @@ export async function SiteFooter() {
                 <li><a href={SITE.parent.url} target="_blank" rel="noopener noreferrer" className={linkClass}>deboistech.in<span className="sr-only"> (opens in a new tab)</span></a></li>
                 {settings.email && <li><a href={`mailto:${settings.email}`} className={linkClass}>{settings.email}</a></li>}
                 {settings.phone && <li><a href={settings.phoneHref} className={linkClass}>{settings.phone}</a></li>}
-                {settings.address && <li className="whitespace-pre-line py-2 text-[15px] text-muted">{settings.address}</li>}
+                {settings.address && <li className="whitespace-pre-line py-2 text-ui text-muted">{settings.address}</li>}
               </ul>
             </address>
             {settings.social.length > 0 && (
@@ -49,12 +49,12 @@ export async function SiteFooter() {
           </div>
         </div>
         {/* Decorative watermark drawn with a pseudo-element: it is not text, so it is not read aloud and is not a contrast target. The text is the tagline from Settings. */}
-        <div aria-hidden style={{ ["--wm" as string]: JSON.stringify(settings.tagline.replace(/[^\P{C}]/gu, "")) }} className="display mt-14 select-none text-[clamp(3rem,13vw,11rem)] text-ink/[0.07] before:content-[var(--wm)] sm:mt-20" />
+        <div aria-hidden style={{ ["--wm" as string]: JSON.stringify(settings.tagline.replace(/[^\P{C}]/gu, "")) }} className="display mt-10 select-none text-[clamp(2.5rem,10vw,8rem)] text-ink/[0.06] before:content-[var(--wm)] sm:mt-14" />
 
       </div>
 
       <div className="border-t border-line">
-        <div className="container-x flex flex-col gap-1 py-5 pb-[max(5rem,env(safe-area-inset-bottom))] text-[13px] text-muted sm:flex-row sm:items-center sm:justify-between sm:pb-5">
+        <div className="container-x flex flex-col gap-1 py-5 pb-[max(5rem,env(safe-area-inset-bottom))] text-xs text-muted sm:flex-row sm:items-center sm:justify-between sm:pb-5">
           <p>© {new Date().getFullYear()} {SITE.parent.legalName}. All rights reserved.</p>
           <p>{SITE.name} is a {SITE.parent.name} initiative.</p>
         </div>

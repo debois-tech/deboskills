@@ -1,6 +1,7 @@
 import { SearchTiles } from "@/components/bento/Catalog";
 import { EventsView } from "@/components/bento/EventsView";
 import { EmptyTile, TileGrid } from "@/components/bento/Tiles";
+import { CtaBand } from "@/components/CtaBand";
 import { rhythm, type RhythmItem } from "@/components/rhythm";
 import { ButtonLink, PageHero, Section, SectionHeader } from "@/components/ui";
 import { EVENTS_PAGE } from "@/content/pages";
@@ -43,14 +44,10 @@ export default async function EventsPage() {
     key: "cta",
     render: (theme) => (
       <Section key="cta" theme={theme} labelledBy="cta">
-        <div className="rounded-[var(--radius-lg)] border border-line bg-wash p-6 sm:p-12">
-          <h2 id="cta" className="display text-4xl sm:text-6xl">{EVENTS_PAGE.cta.title}</h2>
-          <p className="mt-4 max-w-xl text-lg leading-relaxed text-muted">{EVENTS_PAGE.cta.lead}</p>
-          <div className="mt-8 flex flex-wrap gap-3">
-            <ButtonLink href={EVENTS_PAGE.cta.primary.href}>{EVENTS_PAGE.cta.primary.label}</ButtonLink>
-            <ButtonLink href={EVENTS_PAGE.cta.secondary.href} variant="secondary">{EVENTS_PAGE.cta.secondary.label}</ButtonLink>
-          </div>
-        </div>
+        <CtaBand id="cta" title={EVENTS_PAGE.cta.title} lead={EVENTS_PAGE.cta.lead}>
+          <ButtonLink href={EVENTS_PAGE.cta.primary.href}>{EVENTS_PAGE.cta.primary.label}</ButtonLink>
+          <ButtonLink href={EVENTS_PAGE.cta.secondary.href} variant="secondary">{EVENTS_PAGE.cta.secondary.label}</ButtonLink>
+        </CtaBand>
       </Section>
     ),
   });

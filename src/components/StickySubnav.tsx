@@ -41,11 +41,11 @@ export function StickySubnav({ items, applyHref }: { items: { id: string; label:
           {items.map((i) => (
             <li key={i.id} className="shrink-0">
               <a href={`#${i.id}`} aria-current={active === i.id ? "true" : undefined}
-                 className={`inline-flex min-h-11 items-center rounded-full px-3.5 text-[13.5px] font-semibold ${active === i.id ? "glass-active" : "glass-link"}`}>{i.label}</a>
+                 className={`inline-flex min-h-11 items-center rounded-full px-3.5 text-sm font-semibold ${active === i.id ? "glass-active" : "glass-link"}`}>{i.label}</a>
             </li>
           ))}
         </ul>
-        {!(me?.signedIn && applyHref.startsWith("/signup")) && <Link href={applyHref} onClick={() => track("click_apply_now", { cta_id: "subnav", destination: applyHref })} className={`${buttonClass("primary")} !min-h-11 shrink-0 !px-4 !py-1.5 !text-[13.5px]`}>Apply now</Link>}
+        {!(me?.signedIn && applyHref.startsWith("/signup")) && <Link href={applyHref} onClick={() => track("click_apply_now", { cta_id: "subnav", destination: applyHref })} className={`${buttonClass("primary")} !min-h-11 shrink-0 !px-4 !py-1.5 !text-sm`}>Apply now</Link>}
       </div>
     </nav>
   );

@@ -40,7 +40,7 @@ export function CertificationForm({ cert, media, categories, providers, tags }: 
   );
 
   return (
-    <form ref={ref} onSubmit={onSubmit} className="max-w-4xl space-y-10">
+    <form ref={ref} onSubmit={onSubmit} className="admin-narrow space-y-6">
       {state?.error && <p role="alert" className="rounded-[var(--radius)] border-2 border-error bg-[var(--error-bg)] p-4 font-medium text-error">{state.error}</p>}
       <input type="hidden" name="id" value={c?.id ?? ""} />
 
@@ -73,7 +73,7 @@ export function CertificationForm({ cert, media, categories, providers, tags }: 
         <CostFields paid={c?.isPaid} price={c?.price} error={e.price} talkToUs={c?.talkToUs ?? false} />
       </Group>
 
-      <Group title="Tags" hint="Students who picked one of these interests see this certification first.">
+      <Group fold title="Tags" hint="Students who picked one of these interests see this certification first.">
         <TagsField tags={tags} selected={c?.tagIds ?? []} />
       </Group>
 
@@ -90,7 +90,7 @@ export function CertificationForm({ cert, media, categories, providers, tags }: 
         </div>
       </Group>
 
-      <Group title="What DeboSkills offers" hint="DeboSkills provides training and preparation. The provider awards the certification itself.">
+      <Group fold title="What DeboSkills offers" hint="DeboSkills provides training and preparation. The provider awards the certification itself.">
         <div className="grid gap-x-8 gap-y-1 sm:grid-cols-2">
           <Check name="prepAvailable" label="Preparation available" on={c?.prepAvailable} />
           <Check name="examGuidance" label="Exam guidance available" on={c?.examGuidance} />
@@ -103,7 +103,7 @@ export function CertificationForm({ cert, media, categories, providers, tags }: 
         </div>
       </Group>
 
-      <Group title="Questions about this certification">
+      <Group fold title="Questions about this certification">
         <RowsEditor name="faqs" itemLabel="Question" error={e.faqs}
           initial={(c?.faqs ?? []).map((q) => ({ question: q.question, answer: q.answer, isPublished: q.isPublished }))}
           fields={[
@@ -113,12 +113,12 @@ export function CertificationForm({ cert, media, categories, providers, tags }: 
           ]} />
       </Group>
 
-      <Group title="Images" hint="Use the official badge exactly as the provider supplies it.">
+      <Group fold title="Images" hint="Use the official badge exactly as the provider supplies it.">
         <ImagePicker name="badge" legend="Badge or logo" value={c?.badgePath ?? ""} media={media} error={e.badge} />
         <ImagePicker name="banner" legend="Banner" value={c?.bannerPath ?? ""} media={media} />
       </Group>
 
-      <Group title="Search engines" hint="Optional. Leave empty to use the name and short description.">
+      <Group fold title="Search engines" hint="Optional. Leave empty to use the name and short description.">
         <div className="grid gap-5">
           {text("seoTitle", "Page title", c?.seoTitle, { max: 70 })}
           {text("seoDescription", "Page description", c?.seoDescription, { rows: 2, max: 170 })}

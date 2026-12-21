@@ -22,7 +22,7 @@ export function EventForm({ event: ev, media, tags, joinUrl = "" }: { event?: Si
   );
 
   return (
-    <form ref={ref} onSubmit={onSubmit} className="max-w-4xl space-y-10">
+    <form ref={ref} onSubmit={onSubmit} className="admin-narrow space-y-6">
       {state?.error && <p role="alert" className="rounded-[var(--radius)] border-2 border-error bg-[var(--error-bg)] p-4 font-medium text-error">{state.error}</p>}
       <input type="hidden" name="id" value={ev?.id ?? ""} />
 
@@ -49,33 +49,33 @@ export function EventForm({ event: ev, media, tags, joinUrl = "" }: { event?: Si
         <div><label htmlFor="joinUrl" className={adminLabel}>Join link</label><input id="joinUrl" name="joinUrl" defaultValue={joinUrl} maxLength={500} placeholder="https://" className={adminField} {...f("joinUrl")} />{err("joinUrl")}</div>
       </Group>
 
-      <Group title="Tags" hint="Students who picked one of these interests see this event first.">
+      <Group fold title="Tags" hint="Students who picked one of these interests see this event first.">
         <TagsField tags={tags} selected={ev?.tagIds ?? []} />
       </Group>
 
-      <Group title="Speakers">
+      <Group fold open={!!ev?.speakers.length} title="Speakers">
         <RowsEditor name="speakers" itemLabel="Speaker" error={e.speakers}
           initial={(ev?.speakers ?? []).map((s) => ({ name: s.name, designation: s.designation, bio: s.bio }))}
           fields={[{ key: "name", label: "Name", kind: "text" }, { key: "designation", label: "Designation", kind: "text" }, { key: "bio", label: "Short biography", kind: "textarea" }]} />
       </Group>
 
-      <Group title="Recordings and resources" hint="Links only (a recording, a slide deck). Add them after the event.">
+      <Group fold open={!!ev?.resources.length} title="Recordings and resources" hint="Links only (a recording, a slide deck). Add them after the event.">
         <RowsEditor name="resources" itemLabel="Resource" error={e.resources}
           initial={(ev?.resources ?? []).map((r) => ({ title: r.title, url: r.url }))}
           fields={[{ key: "title", label: "Title", kind: "text" }, { key: "url", label: "Web address (https://)", kind: "text" }]} />
       </Group>
 
-      <Group title="Questions about this event">
+      <Group fold title="Questions about this event">
         <RowsEditor name="faqs" itemLabel="Question" error={e.faqs}
           initial={(ev?.faqs ?? []).map((q) => ({ question: q.question, answer: q.answer, isPublished: q.isPublished }))}
           fields={[{ key: "question", label: "Question", kind: "text" }, { key: "answer", label: "Answer", kind: "textarea" }, { key: "isPublished", label: "Show on the website", kind: "checkbox" }]} />
       </Group>
 
-      <Group title="Banner">
+      <Group fold title="Banner">
         <ImagePicker name="banner" legend="Event banner" value={ev?.bannerPath ?? ""} media={media} error={e.banner} />
       </Group>
 
-      <Group title="Search engines" hint="Optional. Leave empty to use the title and short description.">
+      <Group fold title="Search engines" hint="Optional. Leave empty to use the title and short description.">
         <div className="grid gap-5">
           <div><label htmlFor="seoTitle" className={adminLabel}>Page title</label><input id="seoTitle" name="seoTitle" defaultValue={ev?.seoTitle} maxLength={70} className={adminField} /></div>
           <div><label htmlFor="seoDescription" className={adminLabel}>Page description</label><textarea id="seoDescription" name="seoDescription" rows={2} defaultValue={ev?.seoDescription} maxLength={170} className={adminField} /></div>

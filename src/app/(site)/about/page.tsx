@@ -1,3 +1,4 @@
+import { raisedClass } from "@/components/bento/Tiles";
 import { InView } from "@/components/InView";
 import { LeadForm } from "@/components/LeadForm";
 import { getProgramOptions } from "@/lib/data/public";
@@ -25,14 +26,14 @@ export default async function AboutPage() {
           render: (theme) => (
             <Section key="story" theme={theme} labelledBy="story">
               <SectionHeader id="story" title={ABOUT.story.title} />
-              <div className="max-w-2xl space-y-5 text-lg leading-relaxed">{story.map((t, i) => <p key={i}>{t}</p>)}</div>
-              <div className="mt-16 sm:mt-24"><SectionHeader id="audiences" title={ABOUT.audiences.title} /></div>
+              <div className="max-w-2xl space-y-4 text-prose">{story.map((t, i) => <p key={i}>{t}</p>)}</div>
+              <div className="mt-14 sm:mt-20"><SectionHeader id="audiences" title={ABOUT.audiences.title} /></div>
               <InView threshold={0.1}>
-                <ul className="grid gap-x-12 gap-y-10 sm:grid-cols-2">
+                <ul className="grid gap-x-10 gap-y-8 sm:grid-cols-2">
                   {ABOUT.audiences.items.map((a, i) => (
-                    <li key={a.name} className="reveal border-t-2 border-ink pt-5" style={{ ["--d" as string]: `${i * 0.08}s` }}>
-                      <h3 className="display text-2xl sm:text-3xl">{a.name}</h3>
-                      <p className="mt-2 max-w-md text-lg text-muted">{a.body}</p>
+                    <li key={a.name} className="reveal border-t border-line pt-5" style={{ ["--d" as string]: `${i * 0.08}s` }}>
+                      <h3 className="display text-h3">{a.name}</h3>
+                      <p className="mt-2 max-w-md text-prose text-muted">{a.body}</p>
                     </li>
                   ))}
                 </ul>
@@ -45,7 +46,7 @@ export default async function AboutPage() {
           render: (theme) => (
             <Section key="talk" id="talk" theme={theme} labelledBy="talk-title">
               <SectionHeader id="talk-title" title="Talk to us." lead="Ask about a program before you enroll." />
-              <div className="max-w-2xl"><LeadForm programs={programs} contactEmail={site.email} /></div>
+              <div className={`${raisedClass} max-w-3xl p-5 sm:p-8`}><LeadForm programs={programs} contactEmail={site.email} /></div>
             </Section>
           ),
         },

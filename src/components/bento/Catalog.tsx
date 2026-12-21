@@ -14,10 +14,10 @@ export function Catalog({ items, all }: { items: TileItem[]; all: string }) {
   const [first, ...more] = forYou;
   return (
     <>
-      <h2 className="display mb-6 text-3xl sm:text-4xl">For you</h2>
-      <div className="grid gap-4 lg:grid-cols-[1.5fr_1fr]">
+      <h2 className="display mb-6 text-h2">For you</h2>
+      <div className="grid gap-5 lg:grid-cols-[1.5fr_1fr]">
         <ItemTile item={first} size="lg" priority />
-        <div className="grid content-start gap-4">
+        <div className="grid content-start gap-5">
           {more.slice(0, 2).map((i) => <ItemTile key={i.id} item={i} size="row" />)}
           <div className={`${tileClass} p-5`}>
             <p className="font-semibold">Picked from your interests.</p>
@@ -28,7 +28,7 @@ export function Catalog({ items, all }: { items: TileItem[]; all: string }) {
       {more.length > 2 && <div className="mt-4"><TileGrid items={more.slice(2)} /></div>}
       {rest.length > 0 && (
         <>
-          <h2 className="display mb-6 mt-14 text-3xl sm:text-4xl">Everything else</h2>
+          <h2 className="display mb-6 mt-14 text-h2">Everything else</h2>
           <TileGrid items={rest} />
         </>
       )}
@@ -68,7 +68,7 @@ export function SearchTiles({ items }: { items: TileItem[] }) {
               return (
                 <li key={c.key}>
                   <button type="button" aria-pressed={active} onClick={() => setOn(active ? on.filter((k) => k !== c.key) : [...on, c.key])}
-                    className={`inline-flex min-h-11 items-center rounded-full border px-4 text-sm font-semibold transition-colors ${active ? "border-glow bg-glow text-forest" : "border-line-strong text-muted hover:text-ink"}`}>{c.label}</button>
+                    className={`inline-flex min-h-11 items-center rounded-full border px-4 text-sm font-semibold transition-colors ${active ? "border-transparent bg-ink text-paper" : "border-line-strong text-muted hover:text-ink"}`}>{c.label}</button>
                 </li>
               );
             })}

@@ -13,7 +13,7 @@ export function MentorForm({ mentor: m, programs, media }: { mentor?: Mentor; pr
   const err = (k: string) => e[k] ? <p id={`${k}-err`} className="mt-1 text-sm font-medium text-error">{e[k]}</p> : null;
 
   return (
-    <form ref={ref} onSubmit={onSubmit} className="max-w-4xl space-y-10">
+    <form ref={ref} onSubmit={onSubmit} className="admin-narrow space-y-6">
       {state?.error && <p role="alert" className="rounded-[var(--radius)] border-2 border-error bg-[var(--error-bg)] p-4 font-medium text-error">{state.error}</p>}
       <input type="hidden" name="id" value={m?.id ?? ""} />
 
@@ -30,11 +30,11 @@ export function MentorForm({ mentor: m, programs, media }: { mentor?: Mentor; pr
         </div>
       </Group>
 
-      <Group title="Photograph">
+      <Group fold title="Photograph">
         <ImagePicker name="photo" legend="Profile photograph" value={m?.photoPath ?? ""} media={media} error={e.photo} />
       </Group>
 
-      <Group title="Programs taught" hint="The mentor appears on each ticked program's page, once the mentor and the program are both published.">
+      <Group fold open={!m} title="Programs taught" hint="The mentor appears on each ticked program's page, once the mentor and the program are both published.">
         {programs.length === 0 ? <p className="text-muted">No programs exist yet.</p> : (
           <fieldset>
             <legend className="sr-only">Programs this mentor teaches</legend>

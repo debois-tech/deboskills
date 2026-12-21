@@ -37,7 +37,7 @@ export default async function ApplicationsPage({ searchParams }: { searchParams:
       <AdminTitle title="Applications" lead={`${(count ?? 0).toLocaleString("en-IN")} ${count === 1 ? "application" : "applications"} match.`}
         actions={canExport ? <a href={`/admin/applications/export?${applicationFilterQuery(f)}`} className={adminButtonQuiet}>Export to CSV</a> : undefined} />
 
-      <form method="get" className="mb-8 grid gap-4 border-t-2 border-ink pt-6 sm:grid-cols-2 lg:grid-cols-[1.4fr_1fr_1fr_1fr_auto] lg:items-end">
+      <form method="get" className="mb-8 grid gap-4 rounded-[var(--radius)] border border-line bg-wash/40 p-4 sm:p-5 sm:grid-cols-2 lg:grid-cols-[1.4fr_1fr_1fr_1fr_auto] lg:items-end">
         <div><label htmlFor="q" className={adminLabel}>Search name, email or phone</label><input id="q" name="q" defaultValue={f.q} className={adminField} /></div>
         <div><label htmlFor="status" className={adminLabel}>Status</label>
           <select id="status" name="status" defaultValue={f.status} className={adminField}><option value="">All statuses</option>{APPLICATION_STATUS_VALUES.map((s) => <option key={s} value={s}>{APPLICATION_STATUS_LABEL[s]}</option>)}</select></div>

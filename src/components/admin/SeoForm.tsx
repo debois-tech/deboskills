@@ -10,7 +10,7 @@ export function SeoForm({ seo, media }: { seo: { path: string; title: string; de
   const e = state?.errors ?? {};
 
   return (
-    <form ref={ref} onSubmit={onSubmit} className="max-w-4xl space-y-10">
+    <form ref={ref} onSubmit={onSubmit} className="admin-narrow space-y-6">
       {state?.error && <p role="alert" className="rounded-[var(--radius)] border-2 border-error bg-[var(--error-bg)] p-4 font-medium text-error">{state.error}</p>}
       <input type="hidden" name="path" value={seo.path} />
 
@@ -21,7 +21,7 @@ export function SeoForm({ seo, media }: { seo: { path: string; title: string; de
         </div>
       </Group>
 
-      <Group title="Sharing image" hint="Shown when the page is shared.">
+      <Group fold title="Sharing image" hint="Shown when the page is shared.">
         <ImagePicker name="ogImage" legend="Social sharing image" value={seo.ogImagePath} media={media} error={e.ogImage} />
       </Group>
 

@@ -33,7 +33,7 @@ export default async function SiteContentPage() {
   return (
     <>
       <AdminTitle title="Site content" lead="Everything about the website that is not a program, event, certification or mentor." />
-      <ul className="grid max-w-6xl gap-3 pb-10 sm:grid-cols-2 xl:grid-cols-3">
+      <ul className="grid gap-3 pb-10 sm:grid-cols-2 xl:grid-cols-3">
         {LINKS.map(([href, label, hint]) => (
           <li key={href} className="flex">
             <Link href={href} className="flex flex-1 flex-col justify-center rounded-[var(--radius-lg)] border border-line bg-wash p-5 transition-colors hover:border-brand-text">

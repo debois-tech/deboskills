@@ -55,7 +55,7 @@ const prose = [
   "[&_code]:rounded [&_code]:bg-wash [&_code]:px-1.5 [&_code]:py-0.5 [&_code]:font-mono [&_code]:text-[0.9em]",
   "[&_pre]:my-5 [&_pre]:overflow-x-auto [&_pre]:rounded-[var(--radius)] [&_pre]:border [&_pre]:border-line [&_pre]:bg-wash [&_pre]:p-4 [&_pre]:text-sm [&_pre_code]:bg-transparent [&_pre_code]:p-0",
   "[&_img]:my-5 [&_img]:h-auto [&_img]:max-w-full [&_img]:rounded-[var(--radius)]",
-  "[&_table]:my-5 [&_table]:w-full [&_table]:border-collapse [&_table]:text-left [&_table]:text-[15px]",
+  "[&_table]:my-5 [&_table]:w-full [&_table]:border-collapse [&_table]:text-left [&_table]:text-ui",
   "[&_th]:border [&_th]:border-line [&_th]:bg-wash [&_th]:px-3 [&_th]:py-2 [&_th]:font-semibold [&_td]:border [&_td]:border-line [&_td]:px-3 [&_td]:py-2",
 ].join(" ");
 

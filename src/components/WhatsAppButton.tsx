@@ -11,7 +11,7 @@ export function WhatsAppButton({ href }: { href: string }) {
     <a
       href={href} target="_blank" rel="noopener noreferrer"
       onClick={() => track("whatsapp_click", { cta_id: "floating" })}
-      className="fab fixed right-4 z-40 inline-flex size-12 items-center justify-center rounded-full bg-glow text-forest shadow-[0_10px_30px_-8px_rgba(74,174,94,0.7)] transition-[transform,background-color] duration-200 hover:-translate-y-px hover:bg-glow-hi sm:right-6 sm:size-14"
+      className="fab fixed right-4 z-40 inline-flex size-12 items-center justify-center rounded-full bg-glow text-forest shadow-[0_8px_24px_-8px_rgba(0,0,0,0.5)] transition-[transform,background-color] duration-200 hover:-translate-y-px hover:bg-glow-hi sm:right-6 sm:size-14"
     >
       <svg aria-hidden width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round"><path d="M4 5h16v11H11l-5 4v-4H4z" /></svg>
       <span className="sr-only">Chat with us on WhatsApp (opens in a new tab)</span>

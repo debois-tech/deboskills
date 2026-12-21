@@ -12,7 +12,7 @@ export function IntegrationsForm({ stored }: { stored: SiteSettings }) {
   const err = (k: string) => e[k] ? <p id={`${k}-err`} className="mt-1 text-sm font-medium text-error">{e[k]}</p> : null;
 
   return (
-    <form ref={ref} onSubmit={onSubmit} className="max-w-3xl space-y-10">
+    <form ref={ref} onSubmit={onSubmit} className="admin-narrow space-y-6">
       {state?.error && <p role="alert" className="rounded-[var(--radius)] border-2 border-error bg-[var(--error-bg)] p-4 font-medium text-error">{state.error}</p>}
 
       <Group title="Analytics" hint="Page views and the whitelisted events (no personal data) go to Google Analytics 4 once an ID is set.">

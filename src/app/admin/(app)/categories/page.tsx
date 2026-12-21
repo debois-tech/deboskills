@@ -18,8 +18,8 @@ export default async function CategoriesPage({ searchParams }: { searchParams: P
       {saved && <Notice kind="ok">Saved.</Notice>}
       {error && <Notice kind="error">{error}</Notice>}
 
-      <section aria-labelledby="add" className="max-w-2xl border-t-2 border-ink pt-6">
-        <h2 id="add" className="text-xl font-extrabold">Add a category</h2>
+      <section aria-labelledby="add" className="max-w-2xl rounded-[var(--radius)] border border-line bg-wash/40 p-4 sm:p-5">
+        <h2 id="add" className="text-lg font-bold">Add a category</h2>
         <form action={saveCategory} className="mt-5 grid gap-4 sm:grid-cols-[1fr_6rem_auto] sm:items-end">
           <div><label htmlFor="new-name" className={adminLabel}>Name *</label><input id="new-name" name="name" required maxLength={80} className={adminField} /></div>
           <div><label htmlFor="new-position" className={adminLabel}>Order</label><input id="new-position" name="position" type="number" min={0} max={999} defaultValue={cats.length} className={adminField} /></div>
@@ -28,7 +28,7 @@ export default async function CategoriesPage({ searchParams }: { searchParams: P
       </section>
 
       <section aria-labelledby="all" className="mt-14">
-        <h2 id="all" className="mb-4 text-xl font-extrabold">All categories ({cats.length})</h2>
+        <h2 id="all" className="mb-4 text-lg font-bold">All categories ({cats.length})</h2>
         {cats.length === 0 ? <p className="text-muted">No categories yet.</p> : (
           <TableWrap label="Categories">
             <table className="w-full min-w-[640px] text-[15px]">

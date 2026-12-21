@@ -1,3 +1,4 @@
+import { CtaBand } from "@/components/CtaBand";
 import { InView } from "@/components/InView";
 import { InternshipCard } from "@/components/InternshipCard";
 import { rhythm } from "@/components/rhythm";
@@ -20,11 +21,11 @@ export default async function InternshipsPage() {
             <Section key="list" theme={theme} labelledBy="internship-list-title">
               <h2 id="internship-list-title" className="sr-only">All internships</h2>
               {internships.length ? (
-                <InView threshold={0.05}><div className="reveal grid gap-6 md:grid-cols-2">{internships.map((i) => <InternshipCard key={i.slug} internship={i} />)}</div></InView>
+                <InView threshold={0.05}><div className="reveal grid gap-5 md:grid-cols-2">{internships.map((i) => <InternshipCard key={i.slug} internship={i} />)}</div></InView>
               ) : (
-                <div className="max-w-2xl border-t-2 border-ink pt-6">
-                  <h3 className="display text-3xl sm:text-4xl">{INTERNSHIPS_PAGE.empty.title}</h3>
-                  <p className="mt-3 text-lg text-muted">{INTERNSHIPS_PAGE.empty.body}</p>
+                <div className="max-w-2xl">
+                  <h3 className="display text-h2">{INTERNSHIPS_PAGE.empty.title}</h3>
+                  <p className="mt-3 text-lead text-muted">{INTERNSHIPS_PAGE.empty.body}</p>
                   <div className="mt-6"><ButtonLink href="/contact">Ask a question</ButtonLink></div>
                 </div>
               )}
@@ -35,14 +36,10 @@ export default async function InternshipsPage() {
           key: "cta",
           render: (theme) => (
             <Section key="cta" theme={theme} labelledBy="cta">
-              <div className="mx-auto max-w-4xl text-center">
-                <h2 id="cta" className="display text-5xl sm:text-7xl lg:text-8xl">{INTERNSHIPS_PAGE.cta.title}</h2>
-                <p className="mx-auto mt-6 max-w-xl text-lg leading-relaxed text-muted sm:text-xl">{INTERNSHIPS_PAGE.cta.lead}</p>
-                <div className="mt-9 flex flex-wrap justify-center gap-3">
-                  <ButtonLink href={INTERNSHIPS_PAGE.cta.primary.href}>{INTERNSHIPS_PAGE.cta.primary.label}</ButtonLink>
-                  <ButtonLink href={INTERNSHIPS_PAGE.cta.secondary.href} variant="secondary">{INTERNSHIPS_PAGE.cta.secondary.label}</ButtonLink>
-                </div>
-              </div>
+              <CtaBand id="cta" title={INTERNSHIPS_PAGE.cta.title} lead={INTERNSHIPS_PAGE.cta.lead}>
+                <ButtonLink href={INTERNSHIPS_PAGE.cta.primary.href}>{INTERNSHIPS_PAGE.cta.primary.label}</ButtonLink>
+                <ButtonLink href={INTERNSHIPS_PAGE.cta.secondary.href} variant="secondary">{INTERNSHIPS_PAGE.cta.secondary.label}</ButtonLink>
+              </CtaBand>
             </Section>
           ),
         },

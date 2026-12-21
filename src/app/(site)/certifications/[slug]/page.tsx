@@ -5,6 +5,7 @@ import { notFound } from "next/navigation";
 import { CertAction } from "@/components/bento/Actions";
 import { FAQAccordion } from "@/components/FAQAccordion";
 import { rhythm, type RhythmItem } from "@/components/rhythm";
+import { CtaBand } from "@/components/CtaBand";
 import { StickySubnav } from "@/components/StickySubnav";
 import { Breadcrumb, ButtonLink, PageHero, Section, SectionHeader, Tag } from "@/components/ui";
 import { CERT_ISSUER_NOTE } from "@/content/pages";
@@ -47,17 +48,17 @@ export default async function CertificationPage({ params }: Params) {
     render: (theme) => (
       <Section key="overview" id="overview" theme={theme} labelledBy="overview-title">
         <SectionHeader id="overview-title" title="Overview." />
-        <div className="grid gap-12 lg:grid-cols-[1.2fr_0.8fr] lg:gap-20">
-          <div className="max-w-2xl space-y-5 text-lg leading-relaxed">{description.map((t, i) => <p key={i}>{t}</p>)}</div>
+        <div className="grid gap-12 lg:grid-cols-[1.2fr_0.8fr] lg:gap-16">
+          <div className="max-w-2xl space-y-4 text-prose">{description.map((t, i) => <p key={i}>{t}</p>)}</div>
           <div className="space-y-6">
-            {c.intendedAudience && <div className="border-t-2 border-ink pt-4"><h3 className="font-mono text-xs font-semibold uppercase tracking-[0.08em] text-muted">Who it is for</h3><p className="mt-2 whitespace-pre-line text-[17px]">{c.intendedAudience}</p></div>}
-            {c.prerequisites && <div className="border-t-2 border-ink pt-4"><h3 className="font-mono text-xs font-semibold uppercase tracking-[0.08em] text-muted">Recommended prerequisites</h3><p className="mt-2 whitespace-pre-line text-[17px]">{c.prerequisites}</p></div>}
+            {c.intendedAudience && <div className="border-t border-line pt-4"><h3 className="text-xs font-semibold text-muted">Who it is for</h3><p className="mt-1 whitespace-pre-line text-base">{c.intendedAudience}</p></div>}
+            {c.prerequisites && <div className="border-t border-line pt-4"><h3 className="text-xs font-semibold text-muted">Recommended prerequisites</h3><p className="mt-1 whitespace-pre-line text-base">{c.prerequisites}</p></div>}
           </div>
         </div>
         {c.skills.length > 0 && (
-          <div className="mt-12">
+          <div className="mt-10">
             <h3 className="text-sm font-semibold text-muted">Skills covered</h3>
-            <ul className="mt-3 grid max-w-4xl gap-x-12 gap-y-3 sm:grid-cols-2">{c.skills.map((s) => <li key={s} className="flex gap-4 text-lg leading-snug"><span aria-hidden className="mt-2 size-2.5 shrink-0 bg-brand-logo" />{s}</li>)}</ul>
+            <ul className="mt-3 grid max-w-4xl gap-x-12 gap-y-3 sm:grid-cols-2">{c.skills.map((s) => <li key={s} className="flex gap-3.5 text-base leading-snug"><span aria-hidden className="mt-1.5 size-2 shrink-0 bg-brand-logo" />{s}</li>)}</ul>
           </div>
         )}
       </Section>
@@ -68,21 +69,21 @@ export default async function CertificationPage({ params }: Params) {
     render: (theme) => (
       <Section key="exam" id="exam" theme={theme} labelledBy="exam-title">
         <SectionHeader id="exam-title" title="The exam." lead={issuer ? `Details come from ${issuer}. Check the official pages for the latest requirements and pricing.` : "Check the provider's official pages for the latest requirements and pricing."} />
-        <div className="grid gap-12 lg:grid-cols-2 lg:gap-20">
+        <div className="grid gap-10 lg:grid-cols-2 lg:gap-16">
           {examFacts.length > 0 && (
             <dl className="space-y-5">
-              {examFacts.map(([k, v]) => <div key={k} className="border-t-2 border-ink pt-4"><dt className="font-mono text-xs font-semibold uppercase tracking-[0.08em] text-muted">{k}</dt><dd className="mt-2 text-[17px]">{v}</dd></div>)}
+              {examFacts.map(([k, v]) => <div key={k} className="border-t border-line pt-4"><dt className="text-xs font-semibold text-muted">{k}</dt><dd className="mt-1 text-base">{v}</dd></div>)}
             </dl>
           )}
           {c.examDomains.length > 0 && (
             <div>
               <h3 className="text-sm font-semibold text-muted">Exam domains</h3>
-              <ol className="mt-3 space-y-2">{c.examDomains.map((d, i) => <li key={d} className="flex gap-4 text-lg leading-snug"><span className="font-mono text-sm font-semibold text-brand-text">{String(i + 1).padStart(2, "0")}</span>{d}</li>)}</ol>
+              <ol className="mt-3 space-y-2">{c.examDomains.map((d, i) => <li key={d} className="flex gap-3.5 text-base leading-snug"><span className="font-mono text-sm font-semibold text-brand-text">{String(i + 1).padStart(2, "0")}</span>{d}</li>)}</ol>
             </div>
           )}
         </div>
         {(c.officialUrl || c.docsUrl) && (
-          <p className="mt-10 flex flex-wrap gap-x-8 gap-y-2 text-lg">
+          <p className="mt-8 flex flex-wrap gap-x-8 gap-y-2 text-base">
             {c.officialUrl && <a href={c.officialUrl} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center font-semibold underline underline-offset-4">Official certification page<span className="sr-only"> (opens in a new tab)</span></a>}
             {c.docsUrl && <a href={c.docsUrl} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center font-semibold underline underline-offset-4">Official documentation<span className="sr-only"> (opens in a new tab)</span></a>}
           </p>
@@ -95,8 +96,8 @@ export default async function CertificationPage({ params }: Params) {
     render: (theme) => (
       <Section key="pathway" id="pathway" theme={theme} labelledBy="pathway-title">
         <SectionHeader id="pathway-title" title="Preparation at DeboSkills." lead={CERT_ISSUER_NOTE} />
-        <div className="grid gap-12 lg:grid-cols-[1.2fr_0.8fr] lg:gap-20">
-          <div className="max-w-2xl space-y-5 text-lg leading-relaxed">
+        <div className="grid gap-10 lg:grid-cols-[1.2fr_0.8fr] lg:gap-16">
+          <div className="max-w-2xl space-y-4 text-prose">
             {offers.length > 0 && <ul aria-label="What DeboSkills offers" className="flex flex-wrap gap-2">{offers.map((o) => <li key={o}><Tag>{o}</Tag></li>)}</ul>}
             {paragraphs(c.trainingDetails).map((t, i) => <p key={`t${i}`}>{t}</p>)}
             {c.studyResources && <div><h3 className="text-sm font-semibold text-muted">Study resources</h3>{paragraphs(c.studyResources).map((t, i) => <p key={`s${i}`} className="mt-2">{t}</p>)}</div>}
@@ -107,8 +108,8 @@ export default async function CertificationPage({ params }: Params) {
               <h3 className="text-sm font-semibold text-muted">Programs that prepare for it</h3>
               <ul className="mt-3 space-y-4">
                 {c.programs.map((p) => (
-                  <li key={p.slug} className="border-t-2 border-ink pt-4">
-                    <Link href={`/programs/${p.slug}`} className="display text-2xl underline-offset-4 hover:underline">{p.title}</Link>
+                  <li key={p.slug} className="border-t border-line pt-4">
+                    <Link href={`/programs/${p.slug}`} className="display text-h3 underline-offset-4 hover:underline">{p.title}</Link>
                     <p className="mt-1 text-sm text-muted">{CERT_RELATIONSHIP_LABEL[p.relationship]}</p>
                   </li>
                 ))}
@@ -124,7 +125,7 @@ export default async function CertificationPage({ params }: Params) {
     render: (theme) => (
       <Section key="registration" id="registration" theme={theme} labelledBy="registration-title">
         <SectionHeader id="registration-title" title="Exam registration." />
-        <div className="max-w-2xl space-y-4 text-lg leading-relaxed">
+        <div className="max-w-2xl space-y-4 text-prose">
           <p>{issuer ? `You register for the exam with ${issuer}, not with DeboSkills.` : "You register for the exam with the provider, not with DeboSkills."} {c.examFeeIncluded ? "The exam fee or voucher is included in the DeboSkills offering described above." : "Unless the offering above says the exam fee is included, the exam fee is paid separately to the provider."}</p>
           {c.officialUrl && <p><a href={c.officialUrl} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center font-semibold underline underline-offset-4">Register through the official page<span className="sr-only"> (opens in a new tab)</span></a></p>}
         </div>
@@ -144,14 +145,10 @@ export default async function CertificationPage({ params }: Params) {
     key: "enquire", label: "Enquire",
     render: (theme) => (
       <Section key="enquire" id="enquire" theme={theme} labelledBy="enquire-title">
-        <div className="mx-auto max-w-4xl text-center">
-          <h2 id="enquire-title" className="display text-5xl sm:text-7xl lg:text-8xl">Ready to prepare?</h2>
-          <p className="mx-auto mt-6 max-w-xl text-lg leading-relaxed text-muted sm:text-xl">Ask about {c.name} to find out about its preparation pathway.</p>
-          <div className="mt-9 flex flex-wrap justify-center gap-3">
-            <ButtonLink href={enquireHref} event="click_enquire_now" eventProps={{ cta_id: "certification_closing" }}>Ask about this certification</ButtonLink>
-            <ButtonLink href="/programs" variant="secondary">Explore programs</ButtonLink>
-          </div>
-        </div>
+        <CtaBand id="enquire-title" title="Ready to prepare?" lead={`Ask about ${c.name} to find out about its preparation pathway.`}>
+          <ButtonLink href={enquireHref} event="click_enquire_now" eventProps={{ cta_id: "certification_closing" }}>Ask about this certification</ButtonLink>
+          <ButtonLink href="/programs" variant="secondary">Explore programs</ButtonLink>
+        </CtaBand>
       </Section>
     ),
   });
@@ -166,7 +163,7 @@ export default async function CertificationPage({ params }: Params) {
           <div className="flex flex-wrap items-center gap-5 border-t border-line pt-6">
             {badge && <Image src={badge} alt={`${c.name} badge`} width={96} height={96} className="size-24 object-contain" />}
             <div>
-              <p className="text-lg font-semibold">{issuer ? `Issued by ${issuer}` : "Issued by its provider"}</p>
+              <p className="text-h4 font-semibold">{issuer ? `Issued by ${issuer}` : "Issued by its provider"}</p>
               <p className="mt-1 max-w-xl text-sm text-muted">{CERT_ISSUER_NOTE}</p>
               {c.category && <p className="mt-3"><Tag>{c.category}</Tag></p>}
             </div>

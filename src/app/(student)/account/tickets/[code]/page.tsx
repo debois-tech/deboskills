@@ -42,7 +42,7 @@ export default async function TicketPage({ params }: { params: Promise<{ code: s
           <Cover path={e.banner_path ?? ""} priority className="h-44" />
           <div className="p-6 sm:p-8">
             <p className="text-sm font-semibold text-brand-text">Your seat is saved</p>
-            <h1 id="ticket-title" className="display mt-2 text-3xl sm:text-4xl">{e.title}</h1>
+            <h1 id="ticket-title" className="display mt-2 text-h2">{e.title}</h1>
             <dl className="mt-6 space-y-3">
               <div><dt className="text-sm text-muted">When</dt><dd className="font-semibold">{e.starts_at ? `${formatDateTime(e.starts_at)} (India time)` : "Date to be announced"}</dd></div>
               {e.venue && <div><dt className="text-sm text-muted">Where</dt><dd className="font-semibold">{e.venue}</dd></div>}

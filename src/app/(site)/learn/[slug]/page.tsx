@@ -25,7 +25,7 @@ const TAB_IDS = ["overview", "booklet", "links", "notes"]; // a legacy ?tab=curr
 type BatchRow = { code: string; start_date: string | null; end_date: string | null; schedule: string };
 
 /** Markdown on the white reading card (the app is dark; long text reads better dark-on-white). */
-const Reading = ({ source }: { source: string }) => <article className="light-surface mx-auto min-w-0 max-w-3xl break-words rounded-[var(--radius-lg)] p-6 text-[17px] leading-relaxed sm:p-10"><Markdown source={source} /></article>;
+const Reading = ({ source }: { source: string }) => <article className="light-surface mx-auto min-w-0 max-w-3xl break-words rounded-[var(--radius-lg)] p-6 text-prose sm:p-10"><Markdown source={source} /></article>;
 
 export default async function LearnPage({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<{ lesson?: string; tab?: string }> }) {
   if (!supabaseConfigured()) redirect("/login");
@@ -72,26 +72,28 @@ export default async function LearnPage({ params, searchParams }: { params: Prom
     ...(legacyBooklet ? [{ id: "booklet", label: "Course booklet" }] : []),
     { id: "links", label: "Links" }, { id: "notes", label: "Notes" },
   ];
+  // One primary (Mark done); Previous and Next are quiet, and every button is compact so the row fits beside the title and on a phone.
+  const small = "!min-h-11 !px-4 !py-2";
   const controls = lesson && (
-    <div className="flex min-w-0 flex-wrap gap-2">
-      {at > 0 && <Link href={href(lessons[at - 1].id)} className={buttonClass("secondary")}>Previous</Link>}
-      {at + 1 < lessons.length && <Link href={href(lessons[at + 1].id)} className={buttonClass("secondary")}>Next</Link>}
+    <div className="flex min-w-0 flex-wrap items-center gap-2">
+      {at > 0 && <Link href={href(lessons[at - 1].id)} className={`${buttonClass("secondary")} ${small}`}><span aria-hidden>←</span>Previous</Link>}
+      {at + 1 < lessons.length && <Link href={href(lessons[at + 1].id)} className={`${buttonClass("secondary")} ${small}`}>Next<span aria-hidden>→</span></Link>}
       {enrollment && (
         <form action={setLessonDone}>
           <input type="hidden" name="id" value={program.id} /><input type="hidden" name="slug" value={slug} /><input type="hidden" name="lesson" value={lesson.id} />
           <input type="hidden" name="next" value={lessons[at + 1]?.id ?? ""} /><input type="hidden" name="done" value={done.has(lesson.id) ? "0" : "1"} />
-          <button type="submit" className={buttonClass(done.has(lesson.id) ? "secondary" : "primary")}>{done.has(lesson.id) ? "Mark not done" : at + 1 < lessons.length ? "Mark done, next" : "Mark done"}</button>
+          <button type="submit" className={`${buttonClass(done.has(lesson.id) ? "secondary" : "primary")} ${small}`}>{done.has(lesson.id) ? "Mark not done" : at + 1 < lessons.length ? "Mark done, next" : "Mark done"}</button>
         </form>
       )}
     </div>
   );
   const panels = {
     overview: (
-      <div className="space-y-5">
+      <div className="space-y-4">
         {lesson && <p className="text-sm text-muted">Lesson {at + 1} of {lessons.length}{lesson.section ? ` · ${lesson.section}` : ""}</p>}
         <details className={`${tileClass} group`}>
-          <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 px-5 py-2 font-semibold [&::-webkit-details-marker]:hidden">About this course<span aria-hidden className="transition-transform group-open:rotate-90">›</span></summary>
-          <div className="space-y-4 border-t border-line px-5 py-4 text-[15px]">
+          <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 px-4 py-2 font-semibold sm:px-5 [&::-webkit-details-marker]:hidden">About this course<span aria-hidden className="transition-transform group-open:rotate-90">›</span></summary>
+          <div className="space-y-4 border-t border-line-soft px-4 py-4 text-ui sm:px-5">
             {summary && <p>{summary}</p>}
             {(venue || batches.length > 0) ? (
               <dl className="grid gap-4 sm:grid-cols-2">
@@ -123,28 +125,29 @@ export default async function LearnPage({ params, searchParams }: { params: Prom
   };
 
   return (
-    <section className="bg-paper py-4 text-ink on-dark sm:py-6" aria-labelledby="learn-title">
-      <div className="container-x max-w-[90rem]">
-        <header className="flex flex-wrap items-center gap-x-6 gap-y-2">
-          <h1 id="learn-title" className="display min-w-0 flex-1 break-words text-xl sm:text-2xl">{program.title}</h1>
+    <section className="bg-paper pb-8 pt-2 text-ink on-dark sm:pb-12 sm:pt-4" aria-labelledby="learn-title">
+      <div className="container-x">
+        {/* Slim chrome: where you are going back to, which course this is, how far along. The lesson title below is the real heading of the view. */}
+        <header className="flex flex-col gap-x-5 gap-y-1 sm:flex-row sm:items-center">
+          <Link href="/account" className="-ml-1 inline-flex min-h-11 shrink-0 items-center gap-1.5 self-start rounded-full px-1 text-sm font-semibold text-muted hover:text-ink sm:self-auto"><span aria-hidden>←</span>My learning</Link>
+          <h1 id="learn-title" className="display min-w-0 break-words text-h4 sm:flex-1 sm:truncate">{program.title}</h1>
           {lessons.length > 0 && (
-            <div className="flex min-w-48 items-center gap-3 max-sm:w-full">
-              <progress value={count} max={lessons.length} aria-label="Course progress" className="h-2 w-full min-w-24 overflow-hidden rounded-full bg-wash [&::-moz-progress-bar]:bg-glow [&::-webkit-progress-bar]:bg-line [&::-webkit-progress-value]:bg-glow" />
-              <p className="whitespace-nowrap text-sm text-muted">{pct}% · {count}/{lessons.length}<span className="sr-only"> lessons done</span></p>
+            <div className="flex w-full shrink-0 items-center gap-3 py-2 sm:w-64">
+              <progress value={count} max={lessons.length} aria-label="Course progress" className="h-1.5 w-full min-w-24 overflow-hidden rounded-full bg-wash [&::-moz-progress-bar]:bg-glow [&::-webkit-progress-bar]:bg-forest-3 [&::-webkit-progress-value]:bg-glow" />
+              <p className="whitespace-nowrap text-xs tabular-nums text-muted">{pct}% · {count}/{lessons.length}<span className="sr-only"> lessons done</span></p>
             </div>
           )}
-          <Link href="/account" className="inline-flex min-h-11 items-center text-sm font-semibold underline underline-offset-4">My learning</Link>
         </header>
 
         {/* One grid, one Outline. lg: video+controls and tabs stack in column 1, the outline is column 2 spanning both rows (sticky).
             Below lg the cells just follow DOM order: video, course content, tabs. */}
-        <div className="mt-3 grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start">
+        <div className="mt-2 grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1fr)_21rem] lg:gap-8 lg:items-start">
           <div className="min-w-0 lg:col-start-1 lg:row-start-1">
             {lesson ? (
               <>
                 {isBooklet ? (
                   <>
-                    <h2 className="display min-w-0 break-words text-xl sm:text-2xl">{lesson.title}</h2>
+                    <h2 className="display min-w-0 break-words text-h3">{lesson.title}</h2>
                     <div className="mt-3">{controls}</div>
                     <div className="mt-4">{lesson.body.trim() ? <Reading source={lesson.body} /> : <div className={`${tileClass} grid min-h-48 place-items-center p-6 text-center text-muted`}>The text for this lesson has not been added yet.</div>}</div>
                     {/* A long booklet buries the buttons above, so they come again at the end of the article. */}
@@ -153,10 +156,10 @@ export default async function LearnPage({ params, searchParams }: { params: Prom
                 ) : (
                   <>
                     {video
-                      ? <div className="relative aspect-video w-full max-w-full overflow-hidden rounded-[var(--radius-lg)] border border-line bg-wash"><iframe key={lesson.id} src={video} title={lesson.title} allow="encrypted-media; picture-in-picture; fullscreen" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" className="absolute inset-0 h-full w-full border-0" /></div>
+                      ? <div className="relative aspect-video w-full max-w-full overflow-hidden rounded-[var(--radius-lg)] bg-black"><iframe key={lesson.id} src={video} title={lesson.title} allow="encrypted-media; picture-in-picture; fullscreen" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" className="absolute inset-0 h-full w-full border-0" /></div>
                       : <div className={`${tileClass} grid aspect-video w-full place-items-center p-6 text-center text-muted`}>The video for this lesson has not been added yet.</div>}
-                    <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-                      <h2 className="display min-w-0 break-words text-xl sm:text-2xl">{lesson.title}</h2>
+                    <div className="mt-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
+                      <h2 className="display min-w-0 break-words text-h3">{lesson.title}</h2>
                       {controls}
                     </div>
                   </>
@@ -168,7 +171,7 @@ export default async function LearnPage({ params, searchParams }: { params: Prom
           {lessons.length > 0 && (
             // The sidebar sits one gap below the floating header (--header-bottom) and is capped to the space under it, so it scrolls inside itself.
             <aside aria-label="Course content" className="min-w-0 lg:sticky lg:top-[calc(var(--header-bottom)+0.75rem)] lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:max-h-[calc(100dvh-var(--header-bottom)-1.5rem)] lg:overflow-y-auto lg:overscroll-contain">
-              <CourseContent summary={<>Course content{lesson && <span className="ml-2 text-sm font-normal text-muted">Lesson {at + 1} of {lessons.length}</span>}</>}>
+              <CourseContent summary={<>Course content{lesson && <span className="ml-2 text-xs font-normal text-muted">Lesson {at + 1} of {lessons.length}</span>}</>}>
                 <Outline groups={groups} current={lesson?.id} done={done} href={href} />
               </CourseContent>
             </aside>

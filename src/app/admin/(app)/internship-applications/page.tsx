@@ -36,7 +36,7 @@ export default async function InternshipApplicationsPage({ searchParams }: { sea
       <AdminTitle title="Internship applications" lead={`${(count ?? 0).toLocaleString("en-IN")} ${count === 1 ? "application" : "applications"} match.`}
         actions={<a href={`/admin/internship-applications/export?${qs(1)}`} className={adminButtonQuiet}>Export to CSV</a>} />
       {error && <Notice kind="error">The applications could not be loaded.</Notice>}
-      <form method="get" className="mb-8 grid gap-4 border-t-2 border-ink pt-6 sm:grid-cols-2 lg:grid-cols-[1.4fr_1fr_1fr_auto] lg:items-end">
+      <form method="get" className="mb-8 grid gap-4 rounded-[var(--radius)] border border-line bg-wash/40 p-4 sm:p-5 sm:grid-cols-2 lg:grid-cols-[1.4fr_1fr_1fr_auto] lg:items-end">
         <div><label htmlFor="q" className={adminLabel}>Search name, email or phone</label><input id="q" name="q" defaultValue={f.q} className={adminField} /></div>
         <div><label htmlFor="status" className={adminLabel}>Status</label>
           <select id="status" name="status" defaultValue={f.status} className={adminField}><option value="">All statuses</option>{APPLICATION_STATUS_VALUES.map((s) => <option key={s} value={s}>{APPLICATION_STATUS_LABEL[s]}</option>)}</select></div>

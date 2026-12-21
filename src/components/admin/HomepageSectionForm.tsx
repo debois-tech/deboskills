@@ -15,7 +15,7 @@ export function HomepageSectionForm({ section: s, items, media }: { section: Hom
   const err = (k: string) => e[k] ? <p id={`${k}-err`} className="mt-1 text-sm font-medium text-error">{e[k]}</p> : null;
   const c = s.content;
   const cta = (which: "primary" | "secondary", title: string) => (
-    <Group title={title} hint="Leave both empty to use the default button. The address is a site path like /programs or a full https:// address.">
+    <Group fold open={!!(c[which].label || c[which].href)} title={title} hint="Leave both empty to use the default button. The address is a site path like /programs or a full https:// address.">
       <div className="grid gap-5 sm:grid-cols-2">
         <div><label htmlFor={`${which}Label`} className={adminLabel}>Button label</label><input id={`${which}Label`} name={`${which}Label`} defaultValue={c[which].label} maxLength={40} className={adminField} {...f(`${which}Label`)} />{err(`${which}Label`)}</div>
         <div><label htmlFor={`${which}Href`} className={adminLabel}>Goes to</label><input id={`${which}Href`} name={`${which}Href`} defaultValue={c[which].href} maxLength={300} className={adminField} {...f(`${which}Href`)} />{err(`${which}Href`)}</div>
@@ -25,7 +25,7 @@ export function HomepageSectionForm({ section: s, items, media }: { section: Hom
   const picked = new Map(c.ids.map((id, i) => [id, i + 1]));
 
   return (
-    <form ref={ref} onSubmit={onSubmit} className="max-w-4xl space-y-10">
+    <form ref={ref} onSubmit={onSubmit} className="admin-narrow space-y-6">
       {state?.error && <p role="alert" className="rounded-[var(--radius)] border-2 border-error bg-[var(--error-bg)] p-4 font-medium text-error">{state.error}</p>}
       <input type="hidden" name="key" value={s.key} />
 
@@ -83,7 +83,7 @@ export function HomepageSectionForm({ section: s, items, media }: { section: Hom
       )}
 
       {IMAGE_KEYS.includes(s.key) && (
-        <Group title="Image" hint={s.key === "hero" ? "Optional. Shown instead of the learning-path diagram." : "Optional."}>
+        <Group fold title="Image" hint={s.key === "hero" ? "Optional. Shown instead of the learning-path diagram." : "Optional."}>
           <ImagePicker name="image" legend="Section image" value={s.imagePath} media={media} error={e.image} />
         </Group>
       )}

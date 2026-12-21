@@ -15,7 +15,7 @@ export function BatchForm({ batch, programs, programId }: { batch?: Batch & { is
   const b = batch;
 
   return (
-    <form ref={ref} onSubmit={onSubmit} className="max-w-3xl space-y-10">
+    <form ref={ref} onSubmit={onSubmit} className="admin-narrow space-y-6">
       {state?.error && <p role="alert" className="rounded-[var(--radius)] border-2 border-error bg-[var(--error-bg)] p-4 font-medium text-error">{state.error}</p>}
       <input type="hidden" name="id" value={b?.id ?? ""} />
 

@@ -1,4 +1,5 @@
 import { ApplyForm } from "@/components/ApplyForm";
+import { raisedClass } from "@/components/bento/Tiles";
 import { rhythm } from "@/components/rhythm";
 import { PageHero, Section } from "@/components/ui";
 import { APPLY } from "@/content/pages";
@@ -19,7 +20,7 @@ export default async function ApplyPage() {
         render: (theme) => (
           <Section key="form" theme={theme} labelledBy="apply-form-title">
             <h2 id="apply-form-title" className="sr-only">Application form</h2>
-            <div className="max-w-3xl"><ApplyForm programs={programs} certifications={certifications} contactEmail={site.email} /></div>
+            <div className={`${raisedClass} max-w-3xl p-5 sm:p-8`}><ApplyForm programs={programs} certifications={certifications} contactEmail={site.email} /></div>
           </Section>
         ),
       }])}

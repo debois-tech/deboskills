@@ -27,7 +27,7 @@ export default async function EditBatchPage({ params, searchParams }: { params: 
       {error && <Notice kind="error">{error}</Notice>}
       <BatchForm key={`${batch.id}-${saved ?? ""}`} batch={batch} programs={programs.data ?? []} />
 
-      <DangerZone title="Delete this batch" button="Delete batch" action={deleteBatch} id={batch.id} className="mt-14 max-w-3xl">To keep it for your records but stop showing it, untick Show on the website and set the status to Completed or Cancelled instead.</DangerZone>
+      <DangerZone title="Delete this batch" button="Delete batch" action={deleteBatch} id={batch.id} className="mt-10">To keep it for your records but stop showing it, untick Show on the website and set the status to Completed or Cancelled instead.</DangerZone>
       <div className="h-20" />
     </>
   );
