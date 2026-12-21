@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useDeferredValue, useEffect, useId, useMemo, useRef, useState } from "react";
 import { EmptyState, TableWrap, adminButtonQuiet, adminField, adminLabel, td, th } from "@/components/admin/ui";
 import { cityOnly, fold, searcher, searchIndex, type StudentRow } from "@/lib/admin/student-search";
@@ -15,14 +16,25 @@ const head = `${th} sticky top-0 z-[1] bg-wash !py-1 shadow-[inset_0_-1px_0_var(
 /** One entry per value whatever its capitals or accents, A–Z. */
 const unique = (values: string[]) => [...new Map(values.filter(Boolean).map((v) => [fold(v), v])).values()].sort((a, b) => a.localeCompare(b));
 
+// Survives a visit to a profile and back; a reload starts clean. Only ever written in the browser.
+let kept = { query: "", city: "", interest: "", item: "", status: "", sort: "joined:-1" };
+
 export function StudentTable({ students }: { students: StudentRow[] }) {
-  const [query, setQuery] = useState("");
-  const [city, setCity] = useState("");
-  const [interest, setInterest] = useState("");
-  const [item, setItem] = useState("");
-  const [status, setStatus] = useState("");
-  const [sort, setSort] = useState("joined:-1");
+  const [query, setQuery] = useState(kept.query);
+  const [city, setCity] = useState(kept.city);
+  const [interest, setInterest] = useState(kept.interest);
+  const [item, setItem] = useState(kept.item);
+  const [status, setStatus] = useState(kept.status);
+  const [sort, setSort] = useState(kept.sort);
+  useEffect(() => { kept = { query, city, interest, item, status, sort }; }, [query, city, interest, item, status, sort]);
   const q = useDeferredValue(query);
+  const router = useRouter();
+  // The whole row opens the profile. The name is a real link, for keyboard and new-tab use.
+  const open = (e: React.MouseEvent, id: string) => {
+    if ((e.target as Element).closest("a, button, [popover]") || window.getSelection()?.toString()) return;
+    if (e.ctrlKey || e.metaKey) window.open(`/admin/students/${id}`, "_blank", "noopener");
+    else router.push(`/admin/students/${id}`);
+  };
 
   const indexed = useMemo(() => students.map((s, order) => ({ ...s, order, town: cityOnly(s.city), index: searchIndex(s) })), [students]); // students arrive newest first
   const options = useMemo(() => ({
@@ -111,9 +123,9 @@ export function StudentTable({ students }: { students: StudentRow[] }) {
               </thead>
               <tbody className="divide-y divide-line">
                 {rows.map((s) => (
-                  <tr key={s.id}>
+                  <tr key={s.id} onClick={(e) => open(e, s.id)} className="cursor-pointer">
                     <th scope="row" className={`${cell} text-left font-semibold`}>
-                      {s.name || "—"}{!s.active && <span className="ml-2 whitespace-nowrap text-xs text-error">Deactivated</span>}
+                      <Link prefetch={false} href={`/admin/students/${s.id}`} className="inline-flex min-h-11 items-center underline-offset-4 hover:underline">{s.name || "No name"}{!s.name && <span className="sr-only">, {s.email}</span>}</Link>{!s.active && <span className="ml-2 whitespace-nowrap text-xs text-error">Deactivated</span>}
                     </th>
                     <td className={cell}>
                       {s.email ? <a href={`mailto:${s.email}`} title={s.email} className="flex min-h-11 max-w-[18rem] items-center hover:underline"><span className="truncate">{s.email}</span></a> : "—"}

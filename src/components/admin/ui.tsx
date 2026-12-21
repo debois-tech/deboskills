@@ -129,6 +129,8 @@ export const APPLICATION_STATUS_LABEL: Record<string, string> = {
 };
 export const ENQUIRY_LABEL: Record<string, string> = { learner: "Applying as learner", enquiry: "Program enquiry", institution: "Institution or team", certification: "Certification enquiry" };
 
+export const SOURCE_LABEL: Record<string, string> = { free: "Free", admin: "Given by admin", razorpay: "Razorpay", test: "Test payment" };
+
 export const dateTime = (iso: string) => new Date(iso).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" });
 
 /** The "no rows yet" line at the top of an empty admin list. */

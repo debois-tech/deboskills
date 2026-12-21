@@ -1,5 +1,5 @@
 import { GrantAccessForm } from "@/components/admin/GrantAccessForm";
-import { AdminTitle, Notice, Pill, TableWrap, dateTime, td, th } from "@/components/admin/ui";
+import { AdminTitle, Notice, Pill, SOURCE_LABEL, TableWrap, dateTime, td, th } from "@/components/admin/ui";
 import { ADMIN, requireRole } from "@/lib/admin/auth";
 import { formatInr } from "@/lib/format";
 import { serverClient } from "@/lib/supabase/server";
@@ -8,7 +8,6 @@ import { revokeAccess } from "../student-actions";
 export const metadata = { title: "Payments" };
 
 type Row = { id: string; amount: number; source: string; created_at: string; profiles: { full_name: string; email: string } | null; programs: { title: string } | null; certifications: { name: string } | null };
-const SOURCE: Record<string, string> = { free: "Free", admin: "Given by admin", razorpay: "Razorpay", test: "Test payment" };
 
 export default async function PaymentsPage({ searchParams }: { searchParams: Promise<{ saved?: string; error?: string; email?: string }> }) {
   await requireRole(ADMIN);
@@ -38,7 +37,7 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Pro
                   <td className={td}><span className="block font-semibold">{r.profiles?.full_name || "Not added"}</span><span className="text-muted">{r.profiles?.email}</span></td>
                   <td className={td}>{r.programs?.title ?? r.certifications?.name}</td>
                   <td className={td}>{formatInr(r.amount)}</td>
-                  <td className={td}><Pill tone="plain">{SOURCE[r.source] ?? r.source}</Pill></td>
+                  <td className={td}><Pill tone="plain">{SOURCE_LABEL[r.source] ?? r.source}</Pill></td>
                   <td className={td}>{dateTime(r.created_at)}</td>
                   <td className={td}>
                     <details>
